@@ -257,4 +257,101 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     assert.equal(events.length, 1);
     assert.equal(events[0]!.verdict, 'admin_change');
   });
+
+  it('verifies RS256 SSO JWTs for both Cloudflare Access and Vercel/OIDC + attributes named agent keys', async () => {
+    // Generate an ephemeral RS256 keypair using Web Crypto
+    const keyPair = await crypto.subtle.generateKey(
+      { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+      true,
+      ['sign', 'verify']
+    );
+    const pubJwk = { ...(await crypto.subtle.exportKey('jwk', keyPair.publicKey)), kid: 'test-kid-1', alg: 'RS256' };
+
+    const b64u = (buf: ArrayBuffer | Uint8Array) =>
+      Buffer.from(buf instanceof Uint8Array ? buf : new Uint8Array(buf))
+        .toString('base64')
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+
+    async function signJwt(payload: Record<string, unknown>): Promise<string> {
+      const h = b64u(new TextEncoder().encode(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'test-kid-1' })));
+      const p = b64u(new TextEncoder().encode(JSON.stringify(payload)));
+      const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', keyPair.privateKey, new TextEncoder().encode(`${h}.${p}`));
+      return `${h}.${p}.${b64u(sig)}`;
+    }
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const validCfJwt = await signJwt({
+      iss: 'https://myteam.cloudflareaccess.com',
+      aud: ['cf-aud-123'],
+      email: 'adam@company.com',
+      exp: nowSec + 300,
+    });
+    const validVercelOidcJwt = await signJwt({
+      iss: 'https://oidc.vercel.com/myteam',
+      aud: 'great-wall-admin',
+      email: 'adam@company.com',
+      exp: nowSec + 300,
+    });
+    const wrongEmailJwt = await signJwt({
+      iss: 'https://oidc.vercel.com/myteam',
+      aud: 'great-wall-admin',
+      email: 'intruder@evil.com',
+      exp: nowSec + 300,
+    });
+    const expiredJwt = await signJwt({
+      iss: 'https://oidc.vercel.com/myteam',
+      aud: 'great-wall-admin',
+      email: 'adam@company.com',
+      exp: nowSec - 60,
+    });
+
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const app = createShieldApp({
+      store,
+      cfAccessTeamDomain: 'https://myteam.cloudflareaccess.com',
+      cfAccessAud: 'cf-aud-123',
+      oidcJwksUrl: 'https://oidc.vercel.com/myteam/.well-known/jwks.json',
+      oidcAudience: 'great-wall-admin',
+      oidcIssuer: 'https://oidc.vercel.com/myteam',
+      adminAllowedEmails: 'adam@company.com',
+      proxyApiKey: 'adam-laptop:secret_adam, ci-runner:secret_ci',
+      fetcher: async (url) => {
+        const u = String(url);
+        if (u.includes('certs') || u.includes('jwks.json')) {
+          return new Response(JSON.stringify({ keys: [pubJwk] }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { ok: true } }), { status: 200 });
+      },
+    });
+
+    // 1. Cloudflare Access JWT succeeds & attributes email
+    const cfMe = await app.request('/api/admin/me', { headers: { 'cf-access-jwt-assertion': validCfJwt } });
+    assert.equal(cfMe.status, 200);
+    assert.equal(((await cfMe.json()) as { identity: { email: string; provider: string } }).identity.provider, 'cloudflare_access');
+
+    // 2. Vercel/OIDC JWT succeeds & logs verified email on admin mutation
+    const oidcPut = await app.request('/api/admin/policy', {
+      method: 'PUT',
+      headers: { 'x-vercel-oidc-token': validVercelOidcJwt, 'content-type': 'application/json' },
+      body: JSON.stringify({ preset: 'strict' }),
+    });
+    assert.equal(oidcPut.status, 200);
+    assert.equal((await store.listAuditEvents(5))[0]!.clientId, 'adam@company.com');
+
+    // 3. Unauthorized email & expired JWT are rejected (401)
+    assert.equal((await app.request('/api/admin/me', { headers: { authorization: `Bearer ${wrongEmailJwt}` } })).status, 401);
+    assert.equal((await app.request('/api/admin/me', { headers: { authorization: `Bearer ${expiredJwt}` } })).status, 401);
+
+    // 4. Named proxy key attributes call to verified agent:adam-laptop
+    const mcpRes = await app.request('/mcp/github-mcp', {
+      method: 'POST',
+      headers: { 'x-mcp-shield-key': 'secret_adam' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_repos' } }),
+    });
+    assert.equal(mcpRes.status, 200);
+    const latest = (await store.listAuditEvents(5))[0]!;
+    assert.equal(latest.clientId, 'agent:adam-laptop');
+  });
 });

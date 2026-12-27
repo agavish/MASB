@@ -288,9 +288,10 @@ export function renderAdminHtml(): string {
     </div>
 
     <div class="sidebar-footer">
+      <div class="mono" style="color:var(--cyan);font-size:11px;" id="identity-meta">Auth: checking…</div>
       <div class="mono" style="color:var(--muted);font-size:11px;" id="feed-meta">Feed: loading…</div>
       <button class="lockdown-btn" id="lockdown-btn">Emergency Lockdown: OFF</button>
-      <button class="btn sm" id="auth-btn" style="width:100%;">Admin Token</button>
+      <button class="btn sm" id="auth-btn" style="width:100%;">Admin Token / JWT</button>
     </div>
   </aside>
 
@@ -420,12 +421,13 @@ export function renderAdminHtml(): string {
 
     async function loadAll() {
       try {
-        const [overview, policyRes, intel, auditRes, pinsRes] = await Promise.all([
+        const [overview, policyRes, intel, auditRes, pinsRes, meRes] = await Promise.all([
           api('/api/admin/overview'),
           api('/api/admin/policy'),
           api('/api/admin/intel'),
           api('/api/admin/audit?limit=150'),
           api('/api/admin/pins'),
+          api('/api/admin/me'),
         ]);
         state.overview = overview;
         state.policy = policyRes.policy;
@@ -433,6 +435,10 @@ export function renderAdminHtml(): string {
         state.intel = intel;
         state.audit = auditRes.events;
         state.pins = pinsRes.pins;
+
+        const ident = meRes.identity;
+        document.getElementById('identity-meta').textContent =
+          ident ? (ident.subject + ' (' + ident.provider + ')') : 'Authenticated';
 
         const statusEl = document.getElementById('nav-status');
         if (state.policy.emergencyLockdown) {

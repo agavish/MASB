@@ -8,6 +8,12 @@ export interface CloudflareEnv {
   SHIELD_KV?: KVLike;
   ADMIN_TOKEN?: string;
   PROXY_API_KEY?: string;
+  CF_ACCESS_TEAM_DOMAIN?: string;
+  CF_ACCESS_AUD?: string;
+  OIDC_JWKS_URL?: string;
+  OIDC_AUDIENCE?: string;
+  OIDC_ISSUER?: string;
+  ADMIN_ALLOWED_EMAILS?: string;
   CRON_SECRET?: string;
   ALLOW_INSECURE_DEV?: string;
   THREAT_FEED_URL?: string;
@@ -28,6 +34,8 @@ function envFingerprint(env: CloudflareEnv): string {
     env.ALLOW_INSECURE_DEV ?? '',
     env.ADMIN_TOKEN ? 'adm' : '',
     env.PROXY_API_KEY ? 'prx' : '',
+    env.CF_ACCESS_AUD ?? '',
+    env.OIDC_AUDIENCE ?? '',
   ].join('|');
 }
 
@@ -45,6 +53,12 @@ function getOrCreateApp(env: CloudflareEnv) {
       store: buildStore(env),
       adminToken: env.ADMIN_TOKEN,
       proxyApiKey: env.PROXY_API_KEY,
+      cfAccessTeamDomain: env.CF_ACCESS_TEAM_DOMAIN,
+      cfAccessAud: env.CF_ACCESS_AUD,
+      oidcJwksUrl: env.OIDC_JWKS_URL,
+      oidcAudience: env.OIDC_AUDIENCE,
+      oidcIssuer: env.OIDC_ISSUER,
+      adminAllowedEmails: env.ADMIN_ALLOWED_EMAILS,
       cronSecret: env.CRON_SECRET,
       allowInsecureDev: env.ALLOW_INSECURE_DEV === 'true',
       threatFeedUrl: env.THREAT_FEED_URL,

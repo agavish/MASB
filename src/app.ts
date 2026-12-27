@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { OidcJwtVerifier, type VerifiedAdminIdentity } from './auth/jwt.ts';
 import { BUNDLED_RULEPACK } from './data/rulepack.generated.ts';
 import {
   canonicalizeJson,
@@ -28,8 +29,17 @@ export interface ShieldAppOptions {
   store?: ShieldStore;
   /** Comma-separated admin bearer tokens for zero-downtime rotation */
   adminToken?: string;
-  /** Comma-separated proxy keys for zero-downtime rotation */
+  /** Comma-separated proxy keys; supports named keys ("adam:key1,ci-bot:key2") or plain ("key1,key2") */
   proxyApiKey?: string;
+  /** Cloudflare Access SSO (e.g. https://<team>.cloudflareaccess.com + AUD tag) */
+  cfAccessTeamDomain?: string;
+  cfAccessAud?: string;
+  /** Portable OIDC / Vercel / Okta / Auth0 / Clerk / Google JWKS verification */
+  oidcJwksUrl?: string;
+  oidcAudience?: string;
+  oidcIssuer?: string;
+  /** Optional comma-separated allowlist of verified admin emails */
+  adminAllowedEmails?: string;
   /** Secret for /api/cron/sync-intel */
   cronSecret?: string;
   /** Must be explicitly true to allow unauthenticated local/sandbox dev */
@@ -39,6 +49,11 @@ export interface ShieldAppOptions {
   upstreamTimeoutMs?: number;
   fetcher?: typeof fetch;
   waitUntil?: (promise: Promise<unknown>) => void;
+}
+
+interface NamedProxyKey {
+  agentName: string;
+  secret: string;
 }
 
 interface JsonRpcItem {
@@ -59,12 +74,33 @@ function parseTokens(raw?: string): string[] {
     .filter(Boolean);
 }
 
+function parseNamedProxyKeys(raw?: string): NamedProxyKey[] {
+  return parseTokens(raw).map((entry, idx) => {
+    const colon = entry.indexOf(':');
+    if (colon > 0 && colon < entry.length - 1) {
+      return {
+        agentName: entry.slice(0, colon).trim(),
+        secret: entry.slice(colon + 1).trim(),
+      };
+    }
+    return { agentName: `key-${idx + 1}`, secret: entry };
+  });
+}
+
 async function matchesAnyToken(candidate: string, allowed: string[]): Promise<boolean> {
   if (!candidate || allowed.length === 0) return false;
   for (const tok of allowed) {
     if (await timingSafeEqualStr(candidate, tok)) return true;
   }
   return false;
+}
+
+async function matchNamedProxyKey(candidate: string, allowed: NamedProxyKey[]): Promise<string | null> {
+  if (!candidate || allowed.length === 0) return null;
+  for (const entry of allowed) {
+    if (await timingSafeEqualStr(candidate, entry.secret)) return entry.agentName;
+  }
+  return null;
 }
 
 function parseJsonRpcPayload(raw: string): {
@@ -176,8 +212,33 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   const timeoutMs = options.upstreamTimeoutMs ?? 15_000;
 
   const adminTokens = parseTokens(options.adminToken);
-  const proxyKeys = parseTokens(options.proxyApiKey);
+  const proxyKeys = parseNamedProxyKeys(options.proxyApiKey);
+  const allowedEmails = parseTokens(options.adminAllowedEmails).map((e) => e.toLowerCase());
   const allowInsecureDev = options.allowInsecureDev ?? false;
+
+  const cfAccessVerifier =
+    options.cfAccessTeamDomain && options.cfAccessAud
+      ? new OidcJwtVerifier({
+          jwksUrl: `${options.cfAccessTeamDomain.replace(/\/+$/, '')}/cdn-cgi/access/certs`,
+          audience: options.cfAccessAud,
+          issuer: options.cfAccessTeamDomain.replace(/\/+$/, ''),
+          allowedEmails,
+          fetcher: upstreamFetch,
+        })
+      : null;
+
+  const oidcVerifier =
+    options.oidcJwksUrl && options.oidcAudience
+      ? new OidcJwtVerifier({
+          jwksUrl: options.oidcJwksUrl,
+          audience: options.oidcAudience,
+          issuer: options.oidcIssuer,
+          allowedEmails,
+          fetcher: upstreamFetch,
+        })
+      : null;
+
+  const anyAdminAuthConfigured = Boolean(cfAccessVerifier || oidcVerifier || adminTokens.length > 0);
 
   // Isolate-level O(1) compiled rulepack cache with 30s TTL check
   let cachedIndex: CompiledThreatIndex = new CompiledThreatIndex(BUNDLED_RULEPACK);
@@ -274,7 +335,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     }
   }
 
-  const app = new Hono();
+  const app = new Hono<{ Variables: { adminIdentity: VerifiedAdminIdentity } }>();
 
   // Global security headers
   app.use('*', async (c, next) => {
@@ -288,23 +349,55 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     );
   });
 
-  // Fail-closed Admin API auth (supports comma-separated dual-key rotation)
+  // Fail-closed portable Admin API auth (Cloudflare Access JWT, Generic OIDC/Vercel JWT, or dual-key ADMIN_TOKEN)
   app.use('/api/admin/*', async (c, next) => {
-    if (adminTokens.length === 0) {
+    if (!anyAdminAuthConfigured) {
       if (!allowInsecureDev) {
         return c.json(
-          { error: 'Service misconfigured: ADMIN_TOKEN is required (fail-closed).' },
+          { error: 'Service misconfigured: configure CF_ACCESS_*, OIDC_*, or ADMIN_TOKEN (fail-closed).' },
           503
         );
       }
+      c.set('adminIdentity', { subject: 'dev-sandbox', provider: 'dev_bypass' });
       return next();
     }
+
+    // 1. Cloudflare Access RS256 JWT
+    const cfJwt = c.req.header('cf-access-jwt-assertion')?.trim();
+    if (cfJwt && cfAccessVerifier) {
+      const verified = await cfAccessVerifier.verify(cfJwt, 'cloudflare_access');
+      if (verified.ok) {
+        c.set('adminIdentity', verified.identity);
+        return next();
+      }
+      return c.json({ error: `Cloudflare Access JWT rejected: ${verified.error}` }, 401);
+    }
+
     const auth = c.req.header('authorization') ?? '';
     const bearer = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
-    if (!(await matchesAnyToken(bearer, adminTokens))) {
-      return c.json({ error: 'Unauthorized: valid Admin Bearer token required.' }, 401);
+    const vercelOidc = c.req.header('x-vercel-oidc-token')?.trim() ?? '';
+
+    // 2. Portable OIDC / Vercel / Okta / Auth0 / Clerk / Google RS256 JWT
+    const oidcCandidate = vercelOidc || (bearer.split('.').length === 3 ? bearer : '');
+    if (oidcCandidate && oidcVerifier) {
+      const verified = await oidcVerifier.verify(oidcCandidate, 'oidc_jwt');
+      if (verified.ok) {
+        c.set('adminIdentity', verified.identity);
+        return next();
+      }
+      // If bearer wasn't a valid OIDC JWT, only reject immediately if no ADMIN_TOKEN fallback exists
+      if (adminTokens.length === 0) {
+        return c.json({ error: `OIDC JWT rejected: ${verified.error}` }, 401);
+      }
     }
-    await next();
+
+    // 3. Static / Dual-key ADMIN_TOKEN fallback
+    if (bearer && (await matchesAnyToken(bearer, adminTokens))) {
+      c.set('adminIdentity', { subject: 'admin-bearer-token', provider: 'bearer_token' });
+      return next();
+    }
+
+    return c.json({ error: 'Unauthorized: valid SSO JWT or Admin Bearer token required.' }, 401);
   });
 
   // Healthcheck with feed freshness telemetry
@@ -322,10 +415,15 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       lastSyncStatus,
       lastSyncAt,
       authEnforced: {
-        admin: adminTokens.length > 0,
+        admin: anyAdminAuthConfigured,
+        sso: Boolean(cfAccessVerifier || oidcVerifier),
         proxy: proxyKeys.length > 0,
       },
     });
+  });
+
+  app.get('/api/admin/me', (c) => {
+    return c.json({ identity: c.get('adminIdentity') });
   });
 
   // Vector SVG Favicon
@@ -476,7 +574,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       id: crypto.randomUUID(),
       ts: new Date().toISOString(),
       requestId: crypto.randomUUID(),
-      clientId: 'admin-control-plane',
+      clientId: c.get('adminIdentity').subject,
       upstreamId: 'control-plane',
       upstreamUrl: '/api/admin/policy',
       mcpMethod: 'ADMIN_POLICY_UPDATE',
@@ -501,7 +599,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       id: crypto.randomUUID(),
       ts: new Date().toISOString(),
       requestId: crypto.randomUUID(),
-      clientId: 'admin-control-plane',
+      clientId: c.get('adminIdentity').subject,
       upstreamId: 'control-plane',
       upstreamUrl: '/api/admin/intel/sync',
       mcpMethod: 'ADMIN_INTEL_SYNC',
@@ -534,7 +632,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       id: crypto.randomUUID(),
       ts: new Date().toISOString(),
       requestId: crypto.randomUUID(),
-      clientId: 'admin-control-plane',
+      clientId: c.get('adminIdentity').subject,
       upstreamId,
       upstreamUrl: `/api/admin/pins/${upstreamId}`,
       mcpMethod: 'ADMIN_REPIN_APPROVED',
@@ -589,6 +687,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
   app.all('/mcp/:upstreamId', async (c) => {
     // 1. Fail-closed proxy auth via X-MCP-Shield-Key (preserving Authorization for upstream OAuth!)
+    let verifiedAgent: string | null = null;
     if (proxyKeys.length === 0) {
       if (!allowInsecureDev) {
         return c.json(
@@ -604,10 +703,10 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       const shieldHeader = c.req.header('x-mcp-shield-key')?.trim() ?? '';
       const authHeader = c.req.header('authorization') ?? '';
       const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-      const authed =
-        (shieldHeader && (await matchesAnyToken(shieldHeader, proxyKeys))) ||
-        (!shieldHeader && bearer && (await matchesAnyToken(bearer, proxyKeys)));
-      if (!authed) {
+      verifiedAgent =
+        (shieldHeader ? await matchNamedProxyKey(shieldHeader, proxyKeys) : null) ??
+        (!shieldHeader && bearer ? await matchNamedProxyKey(bearer, proxyKeys) : null);
+      if (!verifiedAgent) {
         return c.json(
           {
             jsonrpc: '2.0',
@@ -655,7 +754,9 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       ? parseJsonRpcPayload(rawBody)
       : { items: [], primaryMethod: method, toolNames: [], rpcId: null };
     const requestId = crypto.randomUUID();
-    const clientId = c.req.header('x-mcp-client') ?? c.req.header('user-agent') ?? 'unknown-client';
+    const clientId = verifiedAgent
+      ? `agent:${verifiedAgent}`
+      : (c.req.header('x-mcp-client') ?? c.req.header('user-agent') ?? 'unknown-client');
 
     // 2. Outbound pre-flight evaluation (<1ms)
     const outbound = evaluateOutboundRequest(idx, policy, {

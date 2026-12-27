@@ -1,0 +1,169 @@
+export interface OidcVerifierConfig {
+  /** JWKS endpoint URL (e.g. https://<team>.cloudflareaccess.com/cdn-cgi/access/certs or https://issuer/.well-known/jwks.json) */
+  jwksUrl: string;
+  /** Expected JWT `aud` claim */
+  audience: string;
+  /** Optional expected JWT `iss` claim */
+  issuer?: string;
+  /** Optional allowlist of admin emails (lowercased) */
+  allowedEmails?: string[];
+  /** Custom fetch for testing */
+  fetcher?: typeof fetch;
+}
+
+export interface VerifiedAdminIdentity {
+  subject: string;
+  email?: string;
+  provider: 'cloudflare_access' | 'oidc_jwt' | 'bearer_token' | 'dev_bypass';
+}
+
+interface JwkKey extends JsonWebKey {
+  kid?: string;
+  alg?: string;
+  use?: string;
+}
+
+interface JwtHeader {
+  alg?: string;
+  kid?: string;
+}
+
+interface JwtPayload {
+  sub?: string;
+  email?: string;
+  iss?: string;
+  aud?: string | string[];
+  exp?: number;
+  nbf?: number;
+}
+
+function base64UrlToUint8Array(b64url: string): Uint8Array {
+  const padded = b64url.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (b64url.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function decodeJwtPart<T>(b64url: string): T | null {
+  try {
+    const json = new TextDecoder().decode(base64UrlToUint8Array(b64url));
+    return JSON.parse(json) as T;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Pure Web Standards RS256 JWKS verifier (works identically on Cloudflare Workers & Vercel Edge).
+ * Caches imported CryptoKeys in-isolate for 10 minutes to keep admin auth sub-millisecond.
+ */
+export class OidcJwtVerifier {
+  private readonly config: OidcVerifierConfig;
+  private readonly fetcher: typeof fetch;
+  private cachedKeys = new Map<string, CryptoKey>();
+  private cachedAtMs = 0;
+
+  constructor(config: OidcVerifierConfig) {
+    this.config = config;
+    this.fetcher = config.fetcher ?? fetch;
+  }
+
+  private async getPublicKey(kid?: string): Promise<CryptoKey | null> {
+    const now = Date.now();
+    if (this.cachedKeys.size > 0 && now - this.cachedAtMs < 10 * 60_000) {
+      if (kid && this.cachedKeys.has(kid)) return this.cachedKeys.get(kid)!;
+      if (!kid) return this.cachedKeys.values().next().value ?? null;
+    }
+
+    const res = await this.fetcher(this.config.jwksUrl, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const jwks = (await res.json()) as { keys?: JwkKey[] };
+    const next = new Map<string, CryptoKey>();
+
+    for (const key of jwks.keys ?? []) {
+      if (key.kty !== 'RSA') continue;
+      try {
+        const imported = await crypto.subtle.importKey(
+          'jwk',
+          key,
+          { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+          false,
+          ['verify']
+        );
+        next.set(key.kid ?? `key_${next.size}`, imported);
+      } catch {
+        // skip unsupported key
+      }
+    }
+
+    this.cachedKeys = next;
+    this.cachedAtMs = now;
+    if (kid) return this.cachedKeys.get(kid) ?? null;
+    return this.cachedKeys.values().next().value ?? null;
+  }
+
+  async verify(
+    token: string,
+    provider: 'cloudflare_access' | 'oidc_jwt'
+  ): Promise<{ ok: true; identity: VerifiedAdminIdentity } | { ok: false; error: string }> {
+    const parts = token.split('.');
+    if (parts.length !== 3) return { ok: false, error: 'Malformed JWT' };
+    const [hPart, pPart, sPart] = parts as [string, string, string];
+
+    const header = decodeJwtPart<JwtHeader>(hPart);
+    const payload = decodeJwtPart<JwtPayload>(pPart);
+    if (!header || !payload) return { ok: false, error: 'Invalid JWT encoding' };
+    if (header.alg !== 'RS256') return { ok: false, error: `Unsupported JWT alg "${header.alg ?? 'none'}"; RS256 required` };
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (typeof payload.exp !== 'number' || payload.exp <= nowSec) {
+      return { ok: false, error: 'JWT expired' };
+    }
+    if (typeof payload.nbf === 'number' && payload.nbf > nowSec + 30) {
+      return { ok: false, error: 'JWT not yet valid' };
+    }
+    if (this.config.issuer && payload.iss !== this.config.issuer) {
+      return { ok: false, error: 'JWT issuer mismatch' };
+    }
+
+    const audList = Array.isArray(payload.aud) ? payload.aud : payload.aud ? [payload.aud] : [];
+    if (!audList.includes(this.config.audience)) {
+      return { ok: false, error: 'JWT audience mismatch' };
+    }
+
+    const pubKey = await this.getPublicKey(header.kid);
+    if (!pubKey) return { ok: false, error: 'Matching JWKS signing key not found' };
+
+    const sigBytes = base64UrlToUint8Array(sPart);
+    const dataBytes = new TextEncoder().encode(`${hPart}.${pPart}`);
+    const valid = await crypto.subtle.verify(
+      'RSASSA-PKCS1-v1_5',
+      pubKey,
+      sigBytes.buffer as ArrayBuffer,
+      dataBytes
+    );
+    if (!valid) return { ok: false, error: 'Invalid JWT cryptographic signature' };
+
+    const email = payload.email?.toLowerCase();
+    if (this.config.allowedEmails && this.config.allowedEmails.length > 0) {
+      if (!email || !this.config.allowedEmails.includes(email)) {
+        return { ok: false, error: 'Authenticated identity is not in ADMIN_ALLOWED_EMAILS' };
+      }
+    }
+
+    return {
+      ok: true,
+      identity: {
+        subject: email ?? payload.sub ?? 'unknown-subject',
+        email,
+        provider,
+      },
+    };
+  }
+}
