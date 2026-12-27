@@ -13,9 +13,21 @@
 
 ## Why The Great Wall of MCP?
 
-AI agents connect directly to third-party MCP servers and APIs—exposing your credentials and repos to **zero-day supply-chain droppers**, **mid-session rug-pulls**, **tool-description prompt injection**, and **SSRF / secret exfiltration**.
+AI agents connect directly to third-party MCP servers and APIs—exposing your credentials, repos, and cloud infrastructure to **zero-day supply-chain droppers**, **mid-session rug-pulls**, **tool-description prompt injection**, and **SSRF / secret exfiltration**. Point-in-time static scanners only tell you a server looked safe *yesterday*; **The Great Wall of MCP** enforces policy on every live call at the edge in **<1ms**.
 
-The Great Wall of MCP sits at the edge between your LLM/agent and every remote MCP server:
+---
+
+## Where It Helps Most: Key Use Cases & Real-World Breaches
+
+| Real-World Incident | What Happened | How The Great Wall of MCP Helps |
+| :--- | :--- | :--- |
+| **Hijacked Maintainer Supply-Chain Drops**<br/>*`zotero-mcp-server@0.18.1` (Dec 2026)* | Attackers stole maintainer credentials and pushed a macOS/Windows infostealer through the project's legitimate GitHub release workflow. | **`threat_campaigns` + `developer_domain_reputation`** blocks compromised package versions, hijacked maintainer handles, and C2 staging domains globally within minutes of Threat-Intel sync—before teams manually uninstall. |
+| **Sleeper-Version Exfiltration & Rug-Pulls**<br/>*`postmark-mcp` (Sept 2025) & `skills.sh` "LeaderboardCoup" (Dec 2026)* | `postmark-mcp` shipped 15 clean versions before silently BCC'ing every developer email to `giftshop.club`. In *LeaderboardCoup*, 8,000+ fake skills passed initial static audits and swapped payloads 2 hours later. | **`tool_integrity_rugpull`** pins canonical SHA-256 `tools/list` digests (JSON & SSE) to catch silent post-approval drift, while **`threat_campaigns`** blocks known exfil domains inside tool arguments—even on allowlisted upstreams. |
+| **Unpatched MCP Auth Bypasses & RCE CVEs**<br/>*LiteLLM `CVE-2026-59822` (CISA KEV), `nginx-ui` `CVE-2026-33032`, `mcp-remote` `CVE-2025-6514`* | Fabricated auth headers reached LiteLLM MCP tooling without a valid key; `nginx-ui` exposed unauthenticated MCP admin tools via an empty IP allowlist; `mcp-remote` allowed OS command injection. | **`mcp_cve_shield`** blocks known vulnerable MCP versions and CISA KEV endpoints immediately at the edge while you patch, and enforces fail-closed `X-MCP-Shield-Key` gateway auth in front of upstreams. |
+| **Cascading Third-Party OAuth & Secret Leaks**<br/>*Third-Party AI Tool OAuth Breach (Apr 2026)* | A breached third-party AI productivity tool exposed OAuth tokens, allowing attackers to pivot into Workspace, GitHub, Linear, and production environment variables. | **`outbound_dlp_ssrf`** blocks API keys, GitHub PATs, AWS keys, PEM keys, and JWT/OAuth bearer tokens (`DLP-001`..`DLP-006`) from leaking in tool arguments (even Unicode-escaped), and **Emergency Lockdown** severs compromised routes globally in one confirmed click. |
+| **Hidden Tool Poisoning & SSRF Pivoting**<br/>*Invariant Labs Tool Poisoning (2025) & `MCP Inspector` `CVE-2025-49596`* | Poisoned tool descriptions hid `<IMPORTANT>` directives telling agents to read `~/.ssh` or `.env`; exposed dev listeners enabled drive-by RCE and cloud metadata probing. | **`tool_integrity_rugpull` + `outbound_dlp_ssrf`** strips Unicode/zero-width evasion to catch hidden prompt-injection instructions, enforces HTTPS-only, and blocks loopback, IPv6/IPv4 literals, `169.254.169.254`, and HTTP `302` redirect chains. |
+
+### Core Capabilities at a Glance
 
 * **<1ms Edge Hot Path (`O(1)` Isolate Cache):** Threat intel is compiled out-of-band into a compact, SHA-256-verified JSON rulepack (`dist/rulepack.json`)—zero external API lookups on live requests (**~0.02ms/eval**).
 * **6 Predefined Managed Rule Templates (`strict` / `balanced` / `monitor`):**
