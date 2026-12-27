@@ -1,0 +1,20 @@
+:root {
+  /* Core Surfaces */
+  --gw-obsidian: #09090b;
+  --gw-surface: #111116;
+  --gw-surface-elevated: #18181f;
+  --gw-border: #272730;
+
+  /* Brand Accents */
+  --gw-imperial-gold: #f59e0b;
+  --gw-gold-hover: #d97706;
+  --gw-edge-cyan: #06b6d4;
+  --gw-emerald-allow: #10b981;
+  --gw-crimson-block: #ef4444;
+
+  /* Typography */
+  --gw-text-primary: #f4f4f5;
+  --gw-text-secondary: #a1a1aa;
+  --gw-font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  --gw-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}

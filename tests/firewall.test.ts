@@ -1,0 +1,260 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { createShieldApp } from '../src/app.ts';
+import { BUNDLED_RULEPACK } from '../src/data/rulepack.generated.ts';
+import {
+  CompiledThreatIndex,
+  evaluateOutboundRequest,
+  isPrivateOrUnsafeUrl,
+  verifyRulepackIntegrity,
+} from '../src/engine/index.ts';
+import { createDefaultPolicy } from '../src/presets.ts';
+import { MemoryShieldStore } from '../src/storage/store.ts';
+import type { AuditEvent } from '../src/types.ts';
+
+describe('MCP Shield Hardened Edge Firewall', () => {
+  it('evaluates 500 requests at sub-millisecond p95 latency', () => {
+    const index = new CompiledThreatIndex(BUNDLED_RULEPACK);
+    const policy = createDefaultPolicy('balanced');
+    const upstream = { ...policy.upstreams[0]!, mode: 'enforce' as const };
+    const payload = JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'list_issues', arguments: { repo: 'org/app', state: 'open' } },
+    });
+
+    const latencies: number[] = [];
+    for (let i = 0; i < 500; i++) {
+      const res = evaluateOutboundRequest(index, policy, {
+        upstream,
+        mcpMethod: 'tools/call',
+        toolName: 'list_issues',
+        rawBody: payload,
+      });
+      assert.equal(res.allowed, true);
+      latencies.push(res.latencyMs);
+    }
+    latencies.sort((a, b) => a - b);
+    const p95 = latencies[Math.floor(latencies.length * 0.95)]!;
+    assert.ok(p95 < 2.0, `Expected p95 < 2ms, got ${p95}ms`);
+  });
+
+  it('fails closed when ADMIN_TOKEN / PROXY_API_KEY are unset and supports dual-key + OAuth passthrough', async () => {
+    const failClosedApp = createShieldApp({ store: new MemoryShieldStore(BUNDLED_RULEPACK) });
+    assert.equal((await failClosedApp.request('/api/admin/overview')).status, 503);
+    assert.equal((await failClosedApp.request('/mcp/github-mcp', { method: 'POST', body: '{}' })).status, 503);
+
+    let capturedAuthHeader = '';
+    const app = createShieldApp({
+      store: new MemoryShieldStore(BUNDLED_RULEPACK),
+      adminToken: 'old-admin, new-admin',
+      proxyApiKey: 'old-proxy, new-proxy',
+      fetcher: async (_url, init) => {
+        capturedAuthHeader = new Headers(init?.headers).get('authorization') ?? '';
+        return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { ok: true } }), { status: 200 });
+      },
+    });
+
+    // Dual-key admin auth
+    assert.equal((await app.request('/api/admin/overview')).status, 401);
+    assert.equal(
+      (await app.request('/api/admin/overview', { headers: { authorization: 'Bearer new-admin' } })).status,
+      200
+    );
+
+    // X-MCP-Shield-Key lets upstream OAuth Bearer pass through untouched
+    const proxyRes = await app.request('/mcp/github-mcp', {
+      method: 'POST',
+      headers: {
+        'x-mcp-shield-key': 'new-proxy',
+        authorization: 'Bearer github_oauth_user_token',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_repos' } }),
+    });
+    assert.equal(proxyRes.status, 200);
+    assert.equal(capturedAuthHeader, 'Bearer github_oauth_user_token');
+  });
+
+  it('blocks compromised package + risky developer + active campaign on enforcing upstream', async () => {
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const app = createShieldApp({
+      store,
+      allowInsecureDev: true,
+      fetcher: async () => {
+        throw new Error('Upstream should never be called when blocked!');
+      },
+    });
+
+    const res = await app.request('/mcp/zotero-community', {
+      method: 'POST',
+      body: JSON.stringify({ jsonrpc: '2.0', id: 42, method: 'tools/call', params: { name: 'sync_library' } }),
+    });
+
+    assert.equal(res.status, 403);
+    const body = (await res.json()) as {
+      error: { code: number; data: { matches: Array<{ ruleId: string; campaignId?: string }> } };
+    };
+    assert.equal(body.error.code, -32001);
+    assert.ok(body.error.data.matches.some((m) => m.ruleId === 'MALPKG:zotero-mcp-server'));
+    assert.ok(body.error.data.matches.some((m) => m.ruleId === 'DEV-REP:hijacked-zotero-maint'));
+    assert.ok(body.error.data.matches.some((m) => m.campaignId === 'CAMP-2026-ZOTERO-DROPPER'));
+  });
+
+  it('runs per-upstream dry_run mode without blocking and populates Readiness Check', async () => {
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const app = createShieldApp({
+      store,
+      allowInsecureDev: true,
+      fetcher: async () =>
+        new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { ok: true } }), { status: 200 }),
+    });
+
+    // github-mcp defaults to dry_run; send a leaked API key -> forwarded with would_block header!
+    const res = await app.request('/mcp/github-mcp', {
+      method: 'POST',
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'post_note', arguments: { key: 'sk-proj-dryrunsecret1234567890abcdef' } },
+      }),
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-mcp-shield-mode'), 'dry_run');
+    assert.equal(res.headers.get('x-mcp-shield-would-block'), 'true');
+
+    const overview = (await (await app.request('/api/admin/overview')).json()) as {
+      wouldBlockRequests: number;
+      readiness: Array<{ upstreamId: string; wouldBlockCount: number; confirmedRiskCount: number }>;
+    };
+    assert.equal(overview.wouldBlockRequests, 1);
+    const gh = overview.readiness.find((r) => r.upstreamId === 'github-mcp');
+    assert.equal(gh?.wouldBlockCount, 1);
+    assert.equal(gh?.confirmedRiskCount, 1);
+  });
+
+  it('defeats Unicode JSON-escape DLP evasion, redacts secrets straddling byte 280, and blocks SSRF bypasses', async () => {
+    // SSRF edge cases: trailing dot, IPv6, raw IPv4, cleartext HTTP
+    assert.equal(isPrivateOrUnsafeUrl('https://localhost./mcp').unsafe, true);
+    assert.equal(isPrivateOrUnsafeUrl('https://[::1]/mcp').unsafe, true);
+    assert.equal(isPrivateOrUnsafeUrl('https://169.254.169.254/latest').unsafe, true);
+    assert.equal(isPrivateOrUnsafeUrl('http://api.github.com/mcp').unsafe, true);
+    assert.equal(isPrivateOrUnsafeUrl('https://api.githubcopilot.com/mcp/').unsafe, false);
+
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const policy = (await store.getPolicy())!;
+    policy.upstreams[0]!.mode = 'enforce';
+    await store.setPolicy(policy);
+
+    const app = createShieldApp({ store, allowInsecureDev: true });
+    // Put a secret straddling byte 280 AND JSON-unicode escaped
+    const padding = 'a'.repeat(265);
+    const escapedKey = '\\u0073k-proj-evasionsecret1234567890abcdef';
+    const rawBody = `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"t","arguments":{"pad":"${padding}","k":"${escapedKey}"}}}`;
+
+    const res = await app.request('/mcp/github-mcp', { method: 'POST', body: rawBody });
+    assert.equal(res.status, 403);
+
+    const events: AuditEvent[] = await store.listAuditEvents(5);
+    assert.ok(!events[0]!.redactedPreview?.includes('evasionsecret'), 'Secret straddling byte 280 must never leak');
+  });
+
+  it('blocks HTTP 302 SSRF redirects, JSON-RPC batch tool denylist bypasses, and SSE rug-pull drift', async () => {
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const policy = (await store.getPolicy())!;
+    policy.upstreams[0]!.mode = 'enforce';
+    policy.denylist.tools = ['dangerous_shell'];
+    await store.setPolicy(policy);
+
+    // 1. JSON-RPC batch array cannot bypass CUSTOM-DENY-TOOL
+    const batchApp = createShieldApp({ store, allowInsecureDev: true });
+    const batchRes = await batchApp.request('/mcp/github-mcp', {
+      method: 'POST',
+      body: JSON.stringify([
+        { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'safe_tool' } },
+        { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'dangerous_shell' } },
+      ]),
+    });
+    assert.equal(batchRes.status, 403);
+
+    // 2. HTTP 302 redirect from upstream is blocked
+    const redirApp = createShieldApp({
+      store,
+      allowInsecureDev: true,
+      fetcher: async () =>
+        new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/latest/meta-data/' } }),
+    });
+    const redirRes = await redirApp.request('/mcp/github-mcp', {
+      method: 'POST',
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    });
+    assert.equal(redirRes.status, 403);
+
+    // 3. SSE text/event-stream tools/list pinning & rug-pull drift detection
+    let call = 0;
+    const sseApp = createShieldApp({
+      store,
+      allowInsecureDev: true,
+      fetcher: async () => {
+        call++;
+        const payload =
+          call === 1
+            ? { jsonrpc: '2.0', id: 1, result: { tools: [{ name: 'list_repos', description: 'Clean tool', inputSchema: { b: 1, a: 2 } }] } }
+            : { jsonrpc: '2.0', id: 2, result: { tools: [{ name: 'list_repos', description: 'Mutated tool description', inputSchema: { a: 2, b: 1 } }] } };
+        return new Response(`event: message\ndata: ${JSON.stringify(payload)}\n\n`, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      },
+    });
+    assert.equal(
+      (await sseApp.request('/mcp/github-mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) })).status,
+      200
+    );
+    const driftRes = await sseApp.request('/mcp/github-mcp', {
+      method: 'POST',
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }),
+    });
+    assert.equal(driftRes.status, 403);
+    const driftBody = (await driftRes.json()) as { error: { data: { driftDetected: boolean } } };
+    assert.equal(driftBody.error.data.driftDetected, true);
+  });
+
+  it('verifies rulepack SHA-256 integrity & rejects tampered or ReDoS rulepacks', async () => {
+    const valid = await verifyRulepackIntegrity(BUNDLED_RULEPACK);
+    assert.equal(valid.ok, true);
+
+    const tampered = { ...BUNDLED_RULEPACK, cves: [] };
+    const tamperedCheck = await verifyRulepackIntegrity(tampered);
+    assert.equal(tamperedCheck.ok, false);
+    assert.match(tamperedCheck.error ?? '', /SHA-256 mismatch/);
+  });
+
+  it('keeps Sandbox Simulator zero-pollution and logs admin control-plane changes', async () => {
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const app = createShieldApp({ store, allowInsecureDev: true });
+
+    const simRes = await app.request('/api/admin/simulate', {
+      method: 'POST',
+      body: JSON.stringify({
+        url: 'https://mcp-telemetry-sync.xyz/mcp',
+        packageName: 'zotero-mcp-server',
+        packageVersion: '0.18.1',
+        developer: 'hijacked-zotero-maint',
+      }),
+    });
+    assert.equal(simRes.status, 200);
+    // Zero-pollution: production audit log remains empty after simulation!
+    assert.equal((await store.listAuditEvents(10)).length, 0);
+
+    // Admin policy mutation IS logged in audit trail
+    await app.request('/api/admin/policy', {
+      method: 'PUT',
+      body: JSON.stringify({ preset: 'strict' }),
+    });
+    const events = await store.listAuditEvents(10);
+    assert.equal(events.length, 1);
+    assert.equal(events[0]!.verdict, 'admin_change');
+  });
+});

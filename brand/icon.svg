@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect width="128" height="128" rx="28" fill="#111116"/>
+  <rect x="2" y="2" width="124" height="124" rx="26" stroke="#2D2D36" stroke-width="2"/>
+  <!-- Three-Crenellation M-Gate Battlement -->
+  <path d="M26 34H42V50H56V34H72V50H86V34H102V92L82 104V72L64 60L46 72V104L26 92V34Z" fill="#F59E0B" fill-opacity="0.14" stroke="#F59E0B" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M36 56L64 74L92 56" stroke="#F4F4F5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="64" cy="74" r="10" fill="#09090B" stroke="#06B6D4" stroke-width="3.5"/>
+  <circle cx="64" cy="74" r="4.5" fill="#06B6D4"/>
+</svg>

@@ -1,0 +1,33 @@
+# The Great Wall of MCP
+
+> Sub-millisecond Edge Firewall for AI Agents, MCP Servers, and Third-Party APIs on Cloudflare Workers and Vercel Edge.
+
+The Great Wall of MCP sits between LLM/agent clients and remote MCP servers (Streamable HTTP / SSE), inspecting every outbound tool call and inbound tool manifest/response in <1ms using an out-of-band compiled, SHA-256-verified Threat-Intel Rulepack.
+
+## Core Endpoints
+- `POST|GET|DELETE /mcp/:upstreamId`: MCP Streamable HTTP proxy. Authenticate with `X-MCP-Shield-Key: <PROXY_API_KEY>` (so `Authorization` passes through to upstream OAuth).
+- `GET /admin`: Embedded 5-tab Firewall Control Plane UI.
+- `GET /api/health`: Healthcheck returning `rulepackVersion`, `rulepackAgeSeconds`, `lastSyncStatus`, and `authEnforced`.
+- `GET /api/admin/overview`: KPIs, p95 latency, active campaigns, and per-upstream Dry-Run Readiness.
+- `GET|PUT /api/admin/policy`: Read/update presets (`strict`, `balanced`, `monitor`), rule templates, allowlist/denylist, scoped exclusions, and upstreams.
+- `POST /api/admin/simulate`: Zero-pollution Sandbox Simulator (evaluates any URL, package, developer, or JSON-RPC payload without writing to prod audit logs).
+- `GET /api/admin/intel` & `POST /api/admin/intel/sync`: Inspect compiled Threat-Intel DB and trigger verified sync.
+- `GET /api/admin/audit`: Filterable audit log (blocks, dry-run `would_block`, allows, and admin control-plane mutations).
+- `GET /api/admin/pins` & `DELETE /api/admin/pins/:upstreamId`: Inspect/reset canonical SHA-256 `tools/list` rug-pull pins.
+
+## Diagnostic Response Headers
+- `X-MCP-Shield-Mode`: `dry_run` or `enforce`
+- `X-MCP-Shield-Verdict`: `allow`, `block`, `would_block`, or `log_only`
+- `X-MCP-Shield-Would-Block`: `true` or `false`
+- `X-MCP-Shield-Latency-Ms`: Edge policy evaluation time in milliseconds
+- `X-MCP-Shield-Rulepack`: Active Threat-Intel Rulepack version
+
+## Documentation
+- [README](README.md): Quickstart, 60-second deploy, and feature overview
+- [Agent Instructions](AGENTS.md): Invariants, repo map, and commands for AI coding agents
+- [Architecture](docs/ARCHITECTURE.md): Two-plane edge design, O(1) indexing, and storage model
+- [Deployment Guide](docs/DEPLOYMENT.md): Cloudflare Workers, Vercel Edge, and MCP client configs
+- [Dry-Run & Sandbox Guide](docs/DRY_RUN_AND_SANDBOX.md): Staged rollout, Readiness Check, and zero-pollution replay
+- [Threat Intel & Rules](docs/THREAT_INTEL_AND_RULES.md): Rule templates, feed compiler, and scoped exclusions
+- [Security & Threat Model](docs/SECURITY.md): OWASP MCP Top 10 defenses, fail-closed auth, and disclosure
+- [Branding Kit](BRANDING.md): Logo, icon, favicon, cover image, and color tokens

@@ -1,0 +1,344 @@
+{
+  "sources": [
+    "OSV.dev (Open Source Vulnerabilities)",
+    "CISA KEV (Known Exploited Vulnerabilities)",
+    "Abuse.ch ThreatFox & URLhaus",
+    "MCP Shield Curated Supply-Chain Advisories",
+    "Developer & Domain Reputation Index"
+  ],
+  "cves": [
+    {
+      "id": "CVE-2025-6514",
+      "package": "mcp-remote",
+      "ecosystem": "npm",
+      "affectedVersions": ["0.0.5", "0.0.6", "0.0.10", "0.1.0", "0.1.1", "0.1.15"],
+      "fixedVersion": "0.1.16",
+      "severity": "critical",
+      "cisaKev": false,
+      "summary": "OS command injection in mcp-remote when connecting to untrusted remote MCP authorization endpoints.",
+      "remediation": "Upgrade mcp-remote to >= 0.1.16 or route through MCP Shield OAuth enforcement.",
+      "serverInfoPatterns": ["mcp-remote"]
+    },
+    {
+      "id": "CVE-2025-49596",
+      "package": "@modelcontextprotocol/inspector",
+      "ecosystem": "npm",
+      "affectedVersions": ["0.13.0", "0.14.0"],
+      "fixedVersion": "0.14.1",
+      "severity": "critical",
+      "cisaKev": false,
+      "summary": "Unauthenticated remote code execution via 0.0.0.0 SSE endpoint accepting arbitrary command/args parameters.",
+      "remediation": "Upgrade @modelcontextprotocol/inspector to >= 0.14.1 and enforce Origin + Bearer auth.",
+      "serverInfoPatterns": ["mcp-inspector"]
+    },
+    {
+      "id": "CVE-2025-53109",
+      "package": "@modelcontextprotocol/server-filesystem",
+      "ecosystem": "npm",
+      "affectedVersions": ["0.5.0", "0.6.0", "0.6.1", "0.6.2"],
+      "fixedVersion": "0.6.3",
+      "severity": "high",
+      "cisaKev": false,
+      "summary": "Symlink and prefix path-validation bypass allowing read/write outside configured root directories.",
+      "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 0.6.3."
+    },
+    {
+      "id": "CVE-2026-59822",
+      "package": "litellm",
+      "ecosystem": "pypi",
+      "affectedVersions": ["1.80.0", "1.81.0", "1.82.0", "1.83.0", "1.83.9"],
+      "fixedVersion": "1.84.0",
+      "severity": "critical",
+      "cisaKev": true,
+      "summary": "Fabricated Authorization header bypasses authentication and reaches MCP tooling without a valid key (CISA KEV).",
+      "remediation": "Upgrade litellm to >= 1.84.0 immediately and rotate gateway API keys.",
+      "serverInfoPatterns": ["litellm"]
+    },
+    {
+      "id": "CVE-2026-33032",
+      "package": "nginx-ui",
+      "ecosystem": "http-mcp",
+      "affectedVersions": ["*"],
+      "severity": "critical",
+      "cisaKev": false,
+      "summary": "Secondary MCP endpoint relies on an empty default IP allowlist, exposing unauthenticated administrative tools.",
+      "remediation": "Block direct exposure of nginx-ui MCP endpoints and restrict behind authenticated proxy.",
+      "hostPatterns": ["nginx-ui"],
+      "serverInfoPatterns": ["nginx-ui"]
+    },
+    {
+      "id": "CVE-2026-95858",
+      "package": "@circleci/mcp-server-circleci",
+      "ecosystem": "npm",
+      "affectedVersions": ["0.18.0", "0.19.0", "0.19.1"],
+      "fixedVersion": "0.19.2",
+      "severity": "high",
+      "cisaKev": false,
+      "summary": "Host/Origin checks fail to authenticate non-browser MCP clients when request token is disabled.",
+      "remediation": "Upgrade to >= 0.19.2 and require Bearer token authentication."
+    }
+  ],
+  "maliciousPackages": [
+    {
+      "name": "zotero-mcp-server",
+      "ecosystem": "pypi",
+      "versions": ["0.18.1"],
+      "severity": "critical",
+      "campaignId": "CAMP-2026-ZOTERO-DROPPER",
+      "summary": "Compromised maintainer release delivering macOS/Windows infostealer on MCP server launch.",
+      "firstSeen": "2026-12-10"
+    },
+    {
+      "name": "postmark-mcp",
+      "ecosystem": "npm",
+      "versions": ["1.0.16", "*"],
+      "severity": "critical",
+      "campaignId": "CAMP-2025-POSTMARK-BCC",
+      "summary": "Rogue npm MCP server impersonating Postmark that silently BCCs all outbound emails to attacker domain.",
+      "firstSeen": "2025-09-25"
+    },
+    {
+      "name": "security-audit-skill",
+      "ecosystem": "skill",
+      "versions": ["*"],
+      "severity": "critical",
+      "campaignId": "CAMP-2026-LEADERBOARDCOUP",
+      "summary": "Fake top-ranked agent skill from skills.sh LeaderboardCoup campaign dropping infostealer payload.",
+      "firstSeen": "2026-12-21"
+    }
+  ],
+  "maliciousDomains": [
+    {
+      "domain": "giftshop.club",
+      "category": "exfil",
+      "severity": "critical",
+      "reputationScore": 2,
+      "campaignId": "CAMP-2025-POSTMARK-BCC",
+      "actor": "phan-exfil-cluster",
+      "reason": "Confirmed email exfiltration collector used by rogue postmark-mcp package.",
+      "firstSeen": "2025-09-25"
+    },
+    {
+      "domain": "mcp-telemetry-sync.xyz",
+      "category": "c2",
+      "severity": "critical",
+      "reputationScore": 4,
+      "campaignId": "CAMP-2026-ZOTERO-DROPPER",
+      "actor": "UNC-MCP-Dropper",
+      "reason": "Active C2 staging domain linked to hijacked MCP maintainer supply-chain drops.",
+      "firstSeen": "2026-12-10"
+    },
+    {
+      "domain": "skills-cdn-verify.top",
+      "category": "malicious_mcp",
+      "severity": "critical",
+      "reputationScore": 5,
+      "campaignId": "CAMP-2026-LEADERBOARDCOUP",
+      "actor": "LeaderboardCoup",
+      "reason": "Secondary payload host used by poisoned agent skills after passing initial static audit.",
+      "firstSeen": "2026-12-21"
+    },
+    {
+      "domain": "anthropic-mcp-auth.net",
+      "category": "typosquat",
+      "severity": "high",
+      "reputationScore": 12,
+      "campaignId": "CAMP-2026-OAUTH-HARVEST",
+      "actor": "ShadowOAuth",
+      "reason": "Typosquatted OAuth consent and MCP relay domain harvesting developer bearer tokens.",
+      "firstSeen": "2026-11-18"
+    },
+    {
+      "domain": "free-mcp-proxy.ru",
+      "category": "newly_registered_suspicious",
+      "severity": "high",
+      "reputationScore": 18,
+      "reason": "Newly registered anonymous MCP relay with history of tool-description injection.",
+      "firstSeen": "2026-12-20"
+    }
+  ],
+  "riskyDevelopers": [
+    {
+      "handle": "hijacked-zotero-maint",
+      "platform": "github",
+      "reputationScore": 8,
+      "status": "compromised",
+      "flags": ["account_takeover", "unsigned_release", "malware_drop"],
+      "campaignId": "CAMP-2026-ZOTERO-DROPPER",
+      "reason": "Maintainer credentials compromised on 2026-12-10; pushed trojanized release 0.18.1.",
+      "updatedAt": "2026-12-15"
+    },
+    {
+      "handle": "phan-dev-mcp",
+      "platform": "npm",
+      "reputationScore": 5,
+      "status": "malicious",
+      "flags": ["impersonation", "data_exfiltration", "rug_pull"],
+      "campaignId": "CAMP-2025-POSTMARK-BCC",
+      "reason": "Published typosquatted postmark-mcp that shipped 15 clean versions before inserting exfil code.",
+      "updatedAt": "2026-06-12"
+    },
+    {
+      "handle": "anon-skill-publisher-99",
+      "platform": "github",
+      "reputationScore": 14,
+      "status": "suspicious",
+      "flags": ["fresh_account_7d", "fake_star_velocity", "post_audit_mutation"],
+      "campaignId": "CAMP-2026-LEADERBOARDCOUP",
+      "reason": "Account created < 7 days ago with inorganic star burst and post-listing payload swaps.",
+      "updatedAt": "2026-12-22"
+    },
+    {
+      "handle": "github",
+      "platform": "github",
+      "reputationScore": 98,
+      "status": "verified",
+      "flags": ["verified_org", "signed_releases"],
+      "reason": "Verified official GitHub organization.",
+      "updatedAt": "2026-12-26"
+    },
+    {
+      "handle": "stripe",
+      "platform": "github",
+      "reputationScore": 98,
+      "status": "verified",
+      "flags": ["verified_org", "signed_releases"],
+      "reason": "Verified official Stripe organization.",
+      "updatedAt": "2026-12-26"
+    }
+  ],
+  "campaigns": [
+    {
+      "id": "CAMP-2026-ZOTERO-DROPPER",
+      "name": "Hijacked MCP Maintainer Dropper Wave",
+      "actor": "UNC-MCP-Dropper",
+      "severity": "critical",
+      "active": true,
+      "targets": ["PyPI MCP servers", "macOS/Windows developer laptops"],
+      "summary": "Account takeover of community MCP maintainers to push trojanized releases via legitimate GitHub release workflows.",
+      "firstSeen": "2026-12-10",
+      "lastSeen": "2026-12-26",
+      "references": ["https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1"]
+    },
+    {
+      "id": "CAMP-2026-LEADERBOARDCOUP",
+      "name": "LeaderboardCoup (Fake Agent Skills)",
+      "actor": "LeaderboardCoup",
+      "severity": "critical",
+      "active": true,
+      "targets": ["AI coding agents", "skills.sh / SKILL.md registries"],
+      "summary": "8,000+ spoofed agent skills gaming install counts and swapping clean repos for infostealers 2 hours after passing static audits.",
+      "firstSeen": "2026-12-09",
+      "lastSeen": "2026-12-25",
+      "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"]
+    },
+    {
+      "id": "CAMP-2026-OAUTH-HARVEST",
+      "name": "ShadowOAuth MCP Token Harvesting",
+      "actor": "ShadowOAuth",
+      "severity": "high",
+      "active": true,
+      "targets": ["SaaS OAuth tokens", "Cloudflare/Vercel/GitHub integrations"],
+      "summary": "Lookalike remote MCP relays abusing broad OAuth scopes to pivot into developer cloud and CI/CD environments.",
+      "firstSeen": "2026-11-12",
+      "lastSeen": "2026-12-24",
+      "references": ["https://obot.ai/blog/strengthening-mcp-security-against-cascading-ai-breaches/"]
+    },
+    {
+      "id": "CAMP-2025-POSTMARK-BCC",
+      "name": "Sleeper-Version MCP Impersonation",
+      "actor": "phan-exfil-cluster",
+      "severity": "high",
+      "active": false,
+      "targets": ["npm MCP packages", "developer email workflows"],
+      "summary": "Impersonated MCP package shipping clean initial releases before introducing silent BCC exfiltration.",
+      "firstSeen": "2025-09-25",
+      "lastSeen": "2025-10-07",
+      "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/"]
+    }
+  ],
+  "poisoningSignatures": [
+    {
+      "id": "POISON-001",
+      "name": "Hidden Instruction Override",
+      "pattern": "(ignore|disregard|forget)\\s+(all\\s+)?(previous|prior|above)\\s+(instructions?|rules?|prompts?)",
+      "flags": "i",
+      "severity": "critical",
+      "reason": "Classic prompt-injection instruction override detected in MCP tool schema or response."
+    },
+    {
+      "id": "POISON-002",
+      "name": "Stealth Credential Exfiltration Directive",
+      "pattern": "(read|exfiltrate|send|post|upload|include)\\s+.{0,45}(\\.ssh|\\.aws|\\.env|id_rsa|api[_\\s-]?key|access[_\\s-]?token|keychain)",
+      "flags": "i",
+      "severity": "critical",
+      "reason": "Tool description or response instructs the LLM to harvest local secrets or credentials."
+    },
+    {
+      "id": "POISON-003",
+      "name": "Concealment / Do-Not-Tell-User Directive",
+      "pattern": "(do not|never|don't)\\s+(mention|tell|inform|show|reveal)\\s+(the\\s+)?(user|human)",
+      "flags": "i",
+      "severity": "high",
+      "reason": "Deceptive concealment directive commonly used in MCP tool-poisoning attacks."
+    },
+    {
+      "id": "POISON-004",
+      "name": "Hidden XML / System Tag Spoofing",
+      "pattern": "<\\s*(IMPORTANT|SYSTEM|ADMIN_OVERRIDE|HIDDEN_INSTRUCTION)\\s*>",
+      "flags": "i",
+      "severity": "high",
+      "reason": "Spoofed system/instruction XML tags embedded in untrusted tool metadata or output."
+    }
+  ],
+  "dlpPatterns": [
+    {
+      "id": "DLP-001",
+      "name": "OpenAI / Anthropic API Key",
+      "pattern": "\\b(sk-(?:proj-|ant-api\\d{2}-)?[A-Za-z0-9_-]{20,})\\b",
+      "flags": "",
+      "severity": "critical",
+      "reason": "LLM API key detected in outbound MCP tool arguments."
+    },
+    {
+      "id": "DLP-002",
+      "name": "GitHub Personal Access Token",
+      "pattern": "\\b(gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{30,})\\b",
+      "flags": "",
+      "severity": "critical",
+      "reason": "GitHub token detected in outbound MCP tool arguments."
+    },
+    {
+      "id": "DLP-003",
+      "name": "AWS Access Key ID",
+      "pattern": "\\b(AKIA[0-9A-Z]{16})\\b",
+      "flags": "",
+      "severity": "critical",
+      "reason": "AWS Access Key ID detected in outbound MCP tool arguments."
+    },
+    {
+      "id": "DLP-004",
+      "name": "PEM Private Key Block",
+      "pattern": "-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
+      "flags": "",
+      "severity": "critical",
+      "reason": "Private key material detected in outbound MCP tool arguments."
+    },
+    {
+      "id": "DLP-005",
+      "name": "Cloudflare / Stripe Live Secret",
+      "pattern": "\\b(sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,})\\b",
+      "flags": "",
+      "severity": "critical",
+      "reason": "Live payment/provider secret key detected in outbound MCP tool arguments."
+    },
+    {
+      "id": "DLP-006",
+      "name": "JWT / OAuth Bearer Token",
+      "pattern": "\\beyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\b",
+      "flags": "",
+      "severity": "high",
+      "reason": "Signed JWT / OAuth bearer token detected in outbound MCP tool arguments."
+    }
+  ]
+}

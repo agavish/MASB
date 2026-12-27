@@ -1,0 +1,28 @@
+{
+  "name": "great-wall-of-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Great Wall of MCP — Sub-millisecond Edge Firewall for AI Agents & MCP on Cloudflare Workers and Vercel.",
+  "scripts": {
+    "dev:cf": "wrangler dev",
+    "deploy:cf": "wrangler deploy",
+    "dev:vercel": "vercel dev",
+    "deploy:vercel": "vercel --prod",
+    "intel:compile": "node --experimental-strip-types scripts/compile-intel.ts",
+    "test": "node --experimental-strip-types --test tests/firewall.test.ts",
+    "typecheck": "tsc --noEmit",
+    "verify": "npm run typecheck && npm run intel:compile && npm test"
+  },
+  "dependencies": {
+    "hono": "^4.6.14"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250124.0",
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8",
+    "wrangler": "^3.105.0"
+  }
+}

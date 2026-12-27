@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "great-wall-of-mcp",
+  "main": "src/adapters/cloudflare.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
+  "vars": {
+    "SHIELD_PRESET": "balanced",
+    "THREAT_FEED_URL": "https://raw.githubusercontent.com/agavish/great-wall-of-mcp/main/dist/rulepack.json"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "SHIELD_KV",
+      "id": "REPLACE_WITH_KV_NAMESPACE_ID"
+    }
+  ]
+}
