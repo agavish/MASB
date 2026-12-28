@@ -17,12 +17,16 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      - run: npm run intel:compile -- --live
-      - name: Commit updated rulepack if changed
+      - name: Compile live threat intel (skip if unchanged)
+        env:
+          RULEPACK_PRIVATE_KEY: ${{ secrets.RULEPACK_PRIVATE_KEY }}
+        run: npm run intel:compile -- --live --skip-if-unchanged
+      - name: Verify & commit updated rulepack if changed
         run: |
           if [[ -n "$(git status --porcelain dist/rulepack.json src/data/rulepack.generated.ts)" ]]; then
-            git config user.name "mcp-shield-bot"
-            git config user.email "bot@mcp-shield.local"
+            npm run typecheck && npm test
+            git config user.name "masb-intel-bot"
+            git config user.email "bot@masb.local"
             git add dist/rulepack.json src/data/rulepack.generated.ts
             git commit -m "chore(intel): update compiled threat-intel rulepack"
             git push

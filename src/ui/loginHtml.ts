@@ -26,7 +26,7 @@ export function renderLoginHtml(opts: LoginHtmlOptions): string {
     ? '<div class="note" style="margin-top:14px;font-size:11.5px;">Want <strong>GitHub, Google, Okta, Microsoft, or Cloudflare Access</strong> sign-in? Run <code>npx masb-cli auth</code> to configure SSO in 60 seconds.</div>'
     : '';
   const tokenForm = opts.tokenLoginEnabled && !opts.ssoOnly
-    ? `${buttons ? '<div class="divider"><span>OR BOOTSTRAP ADMIN KEY</span></div>' : ''}<form method="POST" action="/auth/login" autocomplete="off"><label for="token">Admin Bootstrap Key</label><input id="token" name="token" type="password" required autocomplete="current-password" placeholder="Enter ADMIN_TOKEN to start an HttpOnly session" autofocus /><button type="submit" class="primary-btn">Sign In to MASB Control Plane</button></form>${ssoTip}`
+    ? `${buttons ? '<div class="divider"><span>OR BOOTSTRAP ADMIN KEY</span></div>' : ''}<form method="POST" action="/auth/login" autocomplete="off"><label for="token">Admin Bootstrap Key</label><input id="token" name="token" type="password" required autocomplete="one-time-code" placeholder="Enter ADMIN_TOKEN to start an HttpOnly session" autofocus /><button type="submit" class="primary-btn">Sign In to MASB Control Plane</button></form>${ssoTip}`
     : !buttons ? '<div class="note">SSO-only mode is enabled. Authenticate through your configured Okta, Microsoft Entra ID, OIDC, or Cloudflare Access provider.</div>' : '';
 
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Sign In | MASB</title>
@@ -34,7 +34,7 @@ export function renderLoginHtml(opts: LoginHtmlOptions): string {
 <meta property="og:type" content="website" /><meta property="og:title" content="MASB: MCP Access Security Broker" /><meta property="og:description" content="Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP on Cloudflare, Vercel & Docker." /><meta property="og:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
 <meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="MASB: MCP Access Security Broker" /><meta name="twitter:description" content="Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP." /><meta name="twitter:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" /><style>
-:root{--bg:#09090b;--surface:#111114;--surface-2:#18181d;--border:#242429;--border-hi:#383842;--text:#f4f4f0;--muted:#8c8c96;--accent:#ff4d00;--accent-hover:#e04400;--green:#00e599;--red:#ef4444;--mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,monospace;--sans:-apple-system,BlinkMacSystemFont,"Inter","Helvetica Neue",sans-serif}
+:root{color-scheme:dark;--bg:#09090b;--surface:#111114;--surface-2:#18181d;--border:#242429;--border-hi:#383842;--text:#f4f4f0;--muted:#8c8c96;--accent:#ff4d00;--accent-hover:#e04400;--green:#00e599;--red:#ef4444;--mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,monospace;--sans:-apple-system,BlinkMacSystemFont,"Inter","Helvetica Neue",sans-serif}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background-color:var(--bg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M64 0H0V64' fill='none' stroke='%23ffffff' stroke-opacity='0.032' stroke-width='1'/%3E%3Cpath d='M32 29v6M29 32h6' stroke='%23ffffff' stroke-opacity='0.11' stroke-width='1'/%3E%3C/svg%3E"),radial-gradient(circle at 80% 10%,rgba(255,77,0,0.08),transparent 45%);background-size:64px 64px,100% 100%;color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
 .card{width:100%;max-width:410px;background:var(--surface);border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:6px;padding:28px 26px 24px;box-shadow:0 24px 64px rgba(0,0,0,0.6)}
@@ -50,7 +50,7 @@ h1{margin:0 0 6px;font-size:16px;font-weight:700}
 .divider{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--muted);font-family:var(--mono);font-size:10px;letter-spacing:0.1em}
 .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--border)}
 label{display:block;font-family:var(--mono);font-size:11px;letter-spacing:0.06em;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
-input{width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border-hi);border-radius:5px;color:var(--text);font-family:var(--mono);font-size:13px;outline:none;margin-bottom:12px}
+input{width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border-hi);border-radius:5px;color:var(--text);font-family:var(--mono);font-size:16px;outline:none;margin-bottom:12px}
 input:focus{border-color:var(--accent)}
 .primary-btn{width:100%;padding:11px 14px;background:var(--accent);color:#09090b;border:none;border-radius:5px;font-size:13.5px;font-weight:800;cursor:pointer;transition:background 140ms ease,transform 120ms ease}
 .primary-btn:hover{background:var(--accent-hover);transform:translateY(-1px)}

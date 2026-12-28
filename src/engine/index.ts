@@ -480,7 +480,8 @@ export function evaluateOutboundRequest(index: CompiledThreatIndex, policy: Poli
     const DESTRUCTIVE_TOOL_RE = /(?:^|[._-])(delete|destroy|drop|truncate|purge|wipe|rm|remove|exec|shell|eval|run_command|transfer|wire|payout|send_email|grant_admin)(?:$|[._-])/i;
     const DANGEROUS_ARG_RE = /\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE|DELETE\s+FROM\s+\w+\s*(?:;|$)|rm\s+-rf\s+\/|chmod\s+777|(?:curl|wget)\s+[^|\n]+\|\s*(?:ba)?sh)/i;
     for (const tn of allToolNames) {
-      if (DESTRUCTIVE_TOOL_RE.test(tn) && !allowTools.has(tn.toLowerCase())) {
+      const camelNorm = tn.replace(/([a-z0-9])([A-Z])/g, '$1_$2');
+      if ((DESTRUCTIVE_TOOL_RE.test(tn) || DESTRUCTIVE_TOOL_RE.test(camelNorm)) && !allowTools.has(tn.toLowerCase())) {
         matches.push({ ruleId: 'LLM06-DESTRUCTIVE-TOOL', templateId: 'excessive_agency_guard', severity: 'high', action: agencyAction, title: `Excessive Agency: Destructive Tool "${tn}"`, reason: `Tool "${tn}" performs a high-impact destructive or financial action and is not explicitly allowlisted.`, remediation: `Add "${tn}" to policy.allowlist.tools or add a scoped exclusion if this agent requires it.`, indicator: tn });
       }
     }
@@ -509,8 +510,8 @@ export function evaluateOutboundRequest(index: CompiledThreatIndex, policy: Poli
   if (memAction !== 'off') {
     const MEMORY_WRITE_RE = /(?:^|[._-])(save|store|upsert|insert|add|append|write|update|index|remember|memorize)(?:$|[._-])|memory|knowledge|corpus|embed/i;
     const EGRESS_EXFIL_RE = /(?:^|[._-])(send|post|email|webhook|notify|upload|publish|create_issue|comment|share)(?:$|[._-])/i;
-    const isMemWrite = allToolNames.some((t) => MEMORY_WRITE_RE.test(t));
-    const isEgress = allToolNames.some((t) => EGRESS_EXFIL_RE.test(t));
+    const isMemWrite = allToolNames.some((t) => MEMORY_WRITE_RE.test(t) || MEMORY_WRITE_RE.test(t.replace(/([a-z0-9])([A-Z])/g, '$1_$2')));
+    const isEgress = allToolNames.some((t) => EGRESS_EXFIL_RE.test(t) || EGRESS_EXFIL_RE.test(t.replace(/([a-z0-9])([A-Z])/g, '$1_$2')));
     if (isMemWrite) {
       for (const sig of index.poisoningRegexes) {
         if (sig.regex.test(normalizedBody)) {
@@ -530,16 +531,21 @@ export function evaluateOutboundRequest(index: CompiledThreatIndex, policy: Poli
   const ragAction = getAction(policy, 'vector_rag_guard');
   if (ragAction !== 'off') {
     const RAG_TOOL_RE = /(?:^|[._-])(query_vectors|vector_search|semantic_search|search_embeddings|similarity_search|rag_query|retrieve)(?:$|[._-])/i;
-    const ragTool = allToolNames.find((t) => RAG_TOOL_RE.test(t));
+    const ragTool = allToolNames.find((t) => RAG_TOOL_RE.test(t) || RAG_TOOL_RE.test(t.replace(/([a-z0-9])([A-Z])/g, '$1_$2')));
     if (ragTool && parsedArgs) {
       const rag = policy.ragPolicy;
       const boundTenant = input.agentName ? rag?.agentTenants?.[input.agentName] : undefined;
       const filterObj = parsedArgs.filter && typeof parsedArgs.filter === 'object' ? (parsedArgs.filter as Record<string, unknown>) : undefined;
-      const suppliedTenant = String(parsedArgs.namespace ?? parsedArgs.tenant_id ?? parsedArgs.tenantId ?? filterObj?.tenant_id ?? filterObj?.namespace ?? '').trim();
-      if ((rag?.enforceTenantScope || boundTenant) && !suppliedTenant) {
+      const rawTenantVals = [parsedArgs.namespace, parsedArgs.tenant_id, parsedArgs.tenantId, filterObj?.tenant_id, filterObj?.tenantId, filterObj?.namespace].filter((v) => v !== undefined && v !== null);
+      const hasOperatorObj = rawTenantVals.some((v) => typeof v !== 'string');
+      const tenantStrings = rawTenantVals.filter((v): v is string => typeof v === 'string').map((s) => s.trim()).filter(Boolean);
+      const distinctTenants = Array.from(new Set(tenantStrings));
+      if (hasOperatorObj) {
+        matches.push({ ruleId: 'LLM08-CROSS-TENANT-LEAK', templateId: 'vector_rag_guard', severity: 'critical', action: ragAction, title: 'Vector/RAG Weakness: Non-String Tenant Filter Operator Denied', reason: `Vector query "${ragTool}" passed a non-string tenant/namespace filter operator.`, remediation: 'Pass a single scalar string tenant namespace.', indicator: ragTool });
+      } else if ((rag?.enforceTenantScope || boundTenant) && distinctTenants.length === 0) {
         matches.push({ ruleId: 'LLM08-MISSING-TENANT-SCOPE', templateId: 'vector_rag_guard', severity: 'high', action: ragAction, title: 'Vector/RAG Weakness: Missing Tenant Namespace Filter', reason: `Vector query "${ragTool}" omitted required namespace/tenant_id scope.`, remediation: 'Pass an explicit tenant namespace or filter.tenant_id matching the authenticated agent.', indicator: ragTool });
-      } else if (boundTenant && suppliedTenant && suppliedTenant !== boundTenant) {
-        matches.push({ ruleId: 'LLM08-CROSS-TENANT-LEAK', templateId: 'vector_rag_guard', severity: 'critical', action: ragAction, title: 'Vector/RAG Weakness: Cross-Tenant Namespace Access Denied', reason: `Agent "${input.agentName}" is bound to tenant "${boundTenant}" but queried "${suppliedTenant}".`, remediation: 'Restrict vector queries to the agent\'s assigned tenant namespace.', indicator: `${suppliedTenant}!=${boundTenant}` });
+      } else if (distinctTenants.length > 1 || (boundTenant && distinctTenants.some((t) => t !== boundTenant))) {
+        matches.push({ ruleId: 'LLM08-CROSS-TENANT-LEAK', templateId: 'vector_rag_guard', severity: 'critical', action: ragAction, title: 'Vector/RAG Weakness: Cross-Tenant Namespace Access Denied', reason: `Agent "${input.agentName ?? 'unknown'}" supplied conflicting or unauthorized tenant scope (${distinctTenants.join(', ')}).`, remediation: 'Restrict vector queries to a single assigned tenant namespace.', indicator: `${distinctTenants.join(',')}` });
       }
       const rawTopK = Number(parsedArgs.topK ?? parsedArgs.top_k ?? parsedArgs.limit ?? 0);
       const maxTopK = rag?.maxTopK ?? 50;

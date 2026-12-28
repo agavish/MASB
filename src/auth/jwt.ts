@@ -121,10 +121,10 @@ export class OidcJwtVerifier {
       ...(typeof payload.role === 'string' ? [payload.role] : []),
     ].map((r) => String(r).toLowerCase());
     const role: 'admin' | 'secops' | 'auditor' =
-      rawRoles.length === 0 || rawRoles.some((r) => r === 'admin' || r === 'masb-admin' || r === 'security_admin') ? 'admin'
+      rawRoles.length === 0 ? 'admin'
+      : rawRoles.some((r) => r === 'admin' || r === 'masb-admin' || r === 'security_admin') ? 'admin'
       : rawRoles.some((r) => r === 'secops' || r === 'masb-secops' || r === 'operator') ? 'secops'
-      : rawRoles.some((r) => r === 'auditor' || r === 'viewer' || r === 'masb-auditor' || r === 'readonly') ? 'auditor'
-      : 'admin';
+      : 'auditor';
 
     return { ok: true, identity: { subject: email ?? payload.sub ?? 'unknown-subject', email, provider, role } };
   }

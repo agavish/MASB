@@ -47,6 +47,34 @@ export class UpstashRestShieldStore implements ShieldStore {
   async listAuditEvents(limit = 100) { const items = await this.cmd<string[]>(['LRANGE', 'shield:audit', 0, Math.min(Math.max(1, limit), MAX_AUDIT_EVENTS) - 1]); return Array.isArray(items) ? items.map((s) => JSON.parse(s) as AuditEvent) : []; }
   async getScimDirectory() { const raw = await this.cmd<string>(['GET', 'shield:scim:directory']); return raw ? (JSON.parse(raw) as ScimDirectory) : this.fallback.getScimDirectory(); }
   async setScimDirectory(dir: ScimDirectory) { const u = { ...dir, updatedAt: new Date().toISOString() }; await this.cmd(['SET', 'shield:scim:directory', JSON.stringify(u)]); await this.fallback.setScimDirectory(u); }
+  async getState<T>(key: string): Promise<T | null> {
+    const bucket = key.split(':')[0] || 'default';
+    const raw = await this.cmd<string>(['HGET', `shield:state:${bucket}`, key]);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { v: T; exp?: number };
+    if (parsed.exp && parsed.exp <= Date.now()) { await this.cmd(['HDEL', `shield:state:${bucket}`, key]); return null; }
+    return parsed.v;
+  }
+  async setState<T>(key: string, value: T, ttlSeconds?: number): Promise<void> {
+    const bucket = key.split(':')[0] || 'default';
+    const payload = JSON.stringify({ v: value, exp: ttlSeconds ? Date.now() + ttlSeconds * 1000 : undefined });
+    await this.cmd(['HSET', `shield:state:${bucket}`, key, payload]);
+  }
+  async deleteState(key: string): Promise<void> {
+    const bucket = key.split(':')[0] || 'default';
+    await this.cmd(['HDEL', `shield:state:${bucket}`, key]);
+  }
+  async listState<T>(prefix: string): Promise<T[]> {
+    const bucket = prefix.split(':')[0] || 'default';
+    const vals = await this.cmd<string[]>(['HVALS', `shield:state:${bucket}`]);
+    if (!Array.isArray(vals)) return [];
+    const now = Date.now(), out: T[] = [];
+    for (const s of vals) {
+      const p = JSON.parse(s) as { v: T; exp?: number };
+      if (!p.exp || p.exp > now) out.push(p.v);
+    }
+    return out;
+  }
 }
 
 export const createUpstashPolicyFallback = (preset: PolicyPreset = 'balanced'): PolicyConfig => createDefaultPolicy(preset);

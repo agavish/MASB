@@ -40,7 +40,7 @@ export interface ThreatRulepack {
 export interface UpstreamServer {
   id: string; name: string; url: string; transport: 'streamable-http' | 'rest-api'; mode: UpstreamMode;
   packageName?: string; packageVersion?: string; developer?: string; enabled: boolean; tags?: string[];
-  headers?: Record<string, string>; autoDiscovered?: boolean; discoveredServerName?: string; discoveredServerVersion?: string; discoveredClients?: string[]; lastSeenAt?: string;
+  headers?: Record<string, string>; autoDiscovered?: boolean; allowPrivateNetwork?: boolean; untrustedRead?: boolean; discoveredServerName?: string; discoveredServerVersion?: string; discoveredClients?: string[]; lastSeenAt?: string;
 }
 export interface UpstreamRiskFactor {
   ruleId: string; severity: Severity; title: string; reason: string; points: number; cveId?: string; campaignId?: string; referenceUrl?: string;
@@ -58,6 +58,7 @@ export interface PolicyConfig {
   promptGuard?: { canaryTokens?: string[]; promptShingles?: string[]; minShingleMatches?: number };
   ragPolicy?: { enforceTenantScope?: boolean; agentTenants?: Record<string, string>; maxTopK?: number };
   hitlApprovals?: { enabled: boolean; ttlSeconds?: number; webhookUrl?: string };
+  llmAllowedTargets?: string[];
   allowlist: { domains: string[]; packages: string[]; developers: string[]; tools: string[] };
   denylist: { domains: string[]; packages: string[]; developers: string[]; tools: string[] };
   exclusions: ScopedExclusion[]; upstreams: UpstreamServer[]; updatedAt: string;
@@ -113,4 +114,8 @@ export interface ShieldStore {
   listAuditEvents(limit?: number): Promise<AuditEvent[]>;
   getScimDirectory?(): Promise<ScimDirectory>;
   setScimDirectory?(dir: ScimDirectory): Promise<void>;
+  getState?<T>(key: string): Promise<T | null>;
+  setState?<T>(key: string, value: T, ttlSeconds?: number): Promise<void>;
+  deleteState?(key: string): Promise<void>;
+  listState?<T>(prefix: string): Promise<T[]>;
 }

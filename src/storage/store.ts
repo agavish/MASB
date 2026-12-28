@@ -9,6 +9,7 @@ export class MemoryShieldStore implements ShieldStore {
   private pins = new Map<string, ToolPinRecord>();
   private audit: AuditEvent[] = [];
   private scim: ScimDirectory = { users: [], groups: [], updatedAt: new Date(0).toISOString() };
+  private state = new Map<string, { value: unknown; expiresAt?: number }>();
 
   constructor(initialRulepack?: ThreatRulepack, preset: PolicyPreset = 'balanced') {
     this.rulepack = initialRulepack ?? null;
@@ -26,11 +27,32 @@ export class MemoryShieldStore implements ShieldStore {
   async listAuditEvents(limit = 100) { return this.audit.slice(0, Math.min(limit, MAX_AUDIT_EVENTS)); }
   async getScimDirectory() { return this.scim; }
   async setScimDirectory(dir: ScimDirectory) { this.scim = { ...dir, updatedAt: new Date().toISOString() }; }
+  async getState<T>(key: string): Promise<T | null> {
+    const entry = this.state.get(key);
+    if (!entry) return null;
+    if (entry.expiresAt && entry.expiresAt <= Date.now()) { this.state.delete(key); return null; }
+    return entry.value as T;
+  }
+  async setState<T>(key: string, value: T, ttlSeconds?: number): Promise<void> {
+    if (this.state.size >= 1000) { const oldest = this.state.keys().next().value; if (oldest) this.state.delete(oldest); }
+    this.state.delete(key);
+    this.state.set(key, { value, expiresAt: ttlSeconds ? Date.now() + ttlSeconds * 1000 : undefined });
+  }
+  async deleteState(key: string): Promise<void> { this.state.delete(key); }
+  async listState<T>(prefix: string): Promise<T[]> {
+    const now = Date.now(), out: T[] = [];
+    for (const [k, v] of this.state.entries()) {
+      if (!k.startsWith(prefix)) continue;
+      if (v.expiresAt && v.expiresAt <= now) { this.state.delete(k); continue; }
+      out.push(v.value as T);
+    }
+    return out;
+  }
 }
 
 export interface KVLike {
   get(key: string): Promise<string | null>;
-  put(key: string, value: string): Promise<void>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
   delete(key: string): Promise<void>;
   list(options?: { prefix?: string }): Promise<{ keys: Array<{ name: string }> }>;
 }
@@ -66,4 +88,18 @@ export class CloudflareKVShieldStore implements ShieldStore {
   }
   async getScimDirectory() { const raw = await this.kv.get('shield:scim:directory'); return raw ? (JSON.parse(raw) as ScimDirectory) : this.fallback.getScimDirectory(); }
   async setScimDirectory(dir: ScimDirectory) { const u = { ...dir, updatedAt: new Date().toISOString() }; await this.kv.put('shield:scim:directory', JSON.stringify(u)); await this.fallback.setScimDirectory(u); }
+  async getState<T>(key: string): Promise<T | null> {
+    const raw = await this.kv.get(`shield:state:${key}`);
+    return raw ? (JSON.parse(raw) as T) : null;
+  }
+  async setState<T>(key: string, value: T, ttlSeconds?: number): Promise<void> {
+    const ttl = ttlSeconds ? Math.max(60, Math.ceil(ttlSeconds)) : undefined;
+    await this.kv.put(`shield:state:${key}`, JSON.stringify(value), ttl ? { expirationTtl: ttl } : undefined);
+  }
+  async deleteState(key: string): Promise<void> { await this.kv.delete(`shield:state:${key}`); }
+  async listState<T>(prefix: string): Promise<T[]> {
+    const listed = await this.kv.list({ prefix: `shield:state:${prefix}` });
+    const vals = await Promise.all(listed.keys.slice(0, 100).map((k) => this.kv.get(k.name)));
+    return vals.filter((r): r is string => r !== null).map((r) => JSON.parse(r) as T);
+  }
 }

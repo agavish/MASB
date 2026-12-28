@@ -15,14 +15,23 @@ const sharedStore: ShieldStore =
     ? new UpstashRestShieldStore(restUrl, restToken, BUNDLED_RULEPACK, preset)
     : new MemoryShieldStore(BUNDLED_RULEPACK, preset);
 
+let activeWaitUntil: ((p: Promise<unknown>) => void) | undefined;
+const sharedApp = createShieldApp({
+  store: sharedStore,
+  ...envToShieldOptions(process.env),
+  waitUntil: (p) => activeWaitUntil?.(p),
+});
+
 export default function handler(
   request: Request,
   ctx?: { waitUntil?: (promise: Promise<unknown>) => void }
 ): Promise<Response> | Response {
-  const app = createShieldApp({
-    store: sharedStore,
-    ...envToShieldOptions(process.env),
-    waitUntil: ctx?.waitUntil ? (p) => ctx.waitUntil!(p) : undefined,
-  });
-  return app.fetch(request);
+  if ((!restUrl || !restToken) && process.env.ALLOW_INSECURE_DEV !== 'true') {
+    return new Response(
+      JSON.stringify({ error: 'Storage not configured: set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN (or ALLOW_INSECURE_DEV=true).' }),
+      { status: 503, headers: { 'content-type': 'application/json' } }
+    );
+  }
+  activeWaitUntil = ctx?.waitUntil ? (p) => ctx.waitUntil!(p) : undefined;
+  return sharedApp.fetch(request);
 }

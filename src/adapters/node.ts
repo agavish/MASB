@@ -43,10 +43,14 @@ export function isPrivateResolvedIp(ip: string): boolean {
   return true;
 }
 
-/** DNS-resolved SSRF guard for Node/Docker deployments. */
+/** DNS-resolved SSRF guard for Node/Docker deployments (supports explicit PRIVATE_UPSTREAM_HOSTS for VPC MCPs). */
 export async function dnsGuardedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-  const host = new URL(urlStr).hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  const host = new URL(urlStr).hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
+  const allowedPrivate = new Set(
+    (process.env.PRIVATE_UPSTREAM_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean)
+  );
+  if (allowedPrivate.has(host)) return fetch(input, init);
   const records = await lookup(host, { all: true });
   if (records.length === 0) throw new Error(`DNS lookup returned no records for ${host}`);
   for (const rec of records) {
@@ -86,7 +90,11 @@ export function createNodeServer(store: ShieldStore = buildStore()) {
         })
       );
       res.statusCode = response.status;
-      response.headers.forEach((val, key) => res.setHeader(key, val));
+      response.headers.forEach((val, key) => {
+        if (key.toLowerCase() !== 'set-cookie') res.setHeader(key, val);
+      });
+      const setCookies = typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : [];
+      if (setCookies.length > 0) res.setHeader('set-cookie', setCookies);
       res.end(Buffer.from(await response.arrayBuffer()));
     } catch (err) {
       if (err instanceof BodyTooLargeError) {

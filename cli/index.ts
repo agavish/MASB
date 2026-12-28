@@ -61,7 +61,6 @@ async function smokeTest(baseUrl: string, rawProxyKey: string) {
 
 async function deployCloudflare(domain?: string, authProvider?: string, nonInteractive = false) {
   console.log('\n  MASB: Zero-Clone Cloudflare Workers Deploy\n  ------------------------------------------');
-  const auth = await runAuthWizard({ domain, provider: authProvider, nonInteractive });
   const stage = stagePackageDir();
   try {
     if (run('npx', ['wrangler', 'whoami'], stage, true).status !== 0) { console.log('-> Opening Cloudflare OAuth login...'); run('npx', ['wrangler', 'login'], stage); }
@@ -75,8 +74,14 @@ async function deployCloudflare(domain?: string, authProvider?: string, nonInter
 
     console.log('-> Deploying to Cloudflare Edge...');
     run('npm', ['install', '--omit=dev', '--no-audit', '--no-fund'], stage, true);
-    const dep = run('npx', ['wrangler', 'deploy'], stage);
+    const dep = run('npx', ['wrangler', 'deploy'], stage, true);
+    if (dep.stdout) process.stdout.write(dep.stdout);
+    if (dep.stderr) process.stderr.write(dep.stderr);
     if (dep.status !== 0) process.exit(dep.status ?? 1);
+
+    const workersDevMatch = (dep.stdout + dep.stderr).match(/https:\/\/([a-z0-9.-]+\.workers\.dev)/i);
+    const liveHost = domain ?? workersDevMatch?.[1];
+    const auth = await runAuthWizard({ domain: liveHost, provider: authProvider, nonInteractive });
 
     const adminSecret = process.env.ADMIN_TOKEN ?? `masb_adm_${randomBytes(20).toString('hex')}`;
     const rawProxyKey = `masb_prx_${randomBytes(20).toString('hex')}`;
@@ -89,30 +94,42 @@ async function deployCloudflare(domain?: string, authProvider?: string, nonInter
     for (const [k, v] of Object.entries(allSecrets)) {
       run('npx', ['wrangler', 'secret', 'put', k], stage, true, v);
     }
-    if (domain) await smokeTest(`https://${domain}`, rawProxyKey);
-    console.log(`\n  MASB IS LIVE\n  ${domain ? `Admin Panel:   https://${domain}/admin\n  ` : ''}Auth Method:   ${auth.summary}\n  ADMIN_TOKEN:   ${adminSecret}\n  PROXY_API_KEY: ${rawProxyKey}\n`);
+    if (liveHost) await smokeTest(`https://${liveHost}`, rawProxyKey);
+    console.log(`\n  MASB IS LIVE\n  ${liveHost ? `Admin Panel:   https://${liveHost}/admin\n  ` : ''}Auth Method:   ${auth.summary}\n  ADMIN_TOKEN:   ${adminSecret}\n  PROXY_API_KEY: ${rawProxyKey}\n`);
   } finally { rmSync(stage, { recursive: true, force: true }); }
 }
 
 async function deployVercel(temporary: boolean, authProvider?: string, nonInteractive = false) {
   console.log('\n  MASB: Zero-Clone Vercel Edge Deploy\n  -----------------------------------');
-  const auth = await runAuthWizard({ provider: authProvider, nonInteractive });
   const stage = stagePackageDir();
   try {
     if (!temporary && run('npx', ['vercel', 'whoami'], stage, true).status !== 0) { console.log('-> Opening Vercel login...'); run('npx', ['vercel', 'login'], stage); }
+    const dep = run('npx', temporary ? ['vercel', 'deploy', '--temporary', '--yes'] : ['vercel', '--prod', '--yes'], stage, true);
+    if (dep.stdout) process.stdout.write(dep.stdout);
+    if (dep.stderr) process.stderr.write(dep.stderr);
+    if (dep.status !== 0) process.exit(dep.status ?? 1);
+
+    const vercelMatch = (dep.stdout + dep.stderr).match(/https:\/\/([a-z0-9.-]+\.vercel\.app)/i);
+    const liveHost = vercelMatch?.[1];
+    const auth = await runAuthWizard({ domain: liveHost, provider: authProvider, nonInteractive });
+
     const adminSecret = process.env.ADMIN_TOKEN ?? `masb_adm_${randomBytes(20).toString('hex')}`;
     const rawProxyKey = `masb_prx_${randomBytes(20).toString('hex')}`;
     const cronTok = process.env.CRON_SECRET ?? `masb_crn_${randomBytes(16).toString('hex')}`;
-    const envFlags: string[] = [
-      '-e', `ADMIN_TOKEN=${adminSecret}`,
-      '-e', `PROXY_API_KEY=${process.env.PROXY_API_KEY ?? `dev:${rawProxyKey}`}`,
-      '-e', `CRON_SECRET=${cronTok}`,
-      ...Object.entries(auth.secrets).flatMap(([k, v]) => ['-e', `${k}=${v}`]),
-    ];
-    const args = [...(temporary ? ['vercel', 'deploy', '--temporary', '--yes'] : ['vercel', '--prod', '--yes']), ...envFlags];
-    const dep = run('npx', args, stage);
-    if (dep.status !== 0) process.exit(dep.status ?? 1);
-    console.log(`\n  MASB IS LIVE ON VERCEL EDGE\n  Auth Method:   ${auth.summary}\n  ADMIN_TOKEN:   ${adminSecret}\n  PROXY_API_KEY: ${rawProxyKey}\n`);
+    const allSecrets: Record<string, string> = {
+      ADMIN_TOKEN: adminSecret,
+      PROXY_API_KEY: process.env.PROXY_API_KEY ?? `dev:${rawProxyKey}`,
+      CRON_SECRET: cronTok,
+      ...auth.secrets,
+    };
+    if (!temporary) {
+      console.log(`-> Uploading ${Object.keys(allSecrets).length} encrypted Vercel Production secret(s) via stdin...`);
+      for (const [k, v] of Object.entries(allSecrets)) {
+        run('npx', ['vercel', 'env', 'add', k, 'production', '--force'], stage, true, v);
+      }
+      run('npx', ['vercel', '--prod', '--yes'], stage, true);
+    }
+    console.log(`\n  MASB IS LIVE ON VERCEL EDGE\n  ${liveHost ? `Admin Panel:   https://${liveHost}/admin\n  ` : ''}Auth Method:   ${auth.summary}\n  ADMIN_TOKEN:   ${adminSecret}\n  PROXY_API_KEY: ${rawProxyKey}\n`);
   } finally { rmSync(stage, { recursive: true, force: true }); }
 }
 

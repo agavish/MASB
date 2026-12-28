@@ -89,7 +89,18 @@ AI agents talk directly to third-party MCP servers with access to your OAuth tok
 
 * **Auto-discovery and live risk ranking (0-100):** Sniffs `initialize` handshakes (`clientInfo` / `serverInfo`), registers MCP servers automatically, and scores each server against live CVEs and active campaigns.
 * **Safe dry-run to 1-click enforce:** Newly discovered MCPs start in non-blocking `dry_run` mode. Promote to `enforce` in one click once the Readiness Check is green.
+* **Unified LLM Gateway + MCP Airlock:** Point `OPENAI_BASE_URL=https://masb.yourdomain.ai/v1` or `ANTHROPIC_BASE_URL=https://masb.yourdomain.ai` to protect `/v1/chat/completions` and `/v1/messages` with the same DLP, canary, and token-budget rules.
 * **Zero-agent SOC / SIEM streaming:** Push HMAC-signed alerts via `AUDIT_WEBHOOK_URL` (`waitUntil()`), poll hash-chained NDJSON with a read-only `SIEM_READ_TOKEN`, or use Cloudflare Logpush / Vercel Log Drains.
+
+### How MASB Compares
+
+| Capability | **MASB (OSS BYOC)** | Cloudflare AI Gateway | Lakera Guard | Kong AI Gateway | Wiz / Prisma AIRS |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Inline Latency** | **~0.02ms (edge RAM)** | ~5ms | 50-250ms (ML SaaS) | ~5-15ms | Async / SASE |
+| **MCP `tools/list` Rug-Pull Pinning** | **Yes (SHA-256)** | No | No | No | No |
+| **Live MCP CVE & `MAL-*` Supply Chain** | **Yes (10+ feeds)** | No | No | No | Partial (CSPM) |
+| **Zero Data Egress (Runs in Your Cloud)** | **Yes (CF/Vercel/K8s)** | Yes | No (3rd-party SaaS) | Yes | Partial |
+| **Local `stdio` & `mcp.json` Audit** | **Yes (`masb scan/stdio`)** | No | No | No | No |
 
 ---
 

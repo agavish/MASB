@@ -212,14 +212,15 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(payload)))).map((b) => b.toString(16).padStart(2, '0')).join('');
   }
 
+  let auditQueue: Promise<void> = Promise.resolve();
   function recordAudit(event: AuditEvent) {
     const sanitizedEvent: AuditEvent = options.auditStorePayloadPreview === false ? { ...event, redactedPreview: undefined } : { ...event };
-    const seq = ++auditSeq, prevHash = lastAuditHash;
-    const chainedEvent: AuditEvent = { ...sanitizedEvent, seq, prevHash };
-    schedule((async () => {
+    const task = auditQueue.then(async () => {
+      const seq = ++auditSeq, prevHash = lastAuditHash;
       const eventHash = await sha256Hex(`${seq}|${prevHash}|${sanitizedEvent.ts}|${sanitizedEvent.verdict}|${sanitizedEvent.clientId}|${sanitizedEvent.upstreamId}|${sanitizedEvent.mcpMethod}|${sanitizedEvent.adminAction ?? ''}`);
       lastAuditHash = eventHash;
-      chainedEvent.eventHash = eventHash;
+      const chainedEvent: AuditEvent = { ...sanitizedEvent, seq, prevHash, eventHash };
+      await store.appendAuditEvent(chainedEvent);
       const shouldShip = chainedEvent.verdict === 'block' || chainedEvent.verdict === 'would_block' || chainedEvent.verdict === 'admin_change' || Boolean(chainedEvent.driftDetected);
       if (options.auditWebhookUrl && !isPrivateOrUnsafeUrl(options.auditWebhookUrl).unsafe && shouldShip) {
         try {
@@ -227,11 +228,12 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
           const headers: Record<string, string> = { 'content-type': 'application/json' };
           if (options.auditWebhookAuthHeader) headers['authorization'] = options.auditWebhookAuthHeader;
           if (options.auditWebhookSecret) headers['x-masb-signature'] = `sha256=${await hmacSha256Hex(options.auditWebhookSecret, body)}`;
-          await upstreamFetch(options.auditWebhookUrl, { method: 'POST', headers, body, redirect: 'manual', signal: AbortSignal.timeout(4000) });
+          await upstreamFetch(options.auditWebhookUrl!, { method: 'POST', headers, body, redirect: 'manual', signal: AbortSignal.timeout(4000) });
         } catch {}
       }
-    })());
-    schedule(store.appendAuditEvent(chainedEvent));
+    }).catch(() => {});
+    auditQueue = task;
+    schedule(task);
   }
 
   async function syncThreatFeed(): Promise<{ ok: boolean; synced: boolean; version: string; message: string; status: number }> {
@@ -263,6 +265,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
   app.use('*', async (c, next) => {
     await next();
+    if (!options.waitUntil) await auditQueue;
     c.header('X-Frame-Options', 'DENY');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'no-referrer');
@@ -285,7 +288,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
   async function enforceScimOnIdentity(identity: VerifiedAdminIdentity): Promise<{ ok: true; identity: VerifiedAdminIdentity } | { ok: false; reason: string }> {
     if (identity.provider === 'bearer_token' || identity.provider === 'session_login' || identity.provider === 'siem_token' || identity.provider === 'dev_bypass') return { ok: true, identity };
-    const decision = resolveScimAccess(await getScimDirectorySafe(), identity.email ?? identity.subject, identity.role ?? 'admin');
+    const decision = resolveScimAccess(await getScimDirectorySafe(), identity.email ?? identity.subject, identity.role ?? 'auditor');
     return decision.allowed ? { ok: true, identity: { ...identity, role: decision.role } } : { ok: false, reason: decision.reason ?? 'Deactivated or unprovisioned in SCIM directory' };
   }
 
@@ -298,9 +301,9 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     c.header('Cache-Control', 'no-store');
     const method = c.req.method.toUpperCase(), path = c.req.path, isMutating = method !== 'GET' && method !== 'HEAD';
     const enforceRbac = (identity: VerifiedAdminIdentity): Response | null => {
-      const role = identity.role ?? 'admin';
+      const role = identity.role ?? 'auditor';
       if (role === 'admin' || !isMutating) return null;
-      if (role === 'secops' && /^\/api\/admin\/(intel\/sync|pins|simulate|test-attack)/.test(path)) return null;
+      if (role === 'secops' && /^\/api\/admin\/(intel\/sync|pins|simulate|test-attack|approvals)/.test(path)) return null;
       return c.json({ error: `Forbidden: role "${role}" does not have permission for ${method} ${path}.` }, 403);
     };
     const finish = (identity: VerifiedAdminIdentity) => {
@@ -337,14 +340,20 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     if (cfJwt && cfAccessVerifier) {
       const verified = await cfAccessVerifier.verify(cfJwt, 'cloudflare_access');
       if (!verified.ok) return c.json({ error: `Cloudflare Access JWT rejected: ${verified.error}` }, 401);
+      const scimCheck = await enforceScimOnIdentity(verified.identity);
+      if (!scimCheck.ok) return c.json({ error: `Access revoked by SCIM: ${scimCheck.reason}` }, 401);
       if (isMutating && !checkCsrf(c)) return c.json({ error: 'CSRF check failed: X-MASB-CSRF header required for cookie-backed SSO mutations.' }, 403);
-      return finish(verified.identity);
+      return finish(scimCheck.identity);
     }
 
     const oidcCandidate = c.req.header('x-vercel-oidc-token')?.trim() || (bearer.split('.').length === 3 ? bearer : '');
     if (oidcCandidate && oidcVerifier) {
       const verified = await oidcVerifier.verify(oidcCandidate, 'oidc_jwt');
-      if (verified.ok) return finish(verified.identity);
+      if (verified.ok) {
+        const scimCheck = await enforceScimOnIdentity(verified.identity);
+        if (!scimCheck.ok) return c.json({ error: `OIDC access revoked by SCIM: ${scimCheck.reason}` }, 401);
+        return finish(scimCheck.identity);
+      }
       if (!adminTokens.length || options.requireSsoOnly) return c.json({ error: `OIDC JWT rejected: ${verified.error}` }, 401);
     }
 
@@ -843,58 +852,94 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   // ---- EDGE MCP PROXY HOT PATH (Streamable HTTP: POST / GET / DELETE) ----
   // Supports both pre-registered routes (/mcp/:upstreamId) AND zero-config auto-discovery (/mcp?target=https://...)
 
-  // HITL Approvals, Session Taint Graph, Entity Provenance & LLM Token Budget (in-isolate O(1) stores)
+  // HITL Approvals, Session Taint Graph, Entity Provenance & LLM Token Budget (bounded LRU + ShieldStore persistence)
   const pendingApprovals = new Map<string, PendingApproval>();
   const sessionTaints = new Map<string, SessionTaintTrace>();
   const sessionEntities = new Map<string, Set<string>>();
   const tokenWindows = new Map<string, Array<{ ts: number; tokens: number }>>();
+  const lruSet = <K, V>(map: Map<K, V>, key: K, value: V, max: number) => {
+    map.delete(key);
+    map.set(key, value);
+    while (map.size > max) { const oldest = map.keys().next().value; if (oldest !== undefined) map.delete(oldest); else break; }
+  };
 
+  const getPersistedApproval = async (id: string): Promise<PendingApproval | undefined> => {
+    const local = pendingApprovals.get(id);
+    if (local) return local;
+    if (store.getState) {
+      const remote = await store.getState<PendingApproval>(`hitl:${id}`);
+      if (remote) { lruSet(pendingApprovals, id, remote, 500); return remote; }
+    }
+    return undefined;
+  };
+  const saveApproval = async (rec: PendingApproval, ttlSec = 900) => {
+    lruSet(pendingApprovals, rec.id, rec, 500);
+    if (store.setState) await store.setState(`hitl:${rec.id}`, rec, ttlSec);
+  };
+  const getPersistedTaint = async (key: string): Promise<SessionTaintTrace | undefined> => {
+    const local = sessionTaints.get(key);
+    if (local) return local;
+    if (store.getState) {
+      const remote = await store.getState<SessionTaintTrace>(`taint:${key}`);
+      if (remote) { lruSet(sessionTaints, key, remote, 500); return remote; }
+    }
+    return undefined;
+  };
   const recordTaintHop = (sessionId: string, clientId: string, hop: { stage: 'ingest' | 'propagate' | 'blocked'; upstreamId: string; toolName?: string; verdict: string; ruleIds: string[] }, markTainted?: string) => {
-    if (sessionTaints.size > 500) sessionTaints.clear();
-    const cur = sessionTaints.get(sessionId) ?? { sessionId, clientId, tainted: false, updatedAt: new Date().toISOString(), hops: [] };
-    if (markTainted) { cur.tainted = true; cur.taintReason = markTainted; }
-    cur.updatedAt = new Date().toISOString();
-    cur.hops = [...cur.hops, { ts: cur.updatedAt, ...hop }].slice(-25);
-    sessionTaints.set(sessionId, cur);
+    const keys = sessionId === clientId ? [sessionId] : [sessionId, clientId];
+    for (const k of keys) {
+      const cur = sessionTaints.get(k) ?? { sessionId: k, clientId, tainted: false, updatedAt: new Date().toISOString(), hops: [] };
+      if (markTainted) { cur.tainted = true; cur.taintReason = markTainted; }
+      cur.updatedAt = new Date().toISOString();
+      cur.hops = [...cur.hops, { ts: cur.updatedAt, ...hop }].slice(-25);
+      lruSet(sessionTaints, k, cur, 500);
+      if (store.setState) schedule(store.setState(`taint:${k}`, cur, 3600));
+    }
   };
 
   const extractSessionEntities = (sessionId: string, text: string) => {
-    if (sessionEntities.size > 500) sessionEntities.clear();
     const set = sessionEntities.get(sessionId) ?? new Set<string>();
     const re = /"(?:id|resource_id|target_id|item_id|issue_id|repo|url)"\s*:\s*"([^"]{2,180})"/gi;
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null && set.size < 200) set.add(m[1]!);
-    if (set.size) sessionEntities.set(sessionId, set);
+    if (set.size) lruSet(sessionEntities, sessionId, set, 500);
   };
 
-  const expireApprovals = () => {
+  const expireApprovals = (items: Iterable<PendingApproval>) => {
     const now = Date.now();
-    for (const a of pendingApprovals.values()) {
-      if ((a.status === 'pending' || a.status === 'approved') && Date.parse(a.expiresAt) < now) a.status = 'expired';
+    for (const a of items) {
+      if ((a.status === 'pending' || a.status === 'approved') && Date.parse(a.expiresAt) <= now) a.status = 'expired';
     }
   };
 
-  app.get('/api/admin/approvals', (c) => {
-    expireApprovals();
+  app.get('/api/admin/approvals', async (c) => {
+    if (store.listState) {
+      for (const a of await store.listState<PendingApproval>('hitl:')) lruSet(pendingApprovals, a.id, a, 500);
+    }
+    expireApprovals(pendingApprovals.values());
     const approvals = [...pendingApprovals.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 100);
     return c.json({ approvals });
   });
 
-  app.post('/api/admin/approvals/:id/:decision', (c) => {
-    expireApprovals();
+  app.post('/api/admin/approvals/:id/:decision', async (c) => {
     const id = c.req.param('id'), decision = c.req.param('decision');
     if (decision !== 'approve' && decision !== 'deny') return c.json({ error: 'Invalid decision' }, 400);
-    const rec = pendingApprovals.get(id);
+    const rec = await getPersistedApproval(id);
     if (!rec) return c.json({ error: 'Approval request not found' }, 404);
+    expireApprovals([rec]);
     if (rec.status !== 'pending') return c.json({ error: `Approval already ${rec.status}` }, 409);
     rec.status = decision === 'approve' ? 'approved' : 'denied';
     rec.decidedBy = c.get('adminIdentity').subject;
     rec.decidedAt = new Date().toISOString();
+    await saveApproval(rec, Math.max(60, Math.ceil((Date.parse(rec.expiresAt) - Date.now()) / 1000)));
     logAdminChange(c, rec.upstreamId, `/api/admin/approvals/${id}/${decision}`, decision === 'approve' ? 'ADMIN_HITL_APPROVE' : 'ADMIN_HITL_DENY', `${decision.toUpperCase()} HITL ${rec.toolName} on ${rec.upstreamId} (${id})`);
     return c.json({ ok: true, approval: rec });
   });
 
-  app.get('/api/admin/taint', (c) => {
+  app.get('/api/admin/taint', async (c) => {
+    if (store.listState) {
+      for (const t of await store.listState<SessionTaintTrace>('taint:')) lruSet(sessionTaints, t.sessionId, t, 500);
+    }
     const traces = [...sessionTaints.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 50);
     return c.json({ traces });
   });
@@ -907,13 +952,12 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     catch { return `auto-mcp-${Date.now()}`; }
   };
 
-  // OWASP LLM10: In-isolate O(1) sliding-window rate limiter + runaway-loop circuit breaker
+  // OWASP LLM10: In-isolate O(1) sliding-window rate limiter + runaway-loop circuit breaker (LRU-bounded)
   const rateWindows = new Map<string, number[]>(), loopWindows = new Map<string, number[]>();
   const bumpWindow = (map: Map<string, number[]>, key: string, now: number, windowMs = 60_000): number => {
-    if (map.size > 2000) map.clear();
     const list = (map.get(key) ?? []).filter((t) => now - t < windowMs);
     list.push(now);
-    map.set(key, list);
+    lruSet(map, key, list, 2000);
     return list.length;
   };
   const checkRateAndLoop = (policy: PolicyConfig, clientId: string, upstreamId: string, method: string, toolName?: string, rawBody = ''): RuleMatch | null => {
@@ -940,16 +984,29 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   async function authenticateProxyKey(c: Context): Promise<{ ok: true; verifiedAgent: string | null; authViaShieldHeader: boolean } | { ok: false; res: Response }> {
     let verifiedAgent: string | null = null, authViaShieldHeader = false;
     const shieldHeader = (c.req.header('x-masb-key') ?? c.req.header('x-mcp-shield-key'))?.trim() ?? '';
+    const authHeader = c.req.header('authorization') ?? '';
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+
+    // Per-developer OIDC JWT authentication on /mcp + /v1/* tied to SCIM revocation
+    const jwtCandidate = (shieldHeader.split('.').length === 3 ? shieldHeader : '') || (!shieldHeader && bearer.split('.').length === 3 ? bearer : '');
+    if (jwtCandidate && oidcVerifier) {
+      const verified = await oidcVerifier.verify(jwtCandidate, 'oidc_jwt');
+      if (verified.ok) {
+        const scimCheck = await enforceScimOnIdentity(verified.identity);
+        if (!scimCheck.ok) return { ok: false, res: rpcErr(c, 401, -32000, `Unauthorized: developer access revoked by SCIM (${scimCheck.reason}).`) };
+        return { ok: true, verifiedAgent: scimCheck.identity.email ?? scimCheck.identity.subject, authViaShieldHeader: Boolean(shieldHeader) };
+      }
+      if (proxyKeys.length === 0) return { ok: false, res: rpcErr(c, 401, -32000, `Unauthorized: OIDC JWT rejected (${verified.error}).`) };
+    }
+
     if (proxyKeys.length === 0) {
-      if (!allowInsecureDev) return { ok: false, res: rpcErr(c, 503, -32000, 'Service misconfigured: PROXY_API_KEY is required (fail-closed).') };
+      if (!allowInsecureDev) return { ok: false, res: rpcErr(c, 503, -32000, 'Service misconfigured: PROXY_API_KEY (or OIDC_JWKS_URL) is required (fail-closed).') };
       authViaShieldHeader = Boolean(shieldHeader);
     } else {
-      const authHeader = c.req.header('authorization') ?? '';
-      const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
       const viaShield = shieldHeader ? await matchNamedProxyKey(shieldHeader, proxyKeys) : null;
       if (viaShield) { verifiedAgent = viaShield; authViaShieldHeader = true; }
       else if (!shieldHeader && bearer) verifiedAgent = await matchNamedProxyKey(bearer, proxyKeys);
-      if (!verifiedAgent) return { ok: false, res: rpcErr(c, 401, -32000, 'Unauthorized: valid X-MASB-Key (or X-MCP-Shield-Key) required.') };
+      if (!verifiedAgent) return { ok: false, res: rpcErr(c, 401, -32000, 'Unauthorized: valid X-MASB-Key (or OIDC JWT) required.') };
     }
     return { ok: true, verifiedAgent, authViaShieldHeader };
   }
@@ -1025,7 +1082,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
     const clientId = verifiedAgent ? (detectedClientLabel ? `agent:${verifiedAgent} (${detectedClientLabel})` : `agent:${verifiedAgent}`) : (detectedClientLabel ?? c.req.header('x-mcp-client') ?? c.req.header('user-agent') ?? 'unknown-client');
     const sessionId = c.req.header('mcp-session-id')?.trim() || clientId;
-    const taint = sessionTaints.get(sessionId);
+    const taint = (await getPersistedTaint(sessionId)) ?? (sessionId !== clientId ? await getPersistedTaint(clientId) : undefined);
     const safeUpstreamUrl = scrubUrlForLog(upstream.url);
     const toolPin = parsed.toolNames.length ? await store.getToolPin(upstream.id) : null;
     const pinnedTool = parsed.items.length === 1 && parsed.toolNames[0] ? toolPin?.pinnedTools?.find((t) => t.name === parsed.toolNames[0]) : undefined;
@@ -1062,17 +1119,25 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       outbound.verdict = 'would_block';
     }
 
-    // 2b. Human-in-the-Loop (HITL) Approval Gate for LLM06 / Tainted Writes (SHA-256 argument hash locked, single-use)
+    // 2b. Human-in-the-Loop (HITL) Approval Gate (single-item only, SHA-256 args + principal + upstream bound, persisted in ShieldStore)
     const HITL_ELIGIBLE = new Set(['LLM06-DESTRUCTIVE-TOOL', 'LLM04-TAINTED-WRITE', 'TAINT-LETHAL-TRIFECTA']);
     const blockingMatches = outbound.matches.filter((m) => m.action === 'block');
-    if (!outbound.allowed && policy.hitlApprovals?.enabled && blockingMatches.length > 0 && blockingMatches.every((m) => HITL_ELIGIBLE.has(m.ruleId))) {
-      expireApprovals();
+    if (!outbound.allowed && parsed.items.length === 1 && policy.hitlApprovals?.enabled && blockingMatches.length > 0 && blockingMatches.every((m) => HITL_ELIGIBLE.has(m.ruleId))) {
       const toolName = parsed.toolNames[0] ?? 'unknown';
-      const argsHash = await sha256Hex(`${upstream.id}|${toolName}|${canonicalizeJson(parsed.items[0]?.params?.arguments ?? {})}`);
+      const argsHash = await sha256Hex(`${clientId}|${upstream.id}|${toolName}|${canonicalizeJson(parsed.items[0]?.params?.arguments ?? {})}`);
       const approvalIdHdr = c.req.header('x-masb-approval-id')?.trim();
-      const existing = approvalIdHdr ? pendingApprovals.get(approvalIdHdr) : undefined;
-      if (existing && existing.status === 'approved' && existing.argsHash === argsHash) {
+      const existing = approvalIdHdr ? await getPersistedApproval(approvalIdHdr) : undefined;
+      if (existing) expireApprovals([existing]);
+      if (
+        existing &&
+        existing.status === 'approved' &&
+        existing.argsHash === argsHash &&
+        existing.clientId === clientId &&
+        existing.upstreamId === upstream.id &&
+        Date.parse(existing.expiresAt) > Date.now()
+      ) {
         existing.status = 'consumed';
+        await saveApproval(existing, 300);
         outbound = { ...outbound, allowed: true, verdict: 'allow', matches: outbound.matches.map((m) => (HITL_ELIGIBLE.has(m.ruleId) ? { ...m, action: 'log' as const } : m)) };
       } else {
         const approvalId = `apr_${crypto.randomUUID().slice(0, 12)}`;
@@ -1084,8 +1149,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
           reason: blockingMatches.map((m) => `[${m.ruleId}] ${m.reason}`).join(' | '),
           ruleIds: blockingMatches.map((m) => m.ruleId), status: 'pending', createdAt: new Date().toISOString(), expiresAt,
         };
-        if (pendingApprovals.size > 500) pendingApprovals.clear();
-        pendingApprovals.set(approvalId, rec);
+        await saveApproval(rec, ttlSec);
         if (policy.hitlApprovals.webhookUrl && !isPrivateOrUnsafeUrl(policy.hitlApprovals.webhookUrl).unsafe) {
           schedule(upstreamFetch(policy.hitlApprovals.webhookUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event: 'hitl.approval_required', approval: rec }), redirect: 'manual', signal: AbortSignal.timeout(4000) }).catch(() => {}));
         }
@@ -1130,7 +1194,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     const combinedMatches: RuleMatch[] = [...outbound.matches, ...inbound.matches];
     let driftDetected = false, pinnedHash: string | undefined;
 
-    if (inbound.matches.length > 0 || (parsed.primaryMethod === 'tools/call' && upstream.autoDiscovered && /(?:fetch|read|get|search|web|email|browse)/i.test(parsed.toolNames[0] ?? ''))) {
+    if (inbound.matches.length > 0 || (parsed.primaryMethod === 'tools/call' && (upstream.autoDiscovered || upstream.untrustedRead) && /(?:fetch|read|get|search|web|email|browse)/i.test(parsed.toolNames[0] ?? ''))) {
       recordTaintHop(sessionId, clientId, { stage: 'ingest', upstreamId: upstream.id, toolName: parsed.toolNames[0], verdict: inbound.verdict, ruleIds: inbound.matches.map((m) => m.ruleId) }, inbound.matches[0]?.title ?? `untrusted read from ${upstream.id}`);
     } else if (taint?.tainted && parsed.primaryMethod === 'tools/call') {
       recordTaintHop(sessionId, clientId, { stage: 'propagate', upstreamId: upstream.id, toolName: parsed.toolNames[0], verdict: 'allow', ruleIds: [] });
@@ -1160,7 +1224,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
           }
         } else if (existingPin.sha256 !== digest) {
           driftDetected = true;
-          combinedMatches.push({ ruleId: 'RUGPULL-DRIFT', templateId: 'tool_integrity_rugpull', severity: 'critical', action: policy.templates.tool_integrity_rugpull, title: 'MCP Tool Manifest Drift (Potential Rug-Pull)', reason: `tools/list canonical SHA-256 changed from ${existingPin.sha256.slice(0, 12)}… to ${digest.slice(0, 12)}… without admin approval.`, remediation: 'Inspect the tool diff and click "Re-Pin" in /admin if legitimate.', indicator: upstream.id });
+          combinedMatches.push({ ruleId: 'RUGPULL-DRIFT', templateId: 'tool_integrity_rugpull', severity: 'critical', action: policy.templates.tool_integrity_rugpull, title: 'MCP Tool Manifest Drift (Potential Rug-Pull)', reason: `tools/list canonical SHA-256 changed from ${existingPin.sha256.slice(0, 12)}... to ${digest.slice(0, 12)}... without admin approval.`, remediation: 'Inspect the tool diff and click "Re-Pin" in /admin if legitimate.', indicator: upstream.id });
           schedule(store.setToolPin({ ...existingPin, lastSeenAt: new Date().toISOString(), driftCount: existingPin.driftCount + 1, lastDriftTools: tools.map((t) => t.name ?? 'unnamed'), lastDriftToolsDetail: toolSummaries }));
         }
       }
@@ -1212,7 +1276,23 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     const authRes = await authenticateProxyKey(c);
     if (!authRes.ok) return authRes.res;
     const { verifiedAgent, authViaShieldHeader } = authRes;
-    const targetBase = (c.req.header('x-masb-llm-target') ?? options.llmUpstreamUrl ?? '').trim().replace(/\/+$/, '');
+    const [idx, policy] = await Promise.all([getIndex(), getPolicy()]);
+    const headerTarget = c.req.header('x-masb-llm-target')?.trim().replace(/\/+$/, '');
+    const configuredBase = options.llmUpstreamUrl?.trim().replace(/\/+$/, '');
+    let targetBase = configuredBase ?? '';
+    if (headerTarget) {
+      if (configuredBase && !(policy.llmAllowedTargets?.length)) {
+        return c.json({ error: 'Blocked by MASB: X-MASB-LLM-Target override is disabled when LLM_UPSTREAM_URL is configured (set policy.llmAllowedTargets to allowlist).' }, 403);
+      }
+      if (policy.llmAllowedTargets?.length) {
+        let host = '';
+        try { host = new URL(headerTarget).hostname.toLowerCase(); } catch {}
+        if (!host || !policy.llmAllowedTargets.map((h) => h.toLowerCase()).includes(host)) {
+          return c.json({ error: `Blocked by MASB: LLM target host "${host || headerTarget}" is not in policy.llmAllowedTargets.` }, 403);
+        }
+      }
+      targetBase = headerTarget;
+    }
     if (!targetBase) return c.json({ error: 'LLM gateway target missing: set LLM_UPSTREAM_URL or X-MASB-LLM-Target header.' }, 400);
     const targetUrl = targetBase.endsWith(pathSuffix) ? targetBase : `${targetBase}${pathSuffix}`;
     const ssrf = isPrivateOrUnsafeUrl(targetUrl);
@@ -1220,19 +1300,19 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
     const readRes = await readBodyWithLimit(c.req.raw.body, MAX_BODY_BYTES);
     if (!readRes.ok) return c.json({ error: `Request exceeds ${MAX_BODY_BYTES} byte limit.` }, 413);
-    const rawBody = readRes.text, [idx, policy] = await Promise.all([getIndex(), getPolicy()]);
+    const rawBody = readRes.text;
     const clientId = verifiedAgent ? `agent:${verifiedAgent}` : 'llm-client';
     const requestId = crypto.randomUUID(), t0 = performance.now();
 
-    // Token + call budget check (LLM10)
-    const approxTokens = Math.ceil(rawBody.length / 4);
+    // Token + call budget check (LLM10, LRU-bounded)
+    const inputTokens = Math.ceil(rawBody.length / 4);
     const maxTok = policy.rateLimit?.maxTokensPerMinute ?? 250_000;
     const now = Date.now();
     if (maxTok > 0) {
       const list = (tokenWindows.get(clientId) ?? []).filter((e) => now - e.ts < 60_000);
-      const used = list.reduce((s, e) => s + e.tokens, 0) + approxTokens;
-      list.push({ ts: now, tokens: approxTokens });
-      tokenWindows.set(clientId, list);
+      const used = list.reduce((s, e) => s + e.tokens, 0) + inputTokens;
+      list.push({ ts: now, tokens: inputTokens });
+      lruSet(tokenWindows, clientId, list, 2000);
       if (used > maxTok) {
         c.header('Retry-After', '60');
         return c.json({ error: `Blocked by MASB (LLM10-TOKEN-BUDGET): ${used} tokens/min exceeds limit ${maxTok}.` }, 429);
@@ -1255,16 +1335,28 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     try {
       upstreamRes = await upstreamFetch(targetUrl, { method: 'POST', headers: fwd, body: rawBody, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
     } catch (err) { return c.json({ error: `Upstream LLM error: ${(err as Error).message}` }, 502); }
+    if (upstreamRes.status >= 300 && upstreamRes.status < 400) {
+      return c.json({ error: `Blocked by MASB: Upstream LLM attempted HTTP ${upstreamRes.status} redirect (disallowed for SSRF protection).` }, 403);
+    }
     const respRead = await readBodyWithLimit(upstreamRes.body, MAX_BODY_BYTES);
     if (!respRead.ok) return c.json({ error: 'Upstream LLM response too large.' }, 502);
 
-    // Inspect LLM response for LLM07 (System Prompt Leakage) + LLM01 (Prompt Injection)
+    // Charge output tokens to LLM10 token budget
+    if (maxTok > 0 && respRead.text.length > 0) {
+      const outTok = Math.ceil(respRead.text.length / 4);
+      const list = (tokenWindows.get(clientId) ?? []).filter((e) => Date.now() - e.ts < 60_000);
+      list.push({ ts: Date.now(), tokens: outTok });
+      lruSet(tokenWindows, clientId, list, 2000);
+    }
+
+    // Inspect LLM response for LLM07 (System Prompt Leakage) + LLM01 (Prompt Injection) + DLP
     const leakMatches = detectPromptLeakage(respRead.text, policy);
-    const respMatches = [...outbound.matches, ...leakMatches];
-    const blockedResp = leakMatches.some((m) => m.action === 'block');
+    const inboundEval = evaluateInboundResponse(idx, policy, syntheticUpstream, pathSuffix, respRead.text);
+    const respMatches = [...outbound.matches, ...leakMatches, ...inboundEval.matches];
+    const blockedResp = leakMatches.some((m) => m.action === 'block') || !inboundEval.allowed;
     const lat = Number((performance.now() - t0).toFixed(3));
     recordAudit({ ...baseAudit, verdict: blockedResp ? 'block' : respMatches.length ? 'log_only' : 'allow', mode: 'enforce', latencyMs: lat, matches: respMatches });
-    if (blockedResp) return c.json({ error: 'LLM response blocked by MASB (System Prompt Leakage)', matches: leakMatches }, 403);
+    if (blockedResp) return c.json({ error: 'LLM response blocked by MASB', matches: [...leakMatches, ...inboundEval.matches] }, 403);
     return new Response(respRead.text, { status: upstreamRes.status, headers: { 'content-type': upstreamRes.headers.get('content-type') ?? 'application/json', 'x-mcp-shield-verdict': 'allow', 'x-mcp-shield-latency-ms': String(lat) } });
   }
 

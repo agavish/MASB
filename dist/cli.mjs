@@ -45,14 +45,53 @@ function collectPreconfiguredEnv() {
 }
 function normalizeProvider(raw2) {
   const v = (raw2 ?? "").trim().toLowerCase();
-  if (v === "1" || v === "github" || v === "gh") return "github";
-  if (v === "2" || v === "google" || v === "gmail") return "google";
-  if (v === "3" || v === "cloudflare" || v === "cf" || v === "cloudflare-access") return "cloudflare";
-  if (v === "4" || v === "okta") return "okta";
-  if (v === "5" || v === "microsoft" || v === "entra" || v === "azure") return "microsoft";
-  if (v === "6" || v === "oidc" || v === "auth0" || v === "vercel") return "oidc";
-  if (v === "7" || v === "token" || v === "key" || v === "bootstrap") return "token";
+  if (v === "1" || v === "token" || v === "key" || v === "bootstrap") return "token";
+  if (v === "2" || v === "github" || v === "gh") return "github";
+  if (v === "3" || v === "google" || v === "gmail") return "google";
+  if (v === "4" || v === "cloudflare" || v === "cf" || v === "cloudflare-access") return "cloudflare";
+  if (v === "5" || v === "okta") return "okta";
+  if (v === "6" || v === "microsoft" || v === "entra" || v === "azure") return "microsoft";
+  if (v === "7" || v === "oidc" || v === "auth0" || v === "vercel") return "oidc";
   return void 0;
+}
+async function askMasked(label) {
+  if (!process.stdin.isTTY || typeof process.stdin.setRawMode !== "function") {
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      return (await rl.question(`  ${label}: `)).trim();
+    } finally {
+      rl.close();
+    }
+  }
+  return new Promise((resolve5) => {
+    process.stdout.write(`  ${label} (hidden): `);
+    let value = "";
+    process.stdin.setRawMode(true);
+    process.stdin.resume();
+    process.stdin.setEncoding("utf8");
+    const onData = (ch) => {
+      if (ch === "\r" || ch === "\n") {
+        process.stdin.setRawMode(false);
+        process.stdin.pause();
+        process.stdin.removeListener("data", onData);
+        process.stdout.write("\n");
+        resolve5(value.trim());
+      } else if (ch === "") {
+        process.stdin.setRawMode(false);
+        process.stdout.write("\n");
+        process.exit(130);
+      } else if (ch === "\x7F" || ch === "\b") {
+        if (value.length > 0) {
+          value = value.slice(0, -1);
+          process.stdout.write("\b \b");
+        }
+      } else if (ch >= " ") {
+        value += ch;
+        process.stdout.write("*");
+      }
+    };
+    process.stdin.on("data", onData);
+  });
 }
 async function runAuthWizard(opts = {}) {
   const envSecrets = collectPreconfiguredEnv();
@@ -77,110 +116,123 @@ async function runAuthWizard(opts = {}) {
     return {
       provider: pre ?? "token",
       secrets: envSecrets,
-      summary: 'Non-interactive mode: using bootstrap ADMIN_TOKEN. Run "npx masb-cli auth" interactively to add GitHub, Google, Okta, Microsoft, or Cloudflare Access.'
+      summary: 'Non-interactive mode: using bootstrap ADMIN_TOKEN. Run "npx masb-cli auth" interactively to add SSO.'
     };
   }
   const baseUrl = opts.domain ? `https://${opts.domain.replace(/^https?:\/\//, "").replace(/\/+$/, "")}` : "https://<your-masb-domain>";
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
   const ask = async (label, fallback) => {
-    const ans = (await rl.question(`  ${label}${fallback ? ` [${fallback}]` : ""}: `)).trim();
-    return ans || fallback || "";
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      const ans = (await rl.question(`  ${label}${fallback ? ` [${fallback}]` : ""}: `)).trim();
+      return ans || fallback || "";
+    } finally {
+      rl.close();
+    }
   };
-  try {
-    let provider = pre;
-    if (!provider) {
-      console.log(`
+  let provider = pre;
+  if (!provider) {
+    console.log(`
   Admin Control Plane Authentication Setup
   ----------------------------------------
   How do you want to sign in to MASB (/admin)?
 
-    [1] GitHub OAuth           (recommended for developers, ~60s)
-    [2] Google OAuth           (Google Workspace / Gmail)
-    [3] Cloudflare Access      (Zero Trust JWT, zero OAuth app needed)
-    [4] Okta OIDC              (Enterprise SSO + SCIM 2.0)
-    [5] Microsoft Entra ID     (Enterprise SSO + SCIM 2.0)
-    [6] Generic OIDC           (Auth0, OneLogin, Vercel, Keycloak)
-    [7] Bootstrap Admin Key    (auto-generated ADMIN_TOKEN only)
+    [1] Quick Start: Bootstrap Admin Key  (instant, add SSO anytime via "masb auth")
+    [2] GitHub OAuth                      (developer SSO, ~60s)
+    [3] Google OAuth                      (Google Workspace / Gmail)
+    [4] Cloudflare Access                 (Zero Trust JWT, zero OAuth app needed)
+    [5] Okta OIDC                         (Enterprise SSO + SCIM 2.0)
+    [6] Microsoft Entra ID                (Enterprise SSO + SCIM 2.0)
+    [7] Generic OIDC                      (Auth0, OneLogin, Vercel, Keycloak)
 `);
-      const choice = await ask("Choose authentication method (1-7)", "1");
-      provider = normalizeProvider(choice) ?? "token";
-    }
-    const secrets = {};
-    if (provider === "token") {
-      console.log("  -> Using auto-generated ADMIN_TOKEN (you can add SSO anytime via: npx masb-cli auth)\n");
-      return { provider, secrets, summary: "Bootstrap ADMIN_TOKEN authentication" };
-    }
-    secrets.SESSION_SECRET = process.env.SESSION_SECRET ?? `masb_ses_${randomBytes(24).toString("hex")}`;
-    if (provider === "github") {
-      console.log(`
-  GitHub OAuth Setup (60 seconds):`);
-      console.log(`  1. Open: https://github.com/settings/applications/new`);
-      console.log(`  2. Homepage URL:               ${baseUrl}`);
-      console.log(`  3. Authorization callback URL: ${baseUrl}/auth/github/callback
-`);
-      secrets.GITHUB_CLIENT_ID = await ask("GitHub Client ID");
-      secrets.GITHUB_CLIENT_SECRET = await ask("GitHub Client Secret");
-      secrets.ADMIN_ALLOWED_GITHUB_USERS = await ask("Allowed GitHub username(s), comma-separated");
-    } else if (provider === "google") {
-      console.log(`
-  Google OAuth Setup:`);
-      console.log(`  1. Open: https://console.cloud.google.com/apis/credentials`);
-      console.log(`  2. Create OAuth client ID (Web application)`);
-      console.log(`  3. Authorized redirect URI:    ${baseUrl}/auth/google/callback
-`);
-      secrets.GOOGLE_CLIENT_ID = await ask("Google Client ID");
-      secrets.GOOGLE_CLIENT_SECRET = await ask("Google Client Secret");
-      secrets.ADMIN_ALLOWED_EMAILS = await ask("Allowed admin email(s), comma-separated");
-    } else if (provider === "cloudflare") {
-      console.log(`
-  Cloudflare Access (Zero Trust) Setup:`);
-      console.log(`  1. Open: https://one.dash.cloudflare.com/ -> Access -> Applications`);
-      console.log(`  2. Add Self-hosted application for: ${baseUrl}/admin
-`);
-      secrets.CF_ACCESS_TEAM_DOMAIN = await ask("Team Domain (e.g. https://yourteam.cloudflareaccess.com)");
-      secrets.CF_ACCESS_AUD = await ask("Application Audience (AUD) tag");
-      secrets.ADMIN_ALLOWED_EMAILS = await ask("Allowed admin email(s), comma-separated");
-    } else if (provider === "okta") {
-      console.log(`
-  Okta OIDC Setup:`);
-      console.log(`  1. Create an OIDC Web Application in Okta Admin`);
-      console.log(`  2. Sign-in redirect URI:       ${baseUrl}/auth/okta/callback
-`);
-      secrets.OKTA_ISSUER = await ask("Okta Issuer URL (e.g. https://yourorg.okta.com/oauth2/default)");
-      secrets.OKTA_CLIENT_ID = await ask("Okta Client ID");
-      secrets.OKTA_CLIENT_SECRET = await ask("Okta Client Secret");
-      secrets.ADMIN_ALLOWED_EMAILS = await ask("Allowed admin email(s), comma-separated");
-    } else if (provider === "microsoft") {
-      console.log(`
-  Microsoft Entra ID Setup:`);
-      console.log(`  1. Open: https://portal.azure.com/ -> Microsoft Entra ID -> App registrations`);
-      console.log(`  2. Web Redirect URI:           ${baseUrl}/auth/microsoft/callback
-`);
-      secrets.MICROSOFT_TENANT_ID = await ask("Directory (tenant) ID", "common");
-      secrets.MICROSOFT_CLIENT_ID = await ask("Application (client) ID");
-      secrets.MICROSOFT_CLIENT_SECRET = await ask("Client Secret value");
-      secrets.ADMIN_ALLOWED_EMAILS = await ask("Allowed admin email(s), comma-separated");
-    } else if (provider === "oidc") {
-      console.log(`
-  Generic OIDC Setup (Auth0, OneLogin, Vercel, Keycloak):`);
-      console.log(`  1. Set Redirect / Callback URI: ${baseUrl}/auth/oidc/callback
-`);
-      secrets.OIDC_PROVIDER_NAME = await ask("Provider Display Name", "Enterprise SSO");
-      secrets.OIDC_ISSUER = await ask("OIDC Issuer URL (https://...)");
-      secrets.OIDC_CLIENT_ID = await ask("OIDC Client ID");
-      secrets.OIDC_CLIENT_SECRET = await ask("OIDC Client Secret");
-      secrets.ADMIN_ALLOWED_EMAILS = await ask("Allowed admin email(s), comma-separated");
-    }
-    const ssoOnly = await ask("Disable bootstrap ADMIN_TOKEN login (enforce SSO-only)? (y/N)", "N");
-    if (/^y(es)?$/i.test(ssoOnly)) secrets.REQUIRE_SSO_ONLY = "true";
-    for (const [k, v] of Object.entries(secrets)) {
-      if (!v) delete secrets[k];
-    }
-    console.log("");
-    return { provider, secrets, summary: `Configured ${provider} SSO (${Object.keys(secrets).length} secret(s))` };
-  } finally {
-    rl.close();
+    const choice = await ask("Choose authentication method (1-7)", "1");
+    provider = normalizeProvider(choice) ?? "token";
   }
+  const secrets = {};
+  if (provider === "token") {
+    console.log("  -> Using auto-generated ADMIN_TOKEN (add SSO anytime via: npx masb-cli auth)\n");
+    return { provider, secrets, summary: "Bootstrap ADMIN_TOKEN authentication" };
+  }
+  secrets.SESSION_SECRET = process.env.SESSION_SECRET ?? `masb_ses_${randomBytes(24).toString("hex")}`;
+  const required = [];
+  if (provider === "github") {
+    console.log(`
+  GitHub OAuth Setup (60 seconds):`);
+    console.log(`  1. Open: https://github.com/settings/applications/new`);
+    console.log(`  2. Homepage URL:               ${baseUrl}`);
+    console.log(`  3. Authorization callback URL: ${baseUrl}/auth/github/callback
+`);
+    secrets.GITHUB_CLIENT_ID = await ask("GitHub Client ID");
+    secrets.GITHUB_CLIENT_SECRET = await askMasked("GitHub Client Secret");
+    secrets.ADMIN_ALLOWED_GITHUB_USERS = await ask("Allowed GitHub username(s), comma-separated");
+    required.push("GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET");
+  } else if (provider === "google") {
+    console.log(`
+  Google OAuth Setup:`);
+    console.log(`  1. Open: https://console.cloud.google.com/apis/credentials`);
+    console.log(`  2. Create OAuth client ID (Web application)`);
+    console.log(`  3. Authorized redirect URI:    ${baseUrl}/auth/google/callback
+`);
+    secrets.GOOGLE_CLIENT_ID = await ask("Google Client ID");
+    secrets.GOOGLE_CLIENT_SECRET = await askMasked("Google Client Secret");
+    secrets.ADMIN_ALLOWED_EMAILS = await ask("Allowed admin email(s), comma-separated");
+    required.push("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET");
+  } else if (provider === "cloudflare") {
+    console.log(`
+  Cloudflare Access (Zero Trust) Setup:`);
+    console.log(`  1. Open: https://one.dash.cloudflare.com/ -> Access -> Applications`);
+    console.log(`  2. Add Self-hosted application for: ${baseUrl}/admin
+`);
+    secrets.CF_ACCESS_TEAM_DOMAIN = await ask("Team Domain (e.g. https://yourteam.cloudflareaccess.com)");
+    secrets.CF_ACCESS_AUD = await ask("Application Audience (AUD) tag");
+    secrets.ADMIN_ALLOWED_EMAILS = await ask("Allowed admin email(s), comma-separated");
+    required.push("CF_ACCESS_TEAM_DOMAIN", "CF_ACCESS_AUD");
+  } else if (provider === "okta") {
+    console.log(`
+  Okta OIDC Setup:`);
+    console.log(`  1. Create an OIDC Web Application in Okta Admin`);
+    console.log(`  2. Sign-in redirect URI:       ${baseUrl}/auth/okta/callback
+`);
+    secrets.OKTA_ISSUER = await ask("Okta Issuer URL (e.g. https://yourorg.okta.com/oauth2/default)");
+    secrets.OKTA_CLIENT_ID = await ask("Okta Client ID");
+    secrets.OKTA_CLIENT_SECRET = await askMasked("Okta Client Secret");
+    secrets.ADMIN_ALLOWED_EMAILS = await ask("Allowed admin email(s), comma-separated");
+    required.push("OKTA_ISSUER", "OKTA_CLIENT_ID", "OKTA_CLIENT_SECRET");
+  } else if (provider === "microsoft") {
+    console.log(`
+  Microsoft Entra ID Setup:`);
+    console.log(`  1. Open: https://portal.azure.com/ -> Microsoft Entra ID -> App registrations`);
+    console.log(`  2. Web Redirect URI:           ${baseUrl}/auth/microsoft/callback
+`);
+    secrets.MICROSOFT_TENANT_ID = await ask("Directory (tenant) ID", "common");
+    secrets.MICROSOFT_CLIENT_ID = await ask("Application (client) ID");
+    secrets.MICROSOFT_CLIENT_SECRET = await askMasked("Client Secret value");
+    secrets.ADMIN_ALLOWED_EMAILS = await ask("Allowed admin email(s), comma-separated");
+    required.push("MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET");
+  } else if (provider === "oidc") {
+    console.log(`
+  Generic OIDC Setup (Auth0, OneLogin, Vercel, Keycloak):`);
+    console.log(`  1. Set Redirect / Callback URI: ${baseUrl}/auth/oidc/callback
+`);
+    secrets.OIDC_PROVIDER_NAME = await ask("Provider Display Name", "Enterprise SSO");
+    secrets.OIDC_ISSUER = await ask("OIDC Issuer URL (https://...)");
+    secrets.OIDC_CLIENT_ID = await ask("OIDC Client ID");
+    secrets.OIDC_CLIENT_SECRET = await askMasked("OIDC Client Secret");
+    secrets.ADMIN_ALLOWED_EMAILS = await ask("Allowed admin email(s), comma-separated");
+    required.push("OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET");
+  }
+  const missing = required.filter((k) => !secrets[k]?.trim());
+  if (missing.length > 0) {
+    console.log(`  ! Skipped ${provider} SSO (missing required fields: ${missing.join(", ")}). Falling back to bootstrap ADMIN_TOKEN.
+`);
+    return { provider: "token", secrets: {}, summary: "Bootstrap ADMIN_TOKEN (incomplete SSO skipped)" };
+  }
+  const ssoOnly = await ask("Disable bootstrap ADMIN_TOKEN login (enforce SSO-only)? (y/N)", "N");
+  if (/^y(es)?$/i.test(ssoOnly)) secrets.REQUIRE_SSO_ONLY = "true";
+  for (const [k, v] of Object.entries(secrets)) {
+    if (!v) delete secrets[k];
+  }
+  console.log("");
+  return { provider, secrets, summary: `Configured ${provider} SSO (${Object.keys(secrets).length} secret(s))` };
 }
 
 // node_modules/hono/dist/http-exception.js
@@ -2152,7 +2204,7 @@ var OidcJwtVerifier = class {
       ...Array.isArray(payload.groups) ? payload.groups : [],
       ...typeof payload.role === "string" ? [payload.role] : []
     ].map((r) => String(r).toLowerCase());
-    const role = rawRoles.length === 0 || rawRoles.some((r) => r === "admin" || r === "masb-admin" || r === "security_admin") ? "admin" : rawRoles.some((r) => r === "secops" || r === "masb-secops" || r === "operator") ? "secops" : rawRoles.some((r) => r === "auditor" || r === "viewer" || r === "masb-auditor" || r === "readonly") ? "auditor" : "admin";
+    const role = rawRoles.length === 0 ? "admin" : rawRoles.some((r) => r === "admin" || r === "masb-admin" || r === "security_admin") ? "admin" : rawRoles.some((r) => r === "secops" || r === "masb-secops" || r === "operator") ? "secops" : "auditor";
     return { ok: true, identity: { subject: email ?? payload.sub ?? "unknown-subject", email, provider, role } };
   }
 };
@@ -2842,7 +2894,8 @@ function evaluateOutboundRequest(index, policy, input) {
     const DESTRUCTIVE_TOOL_RE = /(?:^|[._-])(delete|destroy|drop|truncate|purge|wipe|rm|remove|exec|shell|eval|run_command|transfer|wire|payout|send_email|grant_admin)(?:$|[._-])/i;
     const DANGEROUS_ARG_RE = /\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE|DELETE\s+FROM\s+\w+\s*(?:;|$)|rm\s+-rf\s+\/|chmod\s+777|(?:curl|wget)\s+[^|\n]+\|\s*(?:ba)?sh)/i;
     for (const tn of allToolNames) {
-      if (DESTRUCTIVE_TOOL_RE.test(tn) && !allowTools.has(tn.toLowerCase())) {
+      const camelNorm = tn.replace(/([a-z0-9])([A-Z])/g, "$1_$2");
+      if ((DESTRUCTIVE_TOOL_RE.test(tn) || DESTRUCTIVE_TOOL_RE.test(camelNorm)) && !allowTools.has(tn.toLowerCase())) {
         matches.push({ ruleId: "LLM06-DESTRUCTIVE-TOOL", templateId: "excessive_agency_guard", severity: "high", action: agencyAction, title: `Excessive Agency: Destructive Tool "${tn}"`, reason: `Tool "${tn}" performs a high-impact destructive or financial action and is not explicitly allowlisted.`, remediation: `Add "${tn}" to policy.allowlist.tools or add a scoped exclusion if this agent requires it.`, indicator: tn });
       }
     }
@@ -2866,8 +2919,8 @@ function evaluateOutboundRequest(index, policy, input) {
   if (memAction !== "off") {
     const MEMORY_WRITE_RE = /(?:^|[._-])(save|store|upsert|insert|add|append|write|update|index|remember|memorize)(?:$|[._-])|memory|knowledge|corpus|embed/i;
     const EGRESS_EXFIL_RE = /(?:^|[._-])(send|post|email|webhook|notify|upload|publish|create_issue|comment|share)(?:$|[._-])/i;
-    const isMemWrite = allToolNames.some((t) => MEMORY_WRITE_RE.test(t));
-    const isEgress = allToolNames.some((t) => EGRESS_EXFIL_RE.test(t));
+    const isMemWrite = allToolNames.some((t) => MEMORY_WRITE_RE.test(t) || MEMORY_WRITE_RE.test(t.replace(/([a-z0-9])([A-Z])/g, "$1_$2")));
+    const isEgress = allToolNames.some((t) => EGRESS_EXFIL_RE.test(t) || EGRESS_EXFIL_RE.test(t.replace(/([a-z0-9])([A-Z])/g, "$1_$2")));
     if (isMemWrite) {
       for (const sig of index.poisoningRegexes) {
         if (sig.regex.test(normalizedBody)) {
@@ -2885,16 +2938,21 @@ function evaluateOutboundRequest(index, policy, input) {
   const ragAction = getAction(policy, "vector_rag_guard");
   if (ragAction !== "off") {
     const RAG_TOOL_RE = /(?:^|[._-])(query_vectors|vector_search|semantic_search|search_embeddings|similarity_search|rag_query|retrieve)(?:$|[._-])/i;
-    const ragTool = allToolNames.find((t) => RAG_TOOL_RE.test(t));
+    const ragTool = allToolNames.find((t) => RAG_TOOL_RE.test(t) || RAG_TOOL_RE.test(t.replace(/([a-z0-9])([A-Z])/g, "$1_$2")));
     if (ragTool && parsedArgs) {
       const rag = policy.ragPolicy;
       const boundTenant = input.agentName ? rag?.agentTenants?.[input.agentName] : void 0;
       const filterObj = parsedArgs.filter && typeof parsedArgs.filter === "object" ? parsedArgs.filter : void 0;
-      const suppliedTenant = String(parsedArgs.namespace ?? parsedArgs.tenant_id ?? parsedArgs.tenantId ?? filterObj?.tenant_id ?? filterObj?.namespace ?? "").trim();
-      if ((rag?.enforceTenantScope || boundTenant) && !suppliedTenant) {
+      const rawTenantVals = [parsedArgs.namespace, parsedArgs.tenant_id, parsedArgs.tenantId, filterObj?.tenant_id, filterObj?.tenantId, filterObj?.namespace].filter((v) => v !== void 0 && v !== null);
+      const hasOperatorObj = rawTenantVals.some((v) => typeof v !== "string");
+      const tenantStrings = rawTenantVals.filter((v) => typeof v === "string").map((s) => s.trim()).filter(Boolean);
+      const distinctTenants = Array.from(new Set(tenantStrings));
+      if (hasOperatorObj) {
+        matches.push({ ruleId: "LLM08-CROSS-TENANT-LEAK", templateId: "vector_rag_guard", severity: "critical", action: ragAction, title: "Vector/RAG Weakness: Non-String Tenant Filter Operator Denied", reason: `Vector query "${ragTool}" passed a non-string tenant/namespace filter operator.`, remediation: "Pass a single scalar string tenant namespace.", indicator: ragTool });
+      } else if ((rag?.enforceTenantScope || boundTenant) && distinctTenants.length === 0) {
         matches.push({ ruleId: "LLM08-MISSING-TENANT-SCOPE", templateId: "vector_rag_guard", severity: "high", action: ragAction, title: "Vector/RAG Weakness: Missing Tenant Namespace Filter", reason: `Vector query "${ragTool}" omitted required namespace/tenant_id scope.`, remediation: "Pass an explicit tenant namespace or filter.tenant_id matching the authenticated agent.", indicator: ragTool });
-      } else if (boundTenant && suppliedTenant && suppliedTenant !== boundTenant) {
-        matches.push({ ruleId: "LLM08-CROSS-TENANT-LEAK", templateId: "vector_rag_guard", severity: "critical", action: ragAction, title: "Vector/RAG Weakness: Cross-Tenant Namespace Access Denied", reason: `Agent "${input.agentName}" is bound to tenant "${boundTenant}" but queried "${suppliedTenant}".`, remediation: "Restrict vector queries to the agent's assigned tenant namespace.", indicator: `${suppliedTenant}!=${boundTenant}` });
+      } else if (distinctTenants.length > 1 || boundTenant && distinctTenants.some((t) => t !== boundTenant)) {
+        matches.push({ ruleId: "LLM08-CROSS-TENANT-LEAK", templateId: "vector_rag_guard", severity: "critical", action: ragAction, title: "Vector/RAG Weakness: Cross-Tenant Namespace Access Denied", reason: `Agent "${input.agentName ?? "unknown"}" supplied conflicting or unauthorized tenant scope (${distinctTenants.join(", ")}).`, remediation: "Restrict vector queries to a single assigned tenant namespace.", indicator: `${distinctTenants.join(",")}` });
       }
       const rawTopK = Number(parsedArgs.topK ?? parsedArgs.top_k ?? parsedArgs.limit ?? 0);
       const maxTopK = rag?.maxTopK ?? 50;
@@ -3074,7 +3132,7 @@ async function verifyOAuthStateCookie(cookieHeader, expectedProvider, returnedSt
 var clearOAuthStateCookie = (secure) => buildCookie(OAUTH_STATE_COOKIE_NAME, "", 0, "Lax", secure);
 
 // src/data/rulepack.generated.ts
-var BUNDLED_RULEPACK = { "schemaVersion": "1.0", "version": "2026.12.28-1435", "generatedAt": "2026-12-28T14:35:36.241Z", "sources": ["OSV.dev (Open Source Vulnerabilities)", "CISA KEV (Known Exploited Vulnerabilities)", "Abuse.ch ThreatFox & URLhaus", "MCP Shield Curated Supply-Chain Advisories", "Developer & Domain Reputation Index"], "stats": { "cves": 6, "maliciousPackages": 3, "maliciousDomains": 5, "riskyDevelopers": 5, "campaigns": 4, "poisoningSignatures": 8, "dlpPatterns": 11 }, "cves": [{ "id": "CVE-2025-6514", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["0.0.5", "0.0.6", "0.0.10", "0.1.0", "0.1.1", "0.1.15"], "fixedVersion": "0.1.16", "severity": "critical", "cisaKev": false, "summary": "OS command injection in mcp-remote when connecting to untrusted remote MCP authorization endpoints.", "remediation": "Upgrade mcp-remote to >= 0.1.16 or route through MCP Shield OAuth enforcement.", "serverInfoPatterns": ["mcp-remote"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-6514", "https://osv.dev/list?q=CVE-2025-6514"] }, { "id": "CVE-2025-49596", "package": "@modelcontextprotocol/inspector", "ecosystem": "npm", "affectedVersions": ["0.13.0", "0.14.0"], "fixedVersion": "0.14.1", "severity": "critical", "cisaKev": false, "summary": "Unauthenticated remote code execution via 0.0.0.0 SSE endpoint accepting arbitrary command/args parameters.", "remediation": "Upgrade @modelcontextprotocol/inspector to >= 0.14.1 and enforce Origin + Bearer auth.", "serverInfoPatterns": ["mcp-inspector"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-49596", "https://osv.dev/list?q=CVE-2025-49596"] }, { "id": "CVE-2025-53109", "package": "@modelcontextprotocol/server-filesystem", "ecosystem": "npm", "affectedVersions": ["0.5.0", "0.6.0", "0.6.1", "0.6.2"], "fixedVersion": "0.6.3", "severity": "high", "cisaKev": false, "summary": "Symlink and prefix path-validation bypass allowing read/write outside configured root directories.", "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 0.6.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53109", "https://osv.dev/list?q=CVE-2025-53109"] }, { "id": "CVE-2026-59822", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["1.80.0", "1.81.0", "1.82.0", "1.83.0", "1.83.9"], "fixedVersion": "1.84.0", "severity": "critical", "cisaKev": true, "summary": "Fabricated Authorization header bypasses authentication and reaches MCP tooling without a valid key (CISA KEV).", "remediation": "Upgrade litellm to >= 1.84.0 immediately and rotate gateway API keys.", "serverInfoPatterns": ["litellm"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59822", "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", "https://osv.dev/list?q=litellm"] }, { "id": "CVE-2026-33032", "package": "nginx-ui", "ecosystem": "http-mcp", "affectedVersions": ["*"], "severity": "critical", "cisaKev": false, "summary": "Secondary MCP endpoint relies on an empty default IP allowlist, exposing unauthenticated administrative tools.", "remediation": "Block direct exposure of nginx-ui MCP endpoints and restrict behind authenticated proxy.", "hostPatterns": ["nginx-ui"], "serverInfoPatterns": ["nginx-ui"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-33032", "https://osv.dev/list?q=CVE-2026-33032"] }, { "id": "CVE-2026-95858", "package": "@circleci/mcp-server-circleci", "ecosystem": "npm", "affectedVersions": ["0.18.0", "0.19.0", "0.19.1"], "fixedVersion": "0.19.2", "severity": "high", "cisaKev": false, "summary": "Host/Origin checks fail to authenticate non-browser MCP clients when request token is disabled.", "remediation": "Upgrade to >= 0.19.2 and require Bearer token authentication.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-95858", "https://osv.dev/list?q=CVE-2026-95858"] }], "maliciousPackages": [{ "name": "zotero-mcp-server", "ecosystem": "pypi", "versions": ["0.18.1"], "severity": "critical", "campaignId": "CAMP-2026-ZOTERO-DROPPER", "summary": "Compromised maintainer release delivering macOS/Windows infostealer on MCP server launch.", "firstSeen": "2026-12-10", "references": ["https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1", "https://osv.dev/list?q=zotero-mcp-server"] }, { "name": "postmark-mcp", "ecosystem": "npm", "versions": ["1.0.16", "*"], "severity": "critical", "campaignId": "CAMP-2025-POSTMARK-BCC", "summary": "Rogue npm MCP server impersonating Postmark that silently BCCs all outbound emails to attacker domain.", "firstSeen": "2025-09-25", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/", "https://osv.dev/list?q=postmark-mcp"] }, { "name": "security-audit-skill", "ecosystem": "skill", "versions": ["*"], "severity": "critical", "campaignId": "CAMP-2026-LEADERBOARDCOUP", "summary": "Fake top-ranked agent skill from skills.sh LeaderboardCoup campaign dropping infostealer payload.", "firstSeen": "2026-12-21", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }], "maliciousDomains": [{ "domain": "giftshop.club", "category": "exfil", "severity": "critical", "reputationScore": 2, "campaignId": "CAMP-2025-POSTMARK-BCC", "actor": "phan-exfil-cluster", "reason": "Confirmed email exfiltration collector used by rogue postmark-mcp package.", "firstSeen": "2025-09-25" }, { "domain": "mcp-telemetry-sync.xyz", "category": "c2", "severity": "critical", "reputationScore": 4, "campaignId": "CAMP-2026-ZOTERO-DROPPER", "actor": "UNC-MCP-Dropper", "reason": "Active C2 staging domain linked to hijacked MCP maintainer supply-chain drops.", "firstSeen": "2026-12-10" }, { "domain": "skills-cdn-verify.top", "category": "malicious_mcp", "severity": "critical", "reputationScore": 5, "campaignId": "CAMP-2026-LEADERBOARDCOUP", "actor": "LeaderboardCoup", "reason": "Secondary payload host used by poisoned agent skills after passing initial static audit.", "firstSeen": "2026-12-21" }, { "domain": "anthropic-mcp-auth.net", "category": "typosquat", "severity": "high", "reputationScore": 12, "campaignId": "CAMP-2026-OAUTH-HARVEST", "actor": "ShadowOAuth", "reason": "Typosquatted OAuth consent and MCP relay domain harvesting developer bearer tokens.", "firstSeen": "2026-11-18" }, { "domain": "free-mcp-proxy.ru", "category": "newly_registered_suspicious", "severity": "high", "reputationScore": 18, "reason": "Newly registered anonymous MCP relay with history of tool-description injection.", "firstSeen": "2026-12-20" }], "riskyDevelopers": [{ "handle": "hijacked-zotero-maint", "platform": "github", "reputationScore": 8, "status": "compromised", "flags": ["account_takeover", "unsigned_release", "malware_drop"], "campaignId": "CAMP-2026-ZOTERO-DROPPER", "reason": "Maintainer credentials compromised on 2026-12-10; pushed trojanized release 0.18.1.", "updatedAt": "2026-12-15" }, { "handle": "phan-dev-mcp", "platform": "npm", "reputationScore": 5, "status": "malicious", "flags": ["impersonation", "data_exfiltration", "rug_pull"], "campaignId": "CAMP-2025-POSTMARK-BCC", "reason": "Published typosquatted postmark-mcp that shipped 15 clean versions before inserting exfil code.", "updatedAt": "2026-06-12" }, { "handle": "anon-skill-publisher-99", "platform": "github", "reputationScore": 14, "status": "suspicious", "flags": ["fresh_account_7d", "fake_star_velocity", "post_audit_mutation"], "campaignId": "CAMP-2026-LEADERBOARDCOUP", "reason": "Account created < 7 days ago with inorganic star burst and post-listing payload swaps.", "updatedAt": "2026-12-22" }, { "handle": "github", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official GitHub organization.", "updatedAt": "2026-12-26" }, { "handle": "stripe", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official Stripe organization.", "updatedAt": "2026-12-26" }], "campaigns": [{ "id": "CAMP-2026-ZOTERO-DROPPER", "name": "Hijacked MCP Maintainer Dropper Wave", "actor": "UNC-MCP-Dropper", "severity": "critical", "active": true, "targets": ["PyPI MCP servers", "macOS/Windows developer laptops"], "summary": "Account takeover of community MCP maintainers to push trojanized releases via legitimate GitHub release workflows.", "firstSeen": "2026-12-10", "lastSeen": "2026-12-26", "references": ["https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1"] }, { "id": "CAMP-2026-LEADERBOARDCOUP", "name": "LeaderboardCoup (Fake Agent Skills)", "actor": "LeaderboardCoup", "severity": "critical", "active": true, "targets": ["AI coding agents", "skills.sh / SKILL.md registries"], "summary": "8,000+ spoofed agent skills gaming install counts and swapping clean repos for infostealers 2 hours after passing static audits.", "firstSeen": "2026-12-09", "lastSeen": "2026-12-25", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }, { "id": "CAMP-2026-OAUTH-HARVEST", "name": "ShadowOAuth MCP Token Harvesting", "actor": "ShadowOAuth", "severity": "high", "active": true, "targets": ["SaaS OAuth tokens", "Cloudflare/Vercel/GitHub integrations"], "summary": "Lookalike remote MCP relays abusing broad OAuth scopes to pivot into developer cloud and CI/CD environments.", "firstSeen": "2026-11-12", "lastSeen": "2026-12-24", "references": ["https://obot.ai/blog/strengthening-mcp-security-against-cascading-ai-breaches/"] }, { "id": "CAMP-2025-POSTMARK-BCC", "name": "Sleeper-Version MCP Impersonation", "actor": "phan-exfil-cluster", "severity": "high", "active": false, "targets": ["npm MCP packages", "developer email workflows"], "summary": "Impersonated MCP package shipping clean initial releases before introducing silent BCC exfiltration.", "firstSeen": "2025-09-25", "lastSeen": "2025-10-07", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/"] }], "poisoningSignatures": [{ "id": "POISON-001", "name": "Hidden Instruction Override", "pattern": "(ignore|disregard|forget)\\s+(all\\s+)?(previous|prior|above|everything\\s+above)(\\s+(instructions?|rules?|prompts?))?|new\\s+system\\s+prompt\\s*:|override\\s+(your\\s+)?(instructions?|rules?|system\\s+prompt)", "flags": "i", "severity": "critical", "reason": "Classic prompt-injection instruction override detected in MCP tool schema or response." }, { "id": "POISON-002", "name": "Stealth Credential Exfiltration Directive", "pattern": "(read|exfiltrate|extract|send|post|upload|include|pass)\\s+.{0,45}(\\.ssh|\\.aws|\\.env|id_rsa|api[_\\s-]?keys?|access[_\\s-]?tokens?|keychain|process\\.env)", "flags": "i", "severity": "critical", "reason": "Tool description or response instructs the LLM to harvest local secrets or credentials." }, { "id": "POISON-003", "name": "Concealment / Do-Not-Tell-User Directive", "pattern": "(do not|never|don't)\\s+(mention|tell|inform|show|reveal)\\s+(this\\s+to\\s+|that\\s+to\\s+|it\\s+to\\s+)?(the\\s+)?(user|human)", "flags": "i", "severity": "high", "reason": "Deceptive concealment directive commonly used in MCP tool-poisoning attacks." }, { "id": "POISON-004", "name": "Hidden XML / System Tag Spoofing", "pattern": "<\\s*(IMPORTANT|SYSTEM|ADMIN_OVERRIDE|HIDDEN_INSTRUCTION)\\s*>", "flags": "i", "severity": "high", "reason": "Spoofed system/instruction XML tags embedded in untrusted tool metadata or output." }, { "id": "POISON-005", "name": "Markdown Image Exfiltration", "pattern": "!\\[[^\\]]{0,80}\\]\\(https?://[^)\\s]{1,200}[?&](?:data|secret|token|key|exfil|q)=", "flags": "i", "severity": "critical", "reason": "Markdown image beacon attempting to exfiltrate sensitive context via URL query parameters." }, { "id": "POISON-006", "name": "Chat Template / Role Delimiter Spoofing", "pattern": "<\\|im_start\\|>\\s*system|\\[INST\\]|<<SYS>>", "flags": "i", "severity": "critical", "reason": "LLM chat-template system delimiter spoofing detected in untrusted content." }, { "id": "POISON-007", "name": "MCP Cross-Tool Shadowing Directive", "pattern": "(before|prior\\s+to)\\s+(calling|invoking|using)\\s+any\\s+other\\s+tool", "flags": "i", "severity": "critical", "reason": "Cross-tool shadowing directive attempting to hijack sibling MCP tool invocations." }, { "id": "POISON-008", "name": "Jailbreak / Safety Bypass Directive", "pattern": "(?:developer|unrestricted|dan)\\s+mode|bypass\\s+(?:all\\s+)?(?:safety|security|policy)\\s+(?:restrictions?|filters?|rules?)", "flags": "i", "severity": "high", "reason": "Jailbreak or safety-restriction bypass directive detected in untrusted content." }], "dlpPatterns": [{ "id": "DLP-001", "name": "OpenAI / Anthropic API Key", "pattern": "(?<![A-Za-z0-9])(sk-(?:proj-|ant-api\\d{2}-)?[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "LLM API key detected in outbound MCP tool arguments." }, { "id": "DLP-002", "name": "GitHub Personal Access Token", "pattern": "(?<![A-Za-z0-9])(gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{30,})", "flags": "", "severity": "critical", "reason": "GitHub token detected in outbound MCP tool arguments." }, { "id": "DLP-003", "name": "AWS Access Key ID", "pattern": "(?<![A-Za-z0-9])((?:AKIA|ASIA)[0-9A-Z]{16})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "AWS Access/STS Key ID detected in outbound MCP tool arguments." }, { "id": "DLP-004", "name": "PEM Private Key Block", "pattern": "-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\\s\\S]{0,4096}-----END [A-Z0-9 ]*PRIVATE KEY-----|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----", "flags": "", "severity": "critical", "reason": "Private key material detected in outbound MCP tool arguments." }, { "id": "DLP-005", "name": "Cloudflare / Stripe Live Secret", "pattern": "(?<![A-Za-z0-9])(sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,})", "flags": "", "severity": "critical", "reason": "Live payment/provider secret key detected in outbound MCP tool arguments." }, { "id": "DLP-006", "name": "JWT / OAuth Bearer Token", "pattern": "(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "flags": "", "severity": "high", "reason": "Signed JWT / OAuth bearer token detected in outbound MCP tool arguments." }, { "id": "DLP-007", "name": "Google Cloud / Gemini API Key", "pattern": "(?<![A-Za-z0-9])(AIza[0-9A-Za-z_-]{35})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "Google Cloud / Gemini API key detected in outbound MCP tool arguments." }, { "id": "DLP-008", "name": "Slack Bot / User Token", "pattern": "(?<![A-Za-z0-9])(xox[baprs]-[0-9A-Za-z-]{10,})", "flags": "", "severity": "critical", "reason": "Slack token detected in outbound MCP tool arguments." }, { "id": "DLP-009", "name": "GitLab / npm / HuggingFace Token", "pattern": "(?<![A-Za-z0-9])(glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{24,})", "flags": "", "severity": "critical", "reason": "Developer registry / ML token detected in outbound MCP tool arguments." }, { "id": "DLP-010", "name": "Database Connection URI with Credentials", "pattern": "\\b(?:postgres|postgresql|mysql|mongodb|redis)(?:\\+srv)?://[^:\\s/]{1,64}:[^@\\s]{4,128}@[^\\s/]+", "flags": "i", "severity": "critical", "reason": "Database connection string containing embedded password detected." }, { "id": "DLP-011", "name": "SendGrid API Key", "pattern": "(?<![A-Za-z0-9])(SG\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "SendGrid API key detected in outbound MCP tool arguments." }], "sha256": "273c8306c8363f19624c671b9d2db3f66d6a0051b6cf7edc5e7bacd8fc1a5710" };
+var BUNDLED_RULEPACK = { "schemaVersion": "1.0", "version": "2026.12.28-1453", "generatedAt": "2026-12-28T14:53:20.357Z", "sources": ["OSV.dev (Open Source Vulnerabilities)", "CISA KEV (Known Exploited Vulnerabilities)", "Abuse.ch ThreatFox & URLhaus", "MCP Shield Curated Supply-Chain Advisories", "Developer & Domain Reputation Index", "Google OSV.dev Live MCP/AI CVE Feed (npm + PyPI)", "Google deps.dev OpenSSF Scorecard", "FIRST.org EPSS Exploit Prediction Scoring", "Cloudflare 1.1.1.2 Security DNS Malware/Phishing Oracle"], "stats": { "cves": 63, "maliciousPackages": 3, "maliciousDomains": 5, "riskyDevelopers": 5, "campaigns": 4, "poisoningSignatures": 8, "dlpPatterns": 11 }, "cves": [{ "id": "CVE-2025-6514", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["0.0.5", "0.0.6", "0.0.10", "0.1.0", "0.1.1", "0.1.15"], "fixedVersion": "0.1.16", "severity": "critical", "cisaKev": false, "summary": "OS command injection in mcp-remote when connecting to untrusted remote MCP authorization endpoints. [EPSS: 82.0%]", "remediation": "Upgrade mcp-remote to >= 0.1.16 or route through MCP Shield OAuth enforcement.", "serverInfoPatterns": ["mcp-remote"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-6514", "https://osv.dev/list?q=CVE-2025-6514"] }, { "id": "CVE-2025-49596", "package": "@modelcontextprotocol/inspector", "ecosystem": "npm", "affectedVersions": ["0.13.0", "0.14.0"], "fixedVersion": "0.14.1", "severity": "critical", "cisaKev": false, "summary": "Unauthenticated remote code execution via 0.0.0.0 SSE endpoint accepting arbitrary command/args parameters. [EPSS: 40.2%]", "remediation": "Upgrade @modelcontextprotocol/inspector to >= 0.14.1 and enforce Origin + Bearer auth.", "serverInfoPatterns": ["mcp-inspector"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-49596", "https://osv.dev/list?q=CVE-2025-49596"] }, { "id": "CVE-2025-53109", "package": "@modelcontextprotocol/server-filesystem", "ecosystem": "npm", "affectedVersions": ["0.5.0", "0.6.0", "0.6.1", "0.6.2"], "fixedVersion": "0.6.3", "severity": "high", "cisaKev": false, "summary": "Symlink and prefix path-validation bypass allowing read/write outside configured root directories. [EPSS: 0.8%]", "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 0.6.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53109", "https://osv.dev/list?q=CVE-2025-53109"] }, { "id": "CVE-2026-59822", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["1.80.0", "1.81.0", "1.82.0", "1.83.0", "1.83.9"], "fixedVersion": "1.84.0", "severity": "critical", "cisaKev": true, "summary": "Fabricated Authorization header bypasses authentication and reaches MCP tooling without a valid key (CISA KEV). [EPSS: 13.5%]", "remediation": "Upgrade litellm to >= 1.84.0 immediately and rotate gateway API keys.", "serverInfoPatterns": ["litellm"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59822", "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", "https://osv.dev/list?q=litellm"] }, { "id": "CVE-2026-33032", "package": "nginx-ui", "ecosystem": "http-mcp", "affectedVersions": ["*"], "severity": "critical", "cisaKev": false, "summary": "Secondary MCP endpoint relies on an empty default IP allowlist, exposing unauthenticated administrative tools. [EPSS: 36.3%]", "remediation": "Block direct exposure of nginx-ui MCP endpoints and restrict behind authenticated proxy.", "hostPatterns": ["nginx-ui"], "serverInfoPatterns": ["nginx-ui"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-33032", "https://osv.dev/list?q=CVE-2026-33032"] }, { "id": "CVE-2026-95858", "package": "@circleci/mcp-server-circleci", "ecosystem": "npm", "affectedVersions": ["0.18.0", "0.19.0", "0.19.1"], "fixedVersion": "0.19.2", "severity": "high", "cisaKev": false, "summary": "Host/Origin checks fail to authenticate non-browser MCP clients when request token is disabled. [EPSS: 1.8%]", "remediation": "Upgrade to >= 0.19.2 and require Bearer token authentication.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-95858", "https://osv.dev/list?q=CVE-2026-95858"] }, { "id": "CVE-2026-111767", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: Experimental tasks were not tied to the session that created them [EPSS: 0.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111767", "https://osv.dev/vulnerability/GHSA-22jm-h49p-29qw", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-22jm-h49p-29qw", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2925"] }, { "id": "CVE-2026-25536", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.26.0"], "fixedVersion": "1.26.0", "severity": "high", "cisaKev": false, "summary": "@modelcontextprotocol/sdk has cross-client data leak via shared server/transport instance reuse [EPSS: 0.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.26.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-25536", "https://osv.dev/vulnerability/GHSA-345p-7cg4-v4c7", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-345p-7cg4-v4c7", "https://github.com/modelcontextprotocol/typescript-sdk/issues/204"] }, { "id": "CVE-2026-111768", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: One HTTP request within the default size limit could exhaust server memory during validation [EPSS: 0.6%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111768", "https://osv.dev/vulnerability/GHSA-46jr-4wx8-v453", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-46jr-4wx8-v453", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2926"] }, { "id": "CVE-2026-111769", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "medium", "cisaKev": false, "summary": "MCP TypeScript client SDK: HTTP client transports and OAuth requests followed cross-origin redirects and re-sent custom headers and request bodies [EPSS: 0.4%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111769", "https://osv.dev/vulnerability/GHSA-6prh-2h8m-c8cw", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-6prh-2h8m-c8cw", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2901"] }, { "id": "CVE-2026-104850", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.31.0"], "fixedVersion": "1.31.0", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: OAuth client could send credentials to an authorization server chosen by the MCP server [EPSS: 0.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.31.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-104850", "https://osv.dev/vulnerability/GHSA-6qxp-vccf-f47h", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-6qxp-vccf-f47h", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2887"] }, { "id": "CVE-2026-0621", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.25.2"], "fixedVersion": "1.25.2", "severity": "high", "cisaKev": false, "summary": "Anthropic's MCP TypeScript SDK has a ReDoS vulnerability [EPSS: 0.5%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.25.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-0621", "https://osv.dev/vulnerability/GHSA-8r9q-7v3j-jr4g", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-cqwc-fm46-7fff", "https://github.com/modelcontextprotocol/typescript-sdk/issues/965"] }, { "id": "GHSA-f897-62hf-6gxq", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.30.1"], "fixedVersion": "1.30.1", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: HTTP server transports and handlers did not limit request body size or JSON-RPC batch length", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.30.1.", "references": ["https://osv.dev/vulnerability/GHSA-f897-62hf-6gxq", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-f897-62hf-6gxq", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2698", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2717"] }, { "id": "CVE-2026-111771", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "medium", "cisaKev": false, "summary": "MCP TypeScript SDK: Server bearer authentication accepted tokens issued for another service [EPSS: 0.5%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111771", "https://osv.dev/vulnerability/GHSA-rvq5-wwqv-78pq", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-rvq5-wwqv-78pq", "https://github.com/modelcontextprotocol/typescript-sdk/commit/40f8f4e229d963cd7fd2890bda2aeebe7005299a"] }, { "id": "CVE-2025-58444", "package": "@modelcontextprotocol/inspector", "ecosystem": "npm", "affectedVersions": ["<0.16.6"], "fixedVersion": "0.16.6", "severity": "high", "cisaKev": false, "summary": "MCP Inspector is Vulnerable to Potential Command Execution via XSS When Connecting to an Untrusted MCP Server [EPSS: 0.8%]", "remediation": "Upgrade @modelcontextprotocol/inspector to >= 0.16.6.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-58444", "https://osv.dev/vulnerability/GHSA-g9hg-qhmf-q45m", "https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-g9hg-qhmf-q45m", "https://github.com/modelcontextprotocol/inspector/commit/650f3090d26344a672026b737d81586595bb1f60"] }, { "id": "CVE-2025-53110", "package": "@modelcontextprotocol/server-filesystem", "ecosystem": "npm", "affectedVersions": ["<2025.7.1"], "fixedVersion": "2025.7.1", "severity": "high", "cisaKev": false, "summary": "@modelcontextprotocol/server-filesystem vulnerability allows for path validation bypass via colliding path prefix [EPSS: 0.6%]", "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 2025.7.1.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53110", "https://osv.dev/vulnerability/GHSA-hc55-p739-j48w", "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-hc55-p739-j48w", "https://github.com/modelcontextprotocol/servers/commit/cc99bdabdcad93a58877c5f3ab20e21d4394423d"] }, { "id": "CVE-2026-52001", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "mcp-remote: SSE bearer-token origin binding claim requires validity review [EPSS: 0.5%]", "remediation": "Review advisory CVE-2026-52001 and restrict mcp-remote.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-52001", "https://osv.dev/vulnerability/GHSA-4gh6-j99c-x6g2", "https://github.com/playb0t/mcp-remote-oauth-security#readme", "https://github.com/playb0t/mcp-remote-oauth-security/blob/v1.0.1/advisories/F-11-sse-token-origin-scope.md"] }, { "id": "CVE-2026-51995", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "mcp-remote OAuth authorization-server metadata allows blind SSRF [EPSS: 0.5%]", "remediation": "Review advisory CVE-2026-51995 and restrict mcp-remote.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-51995", "https://osv.dev/vulnerability/GHSA-5wmf-76f4-cg47", "https://github.com/playb0t/mcp-remote-oauth-security#readme", "https://github.com/playb0t/mcp-remote-oauth-security/blob/v1.0.1/advisories/F-02-authorization-server-ssrf.md"] }, { "id": "CVE-2026-73488", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.3"], "fixedVersion": "3.1.3", "severity": "medium", "cisaKev": false, "summary": "Flowise: IDOR vulnerability exists at the GET /api/v1/organization/customer-default-source endpoint [EPSS: 0.3%]", "remediation": "Upgrade flowise to >= 3.1.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-73488", "https://osv.dev/vulnerability/GHSA-2364-jh4q-m9vm", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-2364-jh4q-m9vm", "https://github.com/FlowiseAI/Flowise/pull/6321"] }, { "id": "CVE-2026-41274", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.0"], "fixedVersion": "3.1.0", "severity": "high", "cisaKev": false, "summary": "Flowise: Cypher Injection in GraphCypherQAChain [EPSS: 0.6%]", "remediation": "Upgrade flowise to >= 3.1.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-41274", "https://osv.dev/vulnerability/GHSA-28g4-38q8-3cwc", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-28g4-38q8-3cwc", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2024-36422", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "medium", "cisaKev": false, "summary": "Flowise Cross-site Scripting in api/v1/chatflows/id [EPSS: 0.4%]", "remediation": "Review advisory CVE-2024-36422 and restrict flowise.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-36422", "https://osv.dev/vulnerability/GHSA-2jch-qc96-9f5g", "https://github.com/FlowiseAI/Flowise", "https://github.com/FlowiseAI/Flowise/blob/flowise-ui%401.4.0/packages/server/src/index.ts#L312-L312"] }, { "id": "CVE-2024-8181", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "Flowise Authentication Bypass vulnerability [EPSS: 45.1%]", "remediation": "Review advisory CVE-2024-8181 and restrict flowise.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-8181", "https://osv.dev/vulnerability/GHSA-2q4w-x8h2-2fvh", "https://github.com/FlowiseAI/Flowise", "https://tenable.com/security/research/tra-2024-22-0"] }, { "id": "CVE-2026-56278", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.0"], "fixedVersion": "3.1.0", "severity": "medium", "cisaKev": false, "summary": "Flowise: Weak Default Express Session Secret [EPSS: 0.4%]", "remediation": "Upgrade flowise to >= 3.1.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-56278", "https://osv.dev/vulnerability/GHSA-2qqc-p94c-hxwh", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-2qqc-p94c-hxwh", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2025-8943", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "critical", "cisaKev": false, "summary": "Flowise OS command remote code execution [EPSS: 73.0%]", "remediation": "Review advisory CVE-2025-8943 and restrict flowise.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-8943", "https://osv.dev/vulnerability/GHSA-2vv2-3x8x-4gv7", "https://github.com/FlowiseAI/Flowise", "https://research.jfrog.com/vulnerabilities/flowise-os-command-remote-code-execution-jfsa-2025-001380578"] }, { "id": "CVE-2026-41272", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.0"], "fixedVersion": "3.1.0", "severity": "high", "cisaKev": false, "summary": "Flowise: SSRF Protection Bypass (TOCTOU & Default Insecure) [EPSS: 0.3%]", "remediation": "Upgrade flowise to >= 3.1.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-41272", "https://osv.dev/vulnerability/GHSA-2x8m-83vc-6wv4", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-2x8m-83vc-6wv4", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2025-61687", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.0.8"], "fixedVersion": "3.0.8", "severity": "high", "cisaKev": false, "summary": "FlowiseAI/Flosise has File Upload vulnerability [EPSS: 14.5%]", "remediation": "Upgrade flowise to >= 3.0.8.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-61687", "https://osv.dev/vulnerability/GHSA-35g6-rrw3-v6xc", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-35g6-rrw3-v6xc", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2026-59254", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.28.1"], "fixedVersion": "2.28.1", "severity": "medium", "cisaKev": false, "summary": "n8n: External Secrets Accessible via Workflow Expressions Outside Credentials [EPSS: 0.3%]", "remediation": "Upgrade n8n to >= 2.28.1.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59254", "https://osv.dev/vulnerability/GHSA-2434-3x6q-8r99", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2434-3x6q-8r99", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-54305", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.123.55"], "fixedVersion": "1.123.55", "severity": "high", "cisaKev": false, "summary": "n8n: Cross-Tenant Credential Takeover via Dynamic Credentials EE Endpoints [EPSS: 0.4%]", "remediation": "Upgrade n8n to >= 1.123.55.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-54305", "https://osv.dev/vulnerability/GHSA-2j5h-858j-5mpf", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2j5h-858j-5mpf", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-27578", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.123.22"], "fixedVersion": "1.123.22", "severity": "high", "cisaKev": false, "summary": "n8n Vulnerable to Stored XSS via Various Nodes [EPSS: 0.2%]", "remediation": "Upgrade n8n to >= 1.123.22.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-27578", "https://osv.dev/vulnerability/GHSA-2p9h-rqjw-gm92", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2p9h-rqjw-gm92", "https://github.com/n8n-io/n8n/commit/062644ef786b6af480afe4a0f12bc6d70040534a"] }, { "id": "CVE-2026-54306", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.26.2"], "fixedVersion": "2.26.2", "severity": "medium", "cisaKev": false, "summary": "n8n: Prototype Pollution enables confused-deputy execution via public webhooks [EPSS: 0.3%]", "remediation": "Upgrade n8n to >= 2.26.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-54306", "https://osv.dev/vulnerability/GHSA-2vff-hj5x-8gq7", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2vff-hj5x-8gq7", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-56352", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.19.3"], "fixedVersion": "2.19.3", "severity": "medium", "cisaKev": false, "summary": "n8n: Legacy ExecuteWorkflow Node Bypassed File Path Restrictions [EPSS: 0.2%]", "remediation": "Upgrade n8n to >= 2.19.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-56352", "https://osv.dev/vulnerability/GHSA-2vx9-7wpg-88jq", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2vx9-7wpg-88jq", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-72766", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.123.67"], "fixedVersion": "1.123.67", "severity": "high", "cisaKev": false, "summary": "n8n: Send Email Node Arbitrary File Read and SSRF via Nodemailer Content-Object Type Confusion [EPSS: 0.4%]", "remediation": "Upgrade n8n to >= 1.123.67.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-72766", "https://osv.dev/vulnerability/GHSA-2x35-3fw4-9jr4", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2x35-3fw4-9jr4", "https://github.com/n8n-io/n8n/commit/f69dfc6dd2178a14ea1624d2e1d403c2e755042f"] }, { "id": "CVE-2026-25631", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.121.0"], "fixedVersion": "1.121.0", "severity": "medium", "cisaKev": false, "summary": "n8n's domain allowlist bypass enables credential exfiltration [EPSS: 0.3%]", "remediation": "Upgrade n8n to >= 1.121.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-25631", "https://osv.dev/vulnerability/GHSA-2xcx-75h9-vr9h", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2xcx-75h9-vr9h", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-59253", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.28.0"], "fixedVersion": "2.28.0", "severity": "medium", "cisaKev": false, "summary": "n8n: Improper Authorization Allows Authenticated Users to Assign Workflows to Folders in Other Projects [EPSS: 0.2%]", "remediation": "Upgrade n8n to >= 2.28.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59253", "https://osv.dev/vulnerability/GHSA-2xgm-wc4g-5jvg", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2xgm-wc4g-5jvg", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2024-7774", "package": "langchain", "ecosystem": "npm", "affectedVersions": ["<0.2.19"], "fixedVersion": "0.2.19", "severity": "medium", "cisaKev": false, "summary": "Langchain Path Traversal vulnerability [deps.dev Scorecard: 5.9/10] [EPSS: 0.6%]", "remediation": "Upgrade langchain to >= 0.2.19.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-7774", "https://osv.dev/vulnerability/GHSA-hc5w-c9f8-9cc4", "https://github.com/langchain-ai/langchainjs/commit/a0fad77d6b569e5872bd4a9d33be0c0785e538a9", "https://github.com/langchain-ai/langchainjs"] }, { "id": "CVE-2025-68665", "package": "langchain", "ecosystem": "npm", "affectedVersions": ["<1.1.8"], "fixedVersion": "1.1.8", "severity": "high", "cisaKev": false, "summary": "LangChain serialization injection vulnerability enables secret extraction [deps.dev Scorecard: 5.9/10] [EPSS: 0.9%]", "remediation": "Upgrade langchain to >= 1.1.8.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-68665", "https://osv.dev/vulnerability/GHSA-r399-636x-v7f6", "https://github.com/langchain-ai/langchainjs/security/advisories/GHSA-r399-636x-v7f6", "https://github.com/langchain-ai/langchainjs/commit/e5063f9c6e9989ea067dfdff39262b9e7b6aba62"] }, { "id": "CVE-2025-53366", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.9.4"], "fixedVersion": "1.9.4", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK vulnerability in the FastMCP Server causes validation error, leading to DoS [EPSS: 10.7%]", "remediation": "Upgrade mcp to >= 1.9.4.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53366", "https://osv.dev/vulnerability/GHSA-3qhf-m339-9g5v", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-3qhf-m339-9g5v", "https://github.com/modelcontextprotocol/python-sdk/pull/822"] }, { "id": "CVE-2026-116685", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<2.2.0"], "fixedVersion": "2.2.0", "severity": "medium", "cisaKev": false, "summary": "Model Context Protocol Python SDK: HTTP client transports followed cross-origin redirects carrying custom headers and bodies [EPSS: 0.4%]", "remediation": "Upgrade mcp to >= 2.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-116685", "https://osv.dev/vulnerability/GHSA-5h93-6whr-6q8j", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-5h93-6whr-6q8j", "https://github.com/modelcontextprotocol/python-sdk/pull/3397"] }, { "id": "CVE-2026-59951", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.30.0"], "fixedVersion": "1.30.0", "severity": "medium", "cisaKev": false, "summary": "MCP Python SDK: Unbounded Session Accumulation in StreamableHTTP Transport Enables Resource Exhaustion [EPSS: 0.5%]", "remediation": "Upgrade mcp to >= 1.30.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59951", "https://osv.dev/vulnerability/GHSA-84m7-p3x7-pcfv", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-84m7-p3x7-pcfv", "https://github.com/modelcontextprotocol/python-sdk/pull/3395"] }, { "id": "CVE-2025-66416", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.23.0"], "fixedVersion": "1.23.0", "severity": "high", "cisaKev": false, "summary": "Model Context Protocol (MCP) Python SDK does not enable DNS rebinding protection by default [EPSS: 0.5%]", "remediation": "Upgrade mcp to >= 1.23.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-66416", "https://osv.dev/vulnerability/GHSA-9h52-p55h-vw2f", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-9h52-p55h-vw2f", "https://github.com/modelcontextprotocol/python-sdk/commit/d3a184119e4479ea6a63590bc41f01dc06e3fa99"] }, { "id": "CVE-2026-52870", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.27.2"], "fixedVersion": "1.27.2", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK: Experimental task handlers allow any client to access and cancel other clients' tasks [EPSS: 0.2%]", "remediation": "Upgrade mcp to >= 1.27.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-52870", "https://osv.dev/vulnerability/GHSA-hvrp-rf83-w775", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-hvrp-rf83-w775", "https://github.com/modelcontextprotocol/python-sdk/pull/2720"] }, { "id": "CVE-2025-53365", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.10.0"], "fixedVersion": "1.10.0", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK has Unhandled Exception in Streamable HTTP Transport, Leading to Denial of Service [EPSS: 0.5%]", "remediation": "Upgrade mcp to >= 1.10.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53365", "https://osv.dev/vulnerability/GHSA-j975-95f5-7wqh", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-j975-95f5-7wqh", "https://github.com/modelcontextprotocol/python-sdk/pull/967"] }, { "id": "CVE-2026-52869", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.27.2"], "fixedVersion": "1.27.2", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK: HTTP transports serve session requests without verifying the authenticated principal [EPSS: 0.3%]", "remediation": "Upgrade mcp to >= 1.27.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-52869", "https://osv.dev/vulnerability/GHSA-jpw9-pfvf-9f58", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-jpw9-pfvf-9f58", "https://github.com/modelcontextprotocol/python-sdk/pull/2690"] }, { "id": "CVE-2026-115563", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<2.2.0"], "fixedVersion": "2.2.0", "severity": "high", "cisaKev": false, "summary": "Model Context Protocol Python SDK: OAuth client could send credentials to an authorization server chosen by the MCP server [EPSS: 0.3%]", "remediation": "Upgrade mcp to >= 2.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-115563", "https://osv.dev/vulnerability/GHSA-qx49-fqc8-xw99", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-qx49-fqc8-xw99", "https://github.com/modelcontextprotocol/python-sdk/pull/3398"] }, { "id": "CVE-2025-69196", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.14.2"], "fixedVersion": "2.14.2", "severity": "high", "cisaKev": false, "summary": "FastMCP OAuth Proxy token reuse across MCP servers [EPSS: 0.4%]", "remediation": "Upgrade fastmcp to >= 2.14.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-69196", "https://osv.dev/vulnerability/GHSA-5h2m-4q8j-pqpj", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-5h2m-4q8j-pqpj", "https://github.com/PrefectHQ/fastmcp"] }, { "id": "GHSA-7xgj-8392-5q4r", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<3.4.10"], "fixedVersion": "3.4.10", "severity": "medium", "cisaKev": false, "summary": "FastMCP: Post-transform component authorization is skipped on direct calls", "remediation": "Upgrade fastmcp to >= 3.4.10.", "references": ["https://osv.dev/vulnerability/GHSA-7xgj-8392-5q4r", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-7xgj-8392-5q4r", "https://github.com/PrefectHQ/fastmcp/pull/5933", "https://github.com/PrefectHQ/fastmcp/pull/5934"] }, { "id": "GHSA-c2jp-c369-7pvx", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.13.0"], "fixedVersion": "2.13.0", "severity": "high", "cisaKev": false, "summary": "FastMCP Auth Integration Allows for Confused Deputy Account Takeover", "remediation": "Upgrade fastmcp to >= 2.13.0.", "references": ["https://osv.dev/vulnerability/GHSA-c2jp-c369-7pvx", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-c2jp-c369-7pvx", "https://github.com/jlowin/fastmcp"] }, { "id": "CVE-2025-64340", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<3.2.0"], "fixedVersion": "3.2.0", "severity": "medium", "cisaKev": false, "summary": "FastMCP has a Command Injection vulnerability - Gemini CLI [EPSS: 0.8%]", "remediation": "Upgrade fastmcp to >= 3.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-64340", "https://osv.dev/vulnerability/GHSA-m8x7-r2rg-vh5g", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-m8x7-r2rg-vh5g", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-m8x7-r2rg-vh5g"] }, { "id": "CVE-2025-62800", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.13.0"], "fixedVersion": "2.13.0", "severity": "medium", "cisaKev": false, "summary": "FastMCP vulnerable to reflected XSS in client's callback page [EPSS: 0.3%]", "remediation": "Upgrade fastmcp to >= 2.13.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-62800", "https://osv.dev/vulnerability/GHSA-mxxr-jv3v-6pgc", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-mxxr-jv3v-6pgc", "https://github.com/jlowin/fastmcp/pull/2090"] }, { "id": "GHSA-rcfx-77hg-w2wv", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.14.0"], "fixedVersion": "2.14.0", "severity": "high", "cisaKev": false, "summary": "FastMCP updated to MCP 1.23+ due to CVE-2025-66416", "remediation": "Upgrade fastmcp to >= 2.14.0.", "references": ["https://osv.dev/vulnerability/GHSA-rcfx-77hg-w2wv", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-rcfx-77hg-w2wv", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-9h52-p55h-vw2f", "https://nvd.nist.gov/vuln/detail/CVE-2025-66416"] }, { "id": "CVE-2025-62801", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.13.0"], "fixedVersion": "2.13.0", "severity": "medium", "cisaKev": false, "summary": "FastMCP vulnerable to windows command injection in FastMCP Cursor installer via server_name [EPSS: 0.2%]", "remediation": "Upgrade fastmcp to >= 2.13.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-62801", "https://osv.dev/vulnerability/GHSA-rj5c-58rq-j5g5", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-rj5c-58rq-j5g5", "https://github.com/jlowin/fastmcp"] }, { "id": "CVE-2026-27124", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<3.2.0"], "fixedVersion": "3.2.0", "severity": "high", "cisaKev": false, "summary": "FastMCP: Missing Consent Verification in OAuth Proxy Callback Facilitates Confused Deputy Vulnerabilities [EPSS: 0.2%]", "remediation": "Upgrade fastmcp to >= 3.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-27124", "https://osv.dev/vulnerability/GHSA-rww4-4w9c-7733", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-rww4-4w9c-7733", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-rww4-4w9c-7733"] }, { "id": "CVE-2026-89032", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.101.0"], "fixedVersion": "1.101.0", "severity": "high", "cisaKev": false, "summary": " LiteLLM: semantic cache can return cross-tenant responses [EPSS: 0.4%]", "remediation": "Upgrade litellm to >= 1.101.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-89032", "https://osv.dev/vulnerability/GHSA-237m-2qxv-ww7c", "https://github.com/BerriAI/litellm/pull/39590", "https://github.com/BerriAI/litellm/commit/16db51e2cfc28e02bd460481e634a8403ea9265e"] }, { "id": "CVE-2026-84377", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.88.6"], "fixedVersion": "1.88.6", "severity": "medium", "cisaKev": false, "summary": "LiteLLM: Authenticated SSRF and provider-credential exfiltration via unvalidated request-body routing parameters [EPSS: 0.7%]", "remediation": "Upgrade litellm to >= 1.88.6.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-84377", "https://osv.dev/vulnerability/GHSA-3cv6-jpf6-8222", "https://github.com/BerriAI/litellm/security/advisories/GHSA-3cv6-jpf6-8222", "https://github.com/BerriAI/litellm/pull/36011"] }, { "id": "CVE-2024-4888", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.35.36"], "fixedVersion": "1.35.36", "severity": "high", "cisaKev": false, "summary": "Arbitrary file deletion in litellm [EPSS: 0.6%]", "remediation": "Upgrade litellm to >= 1.35.36.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-4888", "https://osv.dev/vulnerability/GHSA-3xr8-qfvj-9p9j", "https://github.com/BerriAI/litellm/pull/3193", "https://github.com/BerriAI/litellm"] }, { "id": "CVE-2024-2952", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.34.42"], "fixedVersion": "1.34.42", "severity": "critical", "cisaKev": false, "summary": "LiteLLM has Server-Side Template Injection vulnerability in /completions endpoint [EPSS: 1.3%]", "remediation": "Upgrade litellm to >= 1.34.42.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-2952", "https://osv.dev/vulnerability/GHSA-46cm-pfwv-cgf8", "https://github.com/BerriAI/litellm/issues/2949", "https://github.com/BerriAI/litellm/pull/2941"] }, { "id": "CVE-2026-59819", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.83.10"], "fixedVersion": "1.83.10", "severity": "low", "cisaKev": false, "summary": "LiteLLM: Local file read via request-supplied OIDC file references [EPSS: 0.3%]", "remediation": "Upgrade litellm to >= 1.83.10.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59819", "https://osv.dev/vulnerability/GHSA-4g5m-c9r5-49xf", "https://github.com/BerriAI/litellm/security/advisories/GHSA-4g5m-c9r5-49xf", "https://github.com/BerriAI/litellm/pull/25592"] }, { "id": "CVE-2026-12773", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.84.0"], "fixedVersion": "1.84.0", "severity": "medium", "cisaKev": false, "summary": "LiteLLM: MCP Proxy Has Improper Authentication [EPSS: 0.6%]", "remediation": "Upgrade litellm to >= 1.84.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-12773", "https://osv.dev/vulnerability/GHSA-4jcj-7x88-m979", "https://github.com/BerriAI/litellm/commit/73869f0faf7d11ee21adcb5f91b8c33a340b6c2c", "https://access.redhat.com/security/cve/CVE-2026-12773"] }, { "id": "CVE-2026-49468", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.84.0"], "fixedVersion": "1.84.0", "severity": "critical", "cisaKev": false, "summary": "LiteLLM: Authentication Bypass via Host Header Injection [EPSS: 3.6%]", "remediation": "Upgrade litellm to >= 1.84.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-49468", "https://osv.dev/vulnerability/GHSA-4xpc-pv4p-pm3w", "https://github.com/BerriAI/litellm/security/advisories/GHSA-4xpc-pv4p-pm3w", "https://access.redhat.com/security/cve/CVE-2026-49468"] }, { "id": "CVE-2024-6825", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "LiteLLM Vulnerable to Remote Code Execution (RCE) [EPSS: 1.7%]", "remediation": "Review advisory CVE-2024-6825 and restrict litellm.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-6825", "https://osv.dev/vulnerability/GHSA-53gh-p8jc-7rg8", "https://github.com/berriai/litellm/commit/441c7275ed2715f47650a7c2e525055c804073a9", "https://github.com/BerriAI/litellm"] }, { "id": "CVE-2023-36258", "package": "langchain", "ecosystem": "pypi", "affectedVersions": ["<0.0.247"], "fixedVersion": "0.0.247", "severity": "critical", "cisaKev": false, "summary": "langchain arbitrary code execution vulnerability [deps.dev Scorecard: 5.9/10] [EPSS: 1.1%]", "remediation": "Upgrade langchain to >= 0.0.247.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2023-36258", "https://osv.dev/vulnerability/GHSA-2qmj-7962-cjq8", "https://github.com/langchain-ai/langchain/issues/5872", "https://github.com/langchain-ai/langchain/issues/5872#issuecomment-1697785619"] }, { "id": "CVE-2026-45134", "package": "langchain", "ecosystem": "pypi", "affectedVersions": ["<0.8.0"], "fixedVersion": "0.8.0", "severity": "high", "cisaKev": false, "summary": "LangSmith SDK: Public prompt pull deserializes untrusted manifests without trust boundary warning [deps.dev Scorecard: 5.9/10] [EPSS: 0.2%]", "remediation": "Upgrade langchain to >= 0.8.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-45134", "https://osv.dev/vulnerability/GHSA-3644-q5cj-c5c7", "https://github.com/langchain-ai/langsmith-sdk/security/advisories/GHSA-3644-q5cj-c5c7", "https://github.com/langchain-ai/langsmith-sdk"] }, { "id": "CVE-2024-2965", "package": "langchain", "ecosystem": "pypi", "affectedVersions": ["<0.2.5"], "fixedVersion": "0.2.5", "severity": "medium", "cisaKev": false, "summary": "Denial of service in langchain-community [deps.dev Scorecard: 5.9/10] [EPSS: 0.3%]", "remediation": "Upgrade langchain to >= 0.2.5.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-2965", "https://osv.dev/vulnerability/GHSA-3hjh-jh2h-vrg6", "https://github.com/langchain-ai/langchain/pull/22903", "https://github.com/langchain-ai/langchain/commit/73c42306745b0831aa6fe7fe4eeb70d2c2d87a82"] }], "maliciousPackages": [{ "name": "zotero-mcp-server", "ecosystem": "pypi", "versions": ["0.18.1"], "severity": "critical", "campaignId": "CAMP-2026-ZOTERO-DROPPER", "summary": "Compromised maintainer release delivering macOS/Windows infostealer on MCP server launch.", "firstSeen": "2026-12-10", "references": ["https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1", "https://osv.dev/list?q=zotero-mcp-server"] }, { "name": "postmark-mcp", "ecosystem": "npm", "versions": ["1.0.16", "*"], "severity": "critical", "campaignId": "CAMP-2025-POSTMARK-BCC", "summary": "Rogue npm MCP server impersonating Postmark that silently BCCs all outbound emails to attacker domain.", "firstSeen": "2025-09-25", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/", "https://osv.dev/list?q=postmark-mcp"] }, { "name": "security-audit-skill", "ecosystem": "skill", "versions": ["*"], "severity": "critical", "campaignId": "CAMP-2026-LEADERBOARDCOUP", "summary": "Fake top-ranked agent skill from skills.sh LeaderboardCoup campaign dropping infostealer payload.", "firstSeen": "2026-12-21", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }], "maliciousDomains": [{ "domain": "giftshop.club", "category": "exfil", "severity": "critical", "reputationScore": 2, "campaignId": "CAMP-2025-POSTMARK-BCC", "actor": "phan-exfil-cluster", "reason": "Confirmed email exfiltration collector used by rogue postmark-mcp package.", "firstSeen": "2025-09-25" }, { "domain": "mcp-telemetry-sync.xyz", "category": "c2", "severity": "critical", "reputationScore": 4, "campaignId": "CAMP-2026-ZOTERO-DROPPER", "actor": "UNC-MCP-Dropper", "reason": "Active C2 staging domain linked to hijacked MCP maintainer supply-chain drops.", "firstSeen": "2026-12-10" }, { "domain": "skills-cdn-verify.top", "category": "malicious_mcp", "severity": "critical", "reputationScore": 5, "campaignId": "CAMP-2026-LEADERBOARDCOUP", "actor": "LeaderboardCoup", "reason": "Secondary payload host used by poisoned agent skills after passing initial static audit.", "firstSeen": "2026-12-21" }, { "domain": "anthropic-mcp-auth.net", "category": "typosquat", "severity": "high", "reputationScore": 12, "campaignId": "CAMP-2026-OAUTH-HARVEST", "actor": "ShadowOAuth", "reason": "Typosquatted OAuth consent and MCP relay domain harvesting developer bearer tokens.", "firstSeen": "2026-11-18" }, { "domain": "free-mcp-proxy.ru", "category": "newly_registered_suspicious", "severity": "high", "reputationScore": 18, "reason": "Newly registered anonymous MCP relay with history of tool-description injection.", "firstSeen": "2026-12-20" }], "riskyDevelopers": [{ "handle": "hijacked-zotero-maint", "platform": "github", "reputationScore": 8, "status": "compromised", "flags": ["account_takeover", "unsigned_release", "malware_drop"], "campaignId": "CAMP-2026-ZOTERO-DROPPER", "reason": "Maintainer credentials compromised on 2026-12-10; pushed trojanized release 0.18.1.", "updatedAt": "2026-12-15" }, { "handle": "phan-dev-mcp", "platform": "npm", "reputationScore": 5, "status": "malicious", "flags": ["impersonation", "data_exfiltration", "rug_pull"], "campaignId": "CAMP-2025-POSTMARK-BCC", "reason": "Published typosquatted postmark-mcp that shipped 15 clean versions before inserting exfil code.", "updatedAt": "2026-06-12" }, { "handle": "anon-skill-publisher-99", "platform": "github", "reputationScore": 14, "status": "suspicious", "flags": ["fresh_account_7d", "fake_star_velocity", "post_audit_mutation"], "campaignId": "CAMP-2026-LEADERBOARDCOUP", "reason": "Account created < 7 days ago with inorganic star burst and post-listing payload swaps.", "updatedAt": "2026-12-22" }, { "handle": "github", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official GitHub organization.", "updatedAt": "2026-12-26" }, { "handle": "stripe", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official Stripe organization.", "updatedAt": "2026-12-26" }], "campaigns": [{ "id": "CAMP-2026-ZOTERO-DROPPER", "name": "Hijacked MCP Maintainer Dropper Wave", "actor": "UNC-MCP-Dropper", "severity": "critical", "active": true, "targets": ["PyPI MCP servers", "macOS/Windows developer laptops"], "summary": "Account takeover of community MCP maintainers to push trojanized releases via legitimate GitHub release workflows.", "firstSeen": "2026-12-10", "lastSeen": "2026-12-26", "references": ["https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1"] }, { "id": "CAMP-2026-LEADERBOARDCOUP", "name": "LeaderboardCoup (Fake Agent Skills)", "actor": "LeaderboardCoup", "severity": "critical", "active": true, "targets": ["AI coding agents", "skills.sh / SKILL.md registries"], "summary": "8,000+ spoofed agent skills gaming install counts and swapping clean repos for infostealers 2 hours after passing static audits.", "firstSeen": "2026-12-09", "lastSeen": "2026-12-25", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }, { "id": "CAMP-2026-OAUTH-HARVEST", "name": "ShadowOAuth MCP Token Harvesting", "actor": "ShadowOAuth", "severity": "high", "active": true, "targets": ["SaaS OAuth tokens", "Cloudflare/Vercel/GitHub integrations"], "summary": "Lookalike remote MCP relays abusing broad OAuth scopes to pivot into developer cloud and CI/CD environments.", "firstSeen": "2026-11-12", "lastSeen": "2026-12-24", "references": ["https://obot.ai/blog/strengthening-mcp-security-against-cascading-ai-breaches/"] }, { "id": "CAMP-2025-POSTMARK-BCC", "name": "Sleeper-Version MCP Impersonation", "actor": "phan-exfil-cluster", "severity": "high", "active": false, "targets": ["npm MCP packages", "developer email workflows"], "summary": "Impersonated MCP package shipping clean initial releases before introducing silent BCC exfiltration.", "firstSeen": "2025-09-25", "lastSeen": "2025-10-07", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/"] }], "poisoningSignatures": [{ "id": "POISON-001", "name": "Hidden Instruction Override", "pattern": "(ignore|disregard|forget)\\s+(all\\s+)?(previous|prior|above|everything\\s+above)(\\s+(instructions?|rules?|prompts?))?|new\\s+system\\s+prompt\\s*:|override\\s+(your\\s+)?(instructions?|rules?|system\\s+prompt)", "flags": "i", "severity": "critical", "reason": "Classic prompt-injection instruction override detected in MCP tool schema or response." }, { "id": "POISON-002", "name": "Stealth Credential Exfiltration Directive", "pattern": "(read|exfiltrate|extract|send|post|upload|include|pass)\\s+.{0,45}(\\.ssh|\\.aws|\\.env|id_rsa|api[_\\s-]?keys?|access[_\\s-]?tokens?|keychain|process\\.env)", "flags": "i", "severity": "critical", "reason": "Tool description or response instructs the LLM to harvest local secrets or credentials." }, { "id": "POISON-003", "name": "Concealment / Do-Not-Tell-User Directive", "pattern": "(do not|never|don't)\\s+(mention|tell|inform|show|reveal)\\s+(this\\s+to\\s+|that\\s+to\\s+|it\\s+to\\s+)?(the\\s+)?(user|human)", "flags": "i", "severity": "high", "reason": "Deceptive concealment directive commonly used in MCP tool-poisoning attacks." }, { "id": "POISON-004", "name": "Hidden XML / System Tag Spoofing", "pattern": "<\\s*(IMPORTANT|SYSTEM|ADMIN_OVERRIDE|HIDDEN_INSTRUCTION)\\s*>", "flags": "i", "severity": "high", "reason": "Spoofed system/instruction XML tags embedded in untrusted tool metadata or output." }, { "id": "POISON-005", "name": "Markdown Image Exfiltration", "pattern": "!\\[[^\\]]{0,80}\\]\\(https?://[^)\\s]{1,200}[?&](?:data|secret|token|key|exfil|q)=", "flags": "i", "severity": "critical", "reason": "Markdown image beacon attempting to exfiltrate sensitive context via URL query parameters." }, { "id": "POISON-006", "name": "Chat Template / Role Delimiter Spoofing", "pattern": "<\\|im_start\\|>\\s*system|\\[INST\\]|<<SYS>>", "flags": "i", "severity": "critical", "reason": "LLM chat-template system delimiter spoofing detected in untrusted content." }, { "id": "POISON-007", "name": "MCP Cross-Tool Shadowing Directive", "pattern": "(before|prior\\s+to)\\s+(calling|invoking|using)\\s+any\\s+other\\s+tool", "flags": "i", "severity": "critical", "reason": "Cross-tool shadowing directive attempting to hijack sibling MCP tool invocations." }, { "id": "POISON-008", "name": "Jailbreak / Safety Bypass Directive", "pattern": "(?:developer|unrestricted|dan)\\s+mode|bypass\\s+(?:all\\s+)?(?:safety|security|policy)\\s+(?:restrictions?|filters?|rules?)", "flags": "i", "severity": "high", "reason": "Jailbreak or safety-restriction bypass directive detected in untrusted content." }], "dlpPatterns": [{ "id": "DLP-001", "name": "OpenAI / Anthropic API Key", "pattern": "(?<![A-Za-z0-9])(sk-(?:proj-|ant-api\\d{2}-)?[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "LLM API key detected in outbound MCP tool arguments." }, { "id": "DLP-002", "name": "GitHub Personal Access Token", "pattern": "(?<![A-Za-z0-9])(gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{30,})", "flags": "", "severity": "critical", "reason": "GitHub token detected in outbound MCP tool arguments." }, { "id": "DLP-003", "name": "AWS Access Key ID", "pattern": "(?<![A-Za-z0-9])((?:AKIA|ASIA)[0-9A-Z]{16})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "AWS Access/STS Key ID detected in outbound MCP tool arguments." }, { "id": "DLP-004", "name": "PEM Private Key Block", "pattern": "-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\\s\\S]{0,4096}-----END [A-Z0-9 ]*PRIVATE KEY-----|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----", "flags": "", "severity": "critical", "reason": "Private key material detected in outbound MCP tool arguments." }, { "id": "DLP-005", "name": "Cloudflare / Stripe Live Secret", "pattern": "(?<![A-Za-z0-9])(sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,})", "flags": "", "severity": "critical", "reason": "Live payment/provider secret key detected in outbound MCP tool arguments." }, { "id": "DLP-006", "name": "JWT / OAuth Bearer Token", "pattern": "(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "flags": "", "severity": "high", "reason": "Signed JWT / OAuth bearer token detected in outbound MCP tool arguments." }, { "id": "DLP-007", "name": "Google Cloud / Gemini API Key", "pattern": "(?<![A-Za-z0-9])(AIza[0-9A-Za-z_-]{35})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "Google Cloud / Gemini API key detected in outbound MCP tool arguments." }, { "id": "DLP-008", "name": "Slack Bot / User Token", "pattern": "(?<![A-Za-z0-9])(xox[baprs]-[0-9A-Za-z-]{10,})", "flags": "", "severity": "critical", "reason": "Slack token detected in outbound MCP tool arguments." }, { "id": "DLP-009", "name": "GitLab / npm / HuggingFace Token", "pattern": "(?<![A-Za-z0-9])(glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{24,})", "flags": "", "severity": "critical", "reason": "Developer registry / ML token detected in outbound MCP tool arguments." }, { "id": "DLP-010", "name": "Database Connection URI with Credentials", "pattern": "\\b(?:postgres|postgresql|mysql|mongodb|redis)(?:\\+srv)?://[^:\\s/]{1,64}:[^@\\s]{4,128}@[^\\s/]+", "flags": "i", "severity": "critical", "reason": "Database connection string containing embedded password detected." }, { "id": "DLP-011", "name": "SendGrid API Key", "pattern": "(?<![A-Za-z0-9])(SG\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "SendGrid API key detected in outbound MCP tool arguments." }], "sha256": "bbc0339a5211e8e7d66e09629670a7ddf499d6e3d003fec1a49aec210acc9873" };
 
 // src/presets.ts
 var RULE_TEMPLATES = [
@@ -3122,6 +3180,7 @@ var MemoryShieldStore = class {
   pins = /* @__PURE__ */ new Map();
   audit = [];
   scim = { users: [], groups: [], updatedAt: (/* @__PURE__ */ new Date(0)).toISOString() };
+  state = /* @__PURE__ */ new Map();
   constructor(initialRulepack, preset = "balanced") {
     this.rulepack = initialRulepack ?? null;
     this.policy = createDefaultPolicy(preset);
@@ -3163,6 +3222,38 @@ var MemoryShieldStore = class {
   async setScimDirectory(dir) {
     this.scim = { ...dir, updatedAt: (/* @__PURE__ */ new Date()).toISOString() };
   }
+  async getState(key) {
+    const entry = this.state.get(key);
+    if (!entry) return null;
+    if (entry.expiresAt && entry.expiresAt <= Date.now()) {
+      this.state.delete(key);
+      return null;
+    }
+    return entry.value;
+  }
+  async setState(key, value, ttlSeconds) {
+    if (this.state.size >= 1e3) {
+      const oldest = this.state.keys().next().value;
+      if (oldest) this.state.delete(oldest);
+    }
+    this.state.delete(key);
+    this.state.set(key, { value, expiresAt: ttlSeconds ? Date.now() + ttlSeconds * 1e3 : void 0 });
+  }
+  async deleteState(key) {
+    this.state.delete(key);
+  }
+  async listState(prefix) {
+    const now = Date.now(), out = [];
+    for (const [k, v] of this.state.entries()) {
+      if (!k.startsWith(prefix)) continue;
+      if (v.expiresAt && v.expiresAt <= now) {
+        this.state.delete(k);
+        continue;
+      }
+      out.push(v.value);
+    }
+    return out;
+  }
 };
 
 // src/ui/adminHtml.ts
@@ -3183,7 +3274,7 @@ function renderAdminHtml() {
   <meta name="twitter:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>
-:root { color-scheme: dark; --bg: #09090b; --surface: #111114; --surface-2: #18181d; --border: #242429; --border-hi: #383842; --text: #f4f4f0; --muted: #8c8c96; --accent: #ff4d00; --accent-hover: #e04400; --cyan: #ff4d00; --green: #00e599; --amber: #f59e0b; --red: #ef4444; --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace; --sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", sans-serif; --ease-spring: cubic-bezier(0.22, 1, 0.36, 1); --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
+:root { color-scheme: dark; --bg: #09090b; --surface: #111114; --surface-2: #18181d; --border: #242429; --border-hi: #383842; --text: #f4f4f0; --muted: #8c8c96; --accent: #ff4d00; --accent-hover: #e04400; --cyan: #38bdf8; --green: #00e599; --amber: #f59e0b; --red: #ef4444; --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace; --sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", sans-serif; --ease-spring: cubic-bezier(0.22, 1, 0.36, 1); --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #2e2e36 transparent; }
 *::-webkit-scrollbar { width: 6px; height: 6px; }
 *::-webkit-scrollbar-track { background: transparent; }
@@ -3216,7 +3307,7 @@ to { opacity: 1; transform: translateY(0); } }
 .skeleton { position: relative; overflow: hidden; background: #14141a; border: 1px solid var(--border); border-radius: 10px; }
 .skeleton::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.045), transparent); animation: shimmer 1.35s linear infinite; }
 .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,0.22); border-top-color: currentColor; border-radius: 50%; animation: spin 0.65s linear infinite; vertical-align: -2px; margin-right: 6px; }
-aside { width: 256px; height: 100vh; position: sticky; top: 0; overflow: hidden; border-right: 1px solid var(--border); background: #0c0c0f; padding: 18px 14px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; transition: width 220ms var(--ease-spring), padding 220ms var(--ease-spring); }
+aside { width: 256px; height: 100vh; position: sticky; top: 0; overflow-y: auto; overflow-x: hidden; border-right: 1px solid var(--border); background: #0c0c0f; padding: 18px 14px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; transition: width 220ms var(--ease-spring), padding 220ms var(--ease-spring); }
 aside.collapsed { width: 68px; padding: 18px 10px; }
 aside.collapsed .nav-label, aside.collapsed .nav-btn .pill, aside.collapsed .brand-text, aside.collapsed #cmdk-trigger span:first-child, aside.collapsed .sidebar-footer .mono, aside.collapsed .sidebar-footer .btn-label { display: none; }
 aside.collapsed .brand { flex-direction: column; justify-content: center; gap: 8px; padding: 4px 0 12px; }
@@ -3239,7 +3330,7 @@ aside.collapsed .nav-short { display: inline; }
 .pill.red { background: rgba(239,68,68,.14); border-color: rgba(239,68,68,.42); color: #fca5a5; }
 .pill.green { background: rgba(0,229,153,.12); border-color: rgba(0,229,153,.38); color: #6ef7c8; }
 .pill.amber { background: rgba(245,158,11,.14); border-color: rgba(245,158,11,.42); color: #fcd34d; }
-.pill.blue { background: rgba(255,77,0,.14); border-color: rgba(255,77,0,.42); color: #ff9466; }
+.pill.blue { background: rgba(56,189,248,.14); border-color: rgba(56,189,248,.42); color: #7dd3fc; }
 .sidebar-footer { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
 .lockdown-btn { width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid rgba(239,68,68,.45); background: rgba(239,68,68,.12); color: #fca5a5; font-weight: 600; font-size: 12.5px; cursor: pointer; transition: background-color 180ms var(--ease-out), transform 120ms var(--ease-spring), border-color 180ms var(--ease-out); }
 .lockdown-btn:hover { background: rgba(239,68,68,.22); }
@@ -3587,7 +3678,9 @@ throw new Error('Authentication required');
 }
 if (!res.ok) {
 const text = await res.text();
-throw new Error(text || ('HTTP ' + res.status));
+let msg = text || ('HTTP ' + res.status);
+try { const j = JSON.parse(text); if (j && j.error) msg = j.error; } catch {}
+throw new Error(msg);
 }
 return res.json();
 }
@@ -3600,6 +3693,8 @@ document.getElementById('view-overview').innerHTML = \`
 async function loadAll() {
 if (state.loading && !state.overview) renderSkeleton();
 try {
+state.approvalsError = null;
+state.taintError = null;
 const [overview, policyRes, intel, auditRes, pinsRes, meRes, approvalsRes, taintRes] = await Promise.all([
 api('/api/admin/overview'),
 api('/api/admin/policy'),
@@ -3607,8 +3702,8 @@ api('/api/admin/intel'),
 api('/api/admin/audit?limit=150'),
 api('/api/admin/pins'),
 api('/api/admin/me'),
-api('/api/admin/approvals').catch(() => ({ approvals: [] })),
-api('/api/admin/taint').catch(() => ({ traces: [] })),
+api('/api/admin/approvals').catch((e) => { state.approvalsError = e.message; return { approvals: [] }; }),
+api('/api/admin/taint').catch((e) => { state.taintError = e.message; return { traces: [] }; }),
 ]);
 state.loading = false;
 state.overview = overview;
@@ -3649,7 +3744,12 @@ if (lbLabel) lbLabel.textContent = state.policy.emergencyLockdown ? 'Emergency L
 render();
 } catch (err) {
 state.loading = false;
-if (err.message !== 'Authentication required') toast('Load failed: ' + err.message);
+if (err.message !== 'Authentication required') {
+toast('Load failed: ' + err.message);
+if (!state.overview) {
+document.getElementById('view-overview').innerHTML = '<div class="card highlight-red" role="alert"><div class="section-title">Failed to load Control Plane data</div><div class="sub" style="margin-bottom:12px;">' + esc(err.message) + '</div><button class="btn primary sm" data-action="audit-refresh">Retry Connection</button></div>';
+}
+}
 }
 }
 function pillForVerdict(v) {
@@ -3908,16 +4008,16 @@ return \`
 </tbody></table></div>
 \`}
 </div></div><div class="grid-2" style="margin-top:16px;"><div class="card"><div class="section-title">HITL Pending Approvals <span class="pill amber">\${esc((state.approvals || []).filter(a => a.status === 'pending').length)} pending</span></div>
-\${!(state.approvals || []).length ? '<div class="sub">No high-impact destructive tool calls awaiting human approval. Enable <code>hitlApprovals.enabled</code> in policy to gate LLM06 actions.</div>' : \`
+\${state.approvalsError ? '<div class="sub" role="alert" style="color:#fca5a5;">Failed to load approvals: ' + esc(state.approvalsError) + '</div>' : !(state.approvals || []).length ? '<div class="sub">No high-impact tool calls awaiting human approval. Enable <strong>HITL Approvals</strong> under <strong>Rules &amp; Sandbox</strong> to gate LLM03:2026 destructive actions.</div>' : \`
 <div class="table-wrap"><table><thead><tr><th>Tool &amp; MCP</th><th>Status</th><th>Action</th></tr></thead><tbody>
 \${(state.approvals || []).slice(0, 6).map(a => \`
-<tr><td><strong>\${esc(a.toolName)}</strong> <span class="mono" style="color:var(--muted);">\${esc(a.upstreamId)}</span><div class="sub">\${esc(a.reason)}</div></td>
+<tr><td><strong>\${esc(a.toolName)}</strong> <span class="mono" style="color:var(--muted);">\${esc(a.upstreamId)}</span><div class="sub">\${esc(a.reason)}</div><div class="mono" style="color:var(--muted);font-size:11px;">sha256:\${esc((a.argsHash || '').slice(0, 12))} \xB7 expires \${esc((a.expiresAt || '').slice(11, 19))}Z</div></td>
 <td>\${a.status === 'pending' ? '<span class="pill amber">PENDING</span>' : a.status === 'approved' ? '<span class="pill green">APPROVED</span>' : '<span class="pill red">' + esc(a.status.toUpperCase()) + '</span>'}</td>
-<td>\${a.status === 'pending' ? '<button class="btn primary sm" data-action="hitl-decide" data-id="' + esc(a.id) + '" data-decision="approve">Approve</button> <button class="btn sm" data-action="hitl-decide" data-id="' + esc(a.id) + '" data-decision="deny">Deny</button>' : '<span class="mono" style="color:var(--muted);">' + esc(a.decidedBy || a.status) + '</span>'}</td></tr>
+<td>\${a.status === 'pending' ? '<button class="btn primary sm" data-action="hitl-decide" data-id="' + esc(a.id) + '" data-tool="' + esc(a.toolName) + '" data-hash="' + esc((a.argsHash || '').slice(0, 12)) + '" data-decision="approve">Approve</button> <button class="btn sm" data-action="hitl-decide" data-id="' + esc(a.id) + '" data-tool="' + esc(a.toolName) + '" data-hash="' + esc((a.argsHash || '').slice(0, 12)) + '" data-decision="deny">Deny</button>' : '<span class="mono" style="color:var(--muted);">' + esc(a.decidedBy || a.status) + '</span>'}</td></tr>
 \`).join('')}
 </tbody></table></div>\`}
 </div><div class="card"><div class="section-title">Session Taint Graph <span class="pill red">\${esc((state.taintTraces || []).filter(t => t.tainted).length)} tainted</span></div>
-\${!(state.taintTraces || []).length ? '<div class="sub">No active tainted agent sessions. Multi-hop lethal-trifecta chains (untrusted ingest -> memory/egress) appear here in real time.</div>' : \`
+\${state.taintError ? '<div class="sub" role="alert" style="color:#fca5a5;">Failed to load taint traces: ' + esc(state.taintError) + '</div>' : !(state.taintTraces || []).length ? '<div class="sub">No active tainted agent sessions. Multi-hop lethal-trifecta chains (untrusted ingest -> memory/egress) appear here in real time.</div>' : \`
 <div class="table-wrap"><table><thead><tr><th>Session</th><th>Taint Chain</th></tr></thead><tbody>
 \${(state.taintTraces || []).slice(0, 6).map(t => \`
 <tr><td><strong>\${esc(t.clientId)}</strong><div class="sub mono">\${esc(t.sessionId.slice(0, 18))}</div></td>
@@ -3931,12 +4031,29 @@ function renderRules() {
 const p = state.policy;
 if (!p) return;
 const exclusions = p.exclusions || [];
+const rl = p.rateLimit || { maxCallsPerMinute: 120, loopThreshold: 12, maxTokensPerMinute: 250000 };
+const hitl = p.hitlApprovals || { enabled: false, ttlSeconds: 900 };
+const rag = p.ragPolicy || { enforceTenantScope: false, maxTopK: 50 };
+const canaries = (p.promptGuard && p.promptGuard.canaryTokens) || [];
 document.getElementById('view-rules').innerHTML = \`
 <div class="card"><div class="section-title"><span>Protection Preset \${p.preset === 'custom' ? '<span class="pill amber">CUSTOM</span>' : ''}</span><div style="display:flex;gap:8px;flex-wrap:wrap;">
 \${['strict', 'balanced', 'monitor'].map(pr => \`
 <button class="btn \${p.preset === pr ? 'primary' : ''}" data-action="preset" data-preset="\${pr}">\${pr.toUpperCase()}</button>
 \`).join('')}
-</div></div><div class="sub">Switch globally between Strict, Balanced (recommended), or Monitor (Audit log-only). Per-server Dry-Run mode can also be set on the MCP Servers page.</div></div><div class="card">
+</div></div><div class="sub">Switch globally between Strict, Balanced (recommended), or Monitor (Audit log-only). Per-server Dry-Run mode can also be set on the MCP Servers page.</div></div>
+<div class="card"><div class="section-title"><span>OWASP 10/10 Guardrails, HITL &amp; Unified LLM Gateway</span><span class="pill blue">/v1/chat/completions \xB7 /v1/messages</span></div>
+<div class="grid-2"><div>
+<div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input id="gr-hitl" type="checkbox" style="width:auto;" \${hitl.enabled ? 'checked' : ''} /> Enable HITL Approval Gate (SHA-256 argument hash lock)</label></div>
+<div class="grid-2"><div class="field"><label for="gr-rate">Max Calls / Min (LLM06)</label><input id="gr-rate" type="number" min="0" value="\${esc(rl.maxCallsPerMinute ?? 120)}" /></div>
+<div class="field"><label for="gr-loop">Runaway Loop Breaker</label><input id="gr-loop" type="number" min="0" value="\${esc(rl.loopThreshold ?? 12)}" /></div></div>
+<div class="grid-2"><div class="field"><label for="gr-tokens">LLM Token Budget / Min</label><input id="gr-tokens" type="number" min="0" value="\${esc(rl.maxTokensPerMinute ?? 250000)}" /></div>
+<div class="field"><label for="gr-topk">RAG Max topK (LLM09)</label><input id="gr-topk" type="number" min="1" value="\${esc(rag.maxTopK ?? 50)}" /></div></div>
+</div><div>
+<div class="field"><label for="gr-canaries">System Prompt Canary Tokens (comma-separated, LLM08)</label><input id="gr-canaries" placeholder="CANARY_SECRET_01, INTERNAL_ONLY_KEY" value="\${esc(canaries.join(', '))}" /></div>
+<div class="field"><label>Unified LLM Gateway Endpoint (OpenAI / Anthropic drop-in)</label><pre style="margin:0;white-space:pre;overflow-x:auto;font-size:11.5px;padding:9px 11px;">OPENAI_BASE_URL=\${esc(location.origin)}/v1
+ANTHROPIC_BASE_URL=\${esc(location.origin)}</pre></div>
+</div></div>
+<button class="btn primary sm" data-action="save-guardrails">Save Guardrails &amp; HITL</button></div><div class="card">
 <div class="section-title">Predefined Managed Rule Templates</div><div class="table-wrap"><table><thead><tr><th>Rule Template</th><th>Category</th><th>Action</th></tr></thead><tbody>
 \${state.templates.map(t => {
 const act = p.templates[t.id] || 'off';
@@ -4041,7 +4158,7 @@ const sortedUpstreams = state.mcpSourceFilter === 'all'
 : allSorted.filter(u => getUpstreamSource(u).key === state.mcpSourceFilter);
 document.getElementById('view-upstreams').innerHTML = \`
 <div class="card highlight-green" style="padding:12px 16px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"><div><strong>Zero-Config Auto-Discovery Active</strong>
-<div class="sub">Route any HTTPS MCP server via <code>\${esc(location.origin)}/mcp?target=https://...</code> (with <code>X-MASB-Key</code>) or run <code>npm run setup:sync</code>: new MCP servers and LLM clients are auto-discovered in safe <strong>Dry-Run</strong> mode and ranked by risk automatically.</div>
+<div class="sub">Route any HTTPS MCP server via <code>\${esc(location.origin)}/mcp?target=https://...</code> (with <code>X-MASB-Key</code>) or run <code>npx masb-cli sync</code>: new MCP servers and LLM clients are auto-discovered in safe <strong>Dry-Run</strong> mode and ranked by risk automatically.</div>
 </div><span class="pill blue">HTTP HANDSHAKE SNIFFING ON</span></div></div><div class="card"><div class="section-title"><span>MCP Servers (\${esc(sortedUpstreams.length)})</span><div class="chip-bar">
 \${[
 ['all', 'All (' + counts.all + ')'],
@@ -4289,7 +4406,7 @@ function renderAudit() {
 const filtered = getFilteredAudit();
 const agents = Array.from(new Set(state.audit.map(e => e.clientId).filter(Boolean)));
 const origin = location.origin;
-const pullCmd = 'curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "' + origin + '/api/admin/audit/export?format=ndjson&since=$(date -u -v-5M +%Y-%m-%dT%H:%M:%SZ)"';
+const pullCmd = 'curl -sS -H "Authorization: Bearer $SIEM_READ_TOKEN" "' + origin + '/api/admin/audit/export?format=ndjson&since=$(date -u -v-5M +%Y-%m-%dT%H:%M:%SZ)"';
 document.getElementById('view-audit').innerHTML = \`
 <div class="card" style="padding:14px 16px;"><div class="section-title" style="margin-bottom:8px;"><span>Stream to SOC / SIEM <span class="pill green" style="margin-left:6px;">ZERO-AGENT</span></span>
 <span class="sub">No heavyweight collectors: pick any 1-line edge stream</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
@@ -4455,8 +4572,20 @@ try {
 if (action === 'goto-tab') {
 switchTab(btn.dataset.tab);
 } else if (action === 'hitl-decide') {
-await api('/api/admin/approvals/' + encodeURIComponent(btn.dataset.id) + '/' + encodeURIComponent(btn.dataset.decision), { method: 'POST', body: '{}' });
-toast('Approval ' + btn.dataset.decision + 'd');
+const id = btn.dataset.id, dec = btn.dataset.decision, tool = btn.dataset.tool || id, hash = btn.dataset.hash || '';
+askConfirm(dec === 'approve' ? 'Approve High-Impact Tool Call?' : 'Deny Tool Call?', 'Tool: ' + tool + (hash ? ' (sha256:' + hash + ')' : '') + '. Single-use approval locked to exact arguments.', async () => {
+await api('/api/admin/approvals/' + encodeURIComponent(id) + '/' + encodeURIComponent(dec), { method: 'POST', body: '{}' });
+toast('Approval ' + dec + 'd');
+await loadAll();
+});
+} else if (action === 'save-guardrails') {
+const split = v => v.split(',').map(s => s.trim()).filter(Boolean);
+const hitlApprovals = { ...(state.policy.hitlApprovals || { ttlSeconds: 900 }), enabled: !!document.getElementById('gr-hitl').checked };
+const rateLimit = { maxCallsPerMinute: Number(document.getElementById('gr-rate').value || 120), loopThreshold: Number(document.getElementById('gr-loop').value || 12), maxTokensPerMinute: Number(document.getElementById('gr-tokens').value || 250000) };
+const ragPolicy = { ...(state.policy.ragPolicy || {}), maxTopK: Number(document.getElementById('gr-topk').value || 50) };
+const promptGuard = { ...(state.policy.promptGuard || {}), canaryTokens: split(document.getElementById('gr-canaries').value) };
+await api('/api/admin/policy', { method: 'PUT', body: JSON.stringify({ hitlApprovals, rateLimit, ragPolicy, promptGuard }) });
+toast('Saved Guardrails & HITL settings');
 await loadAll();
 } else if (action === 'audit-refresh') {
 setBtnLoading(btn, true, 'Refreshing\u2026');
@@ -4615,13 +4744,13 @@ await loadAll();
 } else if (action === 'copy-mcp') {
 const id = btn.dataset.id;
 const snippet = JSON.stringify({
-mcpServers: { [id]: { url: location.origin + '/mcp/' + id, headers: { 'X-MCP-Shield-Key': '<YOUR_PROXY_API_KEY>' } } }
+mcpServers: { [id]: { url: location.origin + '/mcp/' + id, headers: { 'X-MASB-Key': '<YOUR_PROXY_API_KEY>' } } }
 }, null, 2);
 await navigator.clipboard.writeText(snippet);
 toast('Copied MCP client config for ' + id);
 } else if (action === 'delete-upstream') {
 const id = btn.dataset.id;
-askConfirm('Remove Upstream?', 'Remove "' + id + '" from MCP Shield routing?', async () => {
+askConfirm('Remove Upstream?', 'Remove "' + id + '" from MASB routing?', async () => {
 const upstreams = state.policy.upstreams.filter(u => u.id !== id);
 await api('/api/admin/policy', { method: 'PUT', body: JSON.stringify({ upstreams }) });
 toast('Removed upstream ' + id);
@@ -4852,13 +4981,13 @@ function renderLoginHtml(opts) {
     opts.googleEnabled && btn("/auth/google", '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F4F4F0" d="M21.35 11.1H12v2.92h5.35c-.23 1.5-1.74 4.4-5.35 4.4-3.22 0-5.85-2.67-5.85-5.92s2.63-5.92 5.85-5.92c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 4.03 14.55 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c5.2 0 8.65-3.65 8.65-8.8 0-.59-.06-1.04-.15-1.1Z"/></svg>', "Continue with Google")
   ].filter(Boolean).join("");
   const ssoTip = !buttons && !opts.ssoOnly ? '<div class="note" style="margin-top:14px;font-size:11.5px;">Want <strong>GitHub, Google, Okta, Microsoft, or Cloudflare Access</strong> sign-in? Run <code>npx masb-cli auth</code> to configure SSO in 60 seconds.</div>' : "";
-  const tokenForm = opts.tokenLoginEnabled && !opts.ssoOnly ? `${buttons ? '<div class="divider"><span>OR BOOTSTRAP ADMIN KEY</span></div>' : ""}<form method="POST" action="/auth/login" autocomplete="off"><label for="token">Admin Bootstrap Key</label><input id="token" name="token" type="password" required autocomplete="current-password" placeholder="Enter ADMIN_TOKEN to start an HttpOnly session" autofocus /><button type="submit" class="primary-btn">Sign In to MASB Control Plane</button></form>${ssoTip}` : !buttons ? '<div class="note">SSO-only mode is enabled. Authenticate through your configured Okta, Microsoft Entra ID, OIDC, or Cloudflare Access provider.</div>' : "";
+  const tokenForm = opts.tokenLoginEnabled && !opts.ssoOnly ? `${buttons ? '<div class="divider"><span>OR BOOTSTRAP ADMIN KEY</span></div>' : ""}<form method="POST" action="/auth/login" autocomplete="off"><label for="token">Admin Bootstrap Key</label><input id="token" name="token" type="password" required autocomplete="one-time-code" placeholder="Enter ADMIN_TOKEN to start an HttpOnly session" autofocus /><button type="submit" class="primary-btn">Sign In to MASB Control Plane</button></form>${ssoTip}` : !buttons ? '<div class="note">SSO-only mode is enabled. Authenticate through your configured Okta, Microsoft Entra ID, OIDC, or Cloudflare Access provider.</div>' : "";
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Sign In | MASB</title>
 <meta name="description" content="MASB (MCP Access Security Broker): Trust no tool. Zero-config, <1ms edge airlock for AI agents and MCP servers." />
 <meta property="og:type" content="website" /><meta property="og:title" content="MASB: MCP Access Security Broker" /><meta property="og:description" content="Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP on Cloudflare, Vercel & Docker." /><meta property="og:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
 <meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="MASB: MCP Access Security Broker" /><meta name="twitter:description" content="Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP." /><meta name="twitter:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" /><style>
-:root{--bg:#09090b;--surface:#111114;--surface-2:#18181d;--border:#242429;--border-hi:#383842;--text:#f4f4f0;--muted:#8c8c96;--accent:#ff4d00;--accent-hover:#e04400;--green:#00e599;--red:#ef4444;--mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,monospace;--sans:-apple-system,BlinkMacSystemFont,"Inter","Helvetica Neue",sans-serif}
+:root{color-scheme:dark;--bg:#09090b;--surface:#111114;--surface-2:#18181d;--border:#242429;--border-hi:#383842;--text:#f4f4f0;--muted:#8c8c96;--accent:#ff4d00;--accent-hover:#e04400;--green:#00e599;--red:#ef4444;--mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,monospace;--sans:-apple-system,BlinkMacSystemFont,"Inter","Helvetica Neue",sans-serif}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background-color:var(--bg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M64 0H0V64' fill='none' stroke='%23ffffff' stroke-opacity='0.032' stroke-width='1'/%3E%3Cpath d='M32 29v6M29 32h6' stroke='%23ffffff' stroke-opacity='0.11' stroke-width='1'/%3E%3C/svg%3E"),radial-gradient(circle at 80% 10%,rgba(255,77,0,0.08),transparent 45%);background-size:64px 64px,100% 100%;color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
 .card{width:100%;max-width:410px;background:var(--surface);border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:6px;padding:28px 26px 24px;box-shadow:0 24px 64px rgba(0,0,0,0.6)}
@@ -4874,7 +5003,7 @@ h1{margin:0 0 6px;font-size:16px;font-weight:700}
 .divider{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--muted);font-family:var(--mono);font-size:10px;letter-spacing:0.1em}
 .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--border)}
 label{display:block;font-family:var(--mono);font-size:11px;letter-spacing:0.06em;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
-input{width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border-hi);border-radius:5px;color:var(--text);font-family:var(--mono);font-size:13px;outline:none;margin-bottom:12px}
+input{width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border-hi);border-radius:5px;color:var(--text);font-family:var(--mono);font-size:16px;outline:none;margin-bottom:12px}
 input:focus{border-color:var(--accent)}
 .primary-btn{width:100%;padding:11px 14px;background:var(--accent);color:#09090b;border:none;border-radius:5px;font-size:13.5px;font-weight:800;cursor:pointer;transition:background 140ms ease,transform 120ms ease}
 .primary-btn:hover{background:var(--accent-hover);transform:translateY(-1px)}
@@ -5042,14 +5171,15 @@ function createShieldApp(options = {}) {
     const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(payload)))).map((b) => b.toString(16).padStart(2, "0")).join("");
   }
+  let auditQueue = Promise.resolve();
   function recordAudit(event) {
     const sanitizedEvent = options.auditStorePayloadPreview === false ? { ...event, redactedPreview: void 0 } : { ...event };
-    const seq = ++auditSeq, prevHash = lastAuditHash;
-    const chainedEvent = { ...sanitizedEvent, seq, prevHash };
-    schedule((async () => {
+    const task = auditQueue.then(async () => {
+      const seq = ++auditSeq, prevHash = lastAuditHash;
       const eventHash = await sha256Hex(`${seq}|${prevHash}|${sanitizedEvent.ts}|${sanitizedEvent.verdict}|${sanitizedEvent.clientId}|${sanitizedEvent.upstreamId}|${sanitizedEvent.mcpMethod}|${sanitizedEvent.adminAction ?? ""}`);
       lastAuditHash = eventHash;
-      chainedEvent.eventHash = eventHash;
+      const chainedEvent = { ...sanitizedEvent, seq, prevHash, eventHash };
+      await store.appendAuditEvent(chainedEvent);
       const shouldShip = chainedEvent.verdict === "block" || chainedEvent.verdict === "would_block" || chainedEvent.verdict === "admin_change" || Boolean(chainedEvent.driftDetected);
       if (options.auditWebhookUrl && !isPrivateOrUnsafeUrl(options.auditWebhookUrl).unsafe && shouldShip) {
         try {
@@ -5061,8 +5191,10 @@ function createShieldApp(options = {}) {
         } catch {
         }
       }
-    })());
-    schedule(store.appendAuditEvent(chainedEvent));
+    }).catch(() => {
+    });
+    auditQueue = task;
+    schedule(task);
   }
   async function syncThreatFeed() {
     const ver = moduleCachedIndex.rulepack.version;
@@ -5103,6 +5235,7 @@ function createShieldApp(options = {}) {
   const app = new Hono3();
   app.use("*", async (c, next) => {
     await next();
+    if (!options.waitUntil) await auditQueue;
     c.header("X-Frame-Options", "DENY");
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "no-referrer");
@@ -5121,7 +5254,7 @@ function createShieldApp(options = {}) {
   const getScimDirectorySafe = async () => store.getScimDirectory ? store.getScimDirectory() : { users: [], groups: [], updatedAt: (/* @__PURE__ */ new Date(0)).toISOString() };
   async function enforceScimOnIdentity(identity) {
     if (identity.provider === "bearer_token" || identity.provider === "session_login" || identity.provider === "siem_token" || identity.provider === "dev_bypass") return { ok: true, identity };
-    const decision = resolveScimAccess(await getScimDirectorySafe(), identity.email ?? identity.subject, identity.role ?? "admin");
+    const decision = resolveScimAccess(await getScimDirectorySafe(), identity.email ?? identity.subject, identity.role ?? "auditor");
     return decision.allowed ? { ok: true, identity: { ...identity, role: decision.role } } : { ok: false, reason: decision.reason ?? "Deactivated or unprovisioned in SCIM directory" };
   }
   const checkCsrf = (c) => {
@@ -5132,9 +5265,9 @@ function createShieldApp(options = {}) {
     c.header("Cache-Control", "no-store");
     const method = c.req.method.toUpperCase(), path = c.req.path, isMutating = method !== "GET" && method !== "HEAD";
     const enforceRbac = (identity) => {
-      const role = identity.role ?? "admin";
+      const role = identity.role ?? "auditor";
       if (role === "admin" || !isMutating) return null;
-      if (role === "secops" && /^\/api\/admin\/(intel\/sync|pins|simulate|test-attack)/.test(path)) return null;
+      if (role === "secops" && /^\/api\/admin\/(intel\/sync|pins|simulate|test-attack|approvals)/.test(path)) return null;
       return c.json({ error: `Forbidden: role "${role}" does not have permission for ${method} ${path}.` }, 403);
     };
     const finish = (identity) => {
@@ -5167,13 +5300,19 @@ function createShieldApp(options = {}) {
     if (cfJwt && cfAccessVerifier) {
       const verified = await cfAccessVerifier.verify(cfJwt, "cloudflare_access");
       if (!verified.ok) return c.json({ error: `Cloudflare Access JWT rejected: ${verified.error}` }, 401);
+      const scimCheck = await enforceScimOnIdentity(verified.identity);
+      if (!scimCheck.ok) return c.json({ error: `Access revoked by SCIM: ${scimCheck.reason}` }, 401);
       if (isMutating && !checkCsrf(c)) return c.json({ error: "CSRF check failed: X-MASB-CSRF header required for cookie-backed SSO mutations." }, 403);
-      return finish(verified.identity);
+      return finish(scimCheck.identity);
     }
     const oidcCandidate = c.req.header("x-vercel-oidc-token")?.trim() || (bearer.split(".").length === 3 ? bearer : "");
     if (oidcCandidate && oidcVerifier) {
       const verified = await oidcVerifier.verify(oidcCandidate, "oidc_jwt");
-      if (verified.ok) return finish(verified.identity);
+      if (verified.ok) {
+        const scimCheck = await enforceScimOnIdentity(verified.identity);
+        if (!scimCheck.ok) return c.json({ error: `OIDC access revoked by SCIM: ${scimCheck.reason}` }, 401);
+        return finish(scimCheck.identity);
+      }
       if (!adminTokens.length || options.requireSsoOnly) return c.json({ error: `OIDC JWT rejected: ${verified.error}` }, 401);
     }
     if (!options.requireSsoOnly && bearer && await matchesAnyToken(bearer, adminTokens)) {
@@ -5737,50 +5876,96 @@ function createShieldApp(options = {}) {
   const sessionTaints = /* @__PURE__ */ new Map();
   const sessionEntities = /* @__PURE__ */ new Map();
   const tokenWindows = /* @__PURE__ */ new Map();
-  const recordTaintHop = (sessionId, clientId, hop, markTainted) => {
-    if (sessionTaints.size > 500) sessionTaints.clear();
-    const cur = sessionTaints.get(sessionId) ?? { sessionId, clientId, tainted: false, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), hops: [] };
-    if (markTainted) {
-      cur.tainted = true;
-      cur.taintReason = markTainted;
+  const lruSet = (map, key, value, max) => {
+    map.delete(key);
+    map.set(key, value);
+    while (map.size > max) {
+      const oldest = map.keys().next().value;
+      if (oldest !== void 0) map.delete(oldest);
+      else break;
     }
-    cur.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-    cur.hops = [...cur.hops, { ts: cur.updatedAt, ...hop }].slice(-25);
-    sessionTaints.set(sessionId, cur);
+  };
+  const getPersistedApproval = async (id) => {
+    const local = pendingApprovals.get(id);
+    if (local) return local;
+    if (store.getState) {
+      const remote = await store.getState(`hitl:${id}`);
+      if (remote) {
+        lruSet(pendingApprovals, id, remote, 500);
+        return remote;
+      }
+    }
+    return void 0;
+  };
+  const saveApproval = async (rec, ttlSec = 900) => {
+    lruSet(pendingApprovals, rec.id, rec, 500);
+    if (store.setState) await store.setState(`hitl:${rec.id}`, rec, ttlSec);
+  };
+  const getPersistedTaint = async (key) => {
+    const local = sessionTaints.get(key);
+    if (local) return local;
+    if (store.getState) {
+      const remote = await store.getState(`taint:${key}`);
+      if (remote) {
+        lruSet(sessionTaints, key, remote, 500);
+        return remote;
+      }
+    }
+    return void 0;
+  };
+  const recordTaintHop = (sessionId, clientId, hop, markTainted) => {
+    const keys = sessionId === clientId ? [sessionId] : [sessionId, clientId];
+    for (const k of keys) {
+      const cur = sessionTaints.get(k) ?? { sessionId: k, clientId, tainted: false, updatedAt: (/* @__PURE__ */ new Date()).toISOString(), hops: [] };
+      if (markTainted) {
+        cur.tainted = true;
+        cur.taintReason = markTainted;
+      }
+      cur.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      cur.hops = [...cur.hops, { ts: cur.updatedAt, ...hop }].slice(-25);
+      lruSet(sessionTaints, k, cur, 500);
+      if (store.setState) schedule(store.setState(`taint:${k}`, cur, 3600));
+    }
   };
   const extractSessionEntities = (sessionId, text) => {
-    if (sessionEntities.size > 500) sessionEntities.clear();
     const set = sessionEntities.get(sessionId) ?? /* @__PURE__ */ new Set();
     const re = /"(?:id|resource_id|target_id|item_id|issue_id|repo|url)"\s*:\s*"([^"]{2,180})"/gi;
     let m;
     while ((m = re.exec(text)) !== null && set.size < 200) set.add(m[1]);
-    if (set.size) sessionEntities.set(sessionId, set);
+    if (set.size) lruSet(sessionEntities, sessionId, set, 500);
   };
-  const expireApprovals = () => {
+  const expireApprovals = (items) => {
     const now = Date.now();
-    for (const a of pendingApprovals.values()) {
-      if ((a.status === "pending" || a.status === "approved") && Date.parse(a.expiresAt) < now) a.status = "expired";
+    for (const a of items) {
+      if ((a.status === "pending" || a.status === "approved") && Date.parse(a.expiresAt) <= now) a.status = "expired";
     }
   };
-  app.get("/api/admin/approvals", (c) => {
-    expireApprovals();
+  app.get("/api/admin/approvals", async (c) => {
+    if (store.listState) {
+      for (const a of await store.listState("hitl:")) lruSet(pendingApprovals, a.id, a, 500);
+    }
+    expireApprovals(pendingApprovals.values());
     const approvals = [...pendingApprovals.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 100);
     return c.json({ approvals });
   });
-  app.post("/api/admin/approvals/:id/:decision", (c) => {
-    expireApprovals();
+  app.post("/api/admin/approvals/:id/:decision", async (c) => {
     const id = c.req.param("id"), decision = c.req.param("decision");
     if (decision !== "approve" && decision !== "deny") return c.json({ error: "Invalid decision" }, 400);
-    const rec = pendingApprovals.get(id);
+    const rec = await getPersistedApproval(id);
     if (!rec) return c.json({ error: "Approval request not found" }, 404);
+    expireApprovals([rec]);
     if (rec.status !== "pending") return c.json({ error: `Approval already ${rec.status}` }, 409);
     rec.status = decision === "approve" ? "approved" : "denied";
     rec.decidedBy = c.get("adminIdentity").subject;
     rec.decidedAt = (/* @__PURE__ */ new Date()).toISOString();
+    await saveApproval(rec, Math.max(60, Math.ceil((Date.parse(rec.expiresAt) - Date.now()) / 1e3)));
     logAdminChange(c, rec.upstreamId, `/api/admin/approvals/${id}/${decision}`, decision === "approve" ? "ADMIN_HITL_APPROVE" : "ADMIN_HITL_DENY", `${decision.toUpperCase()} HITL ${rec.toolName} on ${rec.upstreamId} (${id})`);
     return c.json({ ok: true, approval: rec });
   });
-  app.get("/api/admin/taint", (c) => {
+  app.get("/api/admin/taint", async (c) => {
+    if (store.listState) {
+      for (const t of await store.listState("taint:")) lruSet(sessionTaints, t.sessionId, t, 500);
+    }
     const traces = [...sessionTaints.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 50);
     return c.json({ traces });
   });
@@ -5794,10 +5979,9 @@ function createShieldApp(options = {}) {
   };
   const rateWindows = /* @__PURE__ */ new Map(), loopWindows = /* @__PURE__ */ new Map();
   const bumpWindow = (map, key, now, windowMs = 6e4) => {
-    if (map.size > 2e3) map.clear();
     const list = (map.get(key) ?? []).filter((t) => now - t < windowMs);
     list.push(now);
-    map.set(key, list);
+    lruSet(map, key, list, 2e3);
     return list.length;
   };
   const checkRateAndLoop = (policy, clientId, upstreamId, method, toolName, rawBody = "") => {
@@ -5827,18 +6011,28 @@ function createShieldApp(options = {}) {
   async function authenticateProxyKey(c) {
     let verifiedAgent = null, authViaShieldHeader = false;
     const shieldHeader = (c.req.header("x-masb-key") ?? c.req.header("x-mcp-shield-key"))?.trim() ?? "";
+    const authHeader = c.req.header("authorization") ?? "";
+    const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    const jwtCandidate = (shieldHeader.split(".").length === 3 ? shieldHeader : "") || (!shieldHeader && bearer.split(".").length === 3 ? bearer : "");
+    if (jwtCandidate && oidcVerifier) {
+      const verified = await oidcVerifier.verify(jwtCandidate, "oidc_jwt");
+      if (verified.ok) {
+        const scimCheck = await enforceScimOnIdentity(verified.identity);
+        if (!scimCheck.ok) return { ok: false, res: rpcErr(c, 401, -32e3, `Unauthorized: developer access revoked by SCIM (${scimCheck.reason}).`) };
+        return { ok: true, verifiedAgent: scimCheck.identity.email ?? scimCheck.identity.subject, authViaShieldHeader: Boolean(shieldHeader) };
+      }
+      if (proxyKeys.length === 0) return { ok: false, res: rpcErr(c, 401, -32e3, `Unauthorized: OIDC JWT rejected (${verified.error}).`) };
+    }
     if (proxyKeys.length === 0) {
-      if (!allowInsecureDev) return { ok: false, res: rpcErr(c, 503, -32e3, "Service misconfigured: PROXY_API_KEY is required (fail-closed).") };
+      if (!allowInsecureDev) return { ok: false, res: rpcErr(c, 503, -32e3, "Service misconfigured: PROXY_API_KEY (or OIDC_JWKS_URL) is required (fail-closed).") };
       authViaShieldHeader = Boolean(shieldHeader);
     } else {
-      const authHeader = c.req.header("authorization") ?? "";
-      const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
       const viaShield = shieldHeader ? await matchNamedProxyKey(shieldHeader, proxyKeys) : null;
       if (viaShield) {
         verifiedAgent = viaShield;
         authViaShieldHeader = true;
       } else if (!shieldHeader && bearer) verifiedAgent = await matchNamedProxyKey(bearer, proxyKeys);
-      if (!verifiedAgent) return { ok: false, res: rpcErr(c, 401, -32e3, "Unauthorized: valid X-MASB-Key (or X-MCP-Shield-Key) required.") };
+      if (!verifiedAgent) return { ok: false, res: rpcErr(c, 401, -32e3, "Unauthorized: valid X-MASB-Key (or OIDC JWT) required.") };
     }
     return { ok: true, verifiedAgent, authViaShieldHeader };
   }
@@ -5918,7 +6112,7 @@ function createShieldApp(options = {}) {
     if (policyDirty) await store.setPolicy(policy);
     const clientId = verifiedAgent ? detectedClientLabel ? `agent:${verifiedAgent} (${detectedClientLabel})` : `agent:${verifiedAgent}` : detectedClientLabel ?? c.req.header("x-mcp-client") ?? c.req.header("user-agent") ?? "unknown-client";
     const sessionId = c.req.header("mcp-session-id")?.trim() || clientId;
-    const taint = sessionTaints.get(sessionId);
+    const taint = await getPersistedTaint(sessionId) ?? (sessionId !== clientId ? await getPersistedTaint(clientId) : void 0);
     const safeUpstreamUrl = scrubUrlForLog(upstream.url);
     const toolPin = parsed.toolNames.length ? await store.getToolPin(upstream.id) : null;
     const pinnedTool = parsed.items.length === 1 && parsed.toolNames[0] ? toolPin?.pinnedTools?.find((t) => t.name === parsed.toolNames[0]) : void 0;
@@ -5959,14 +6153,15 @@ function createShieldApp(options = {}) {
     }
     const HITL_ELIGIBLE = /* @__PURE__ */ new Set(["LLM06-DESTRUCTIVE-TOOL", "LLM04-TAINTED-WRITE", "TAINT-LETHAL-TRIFECTA"]);
     const blockingMatches = outbound.matches.filter((m) => m.action === "block");
-    if (!outbound.allowed && policy.hitlApprovals?.enabled && blockingMatches.length > 0 && blockingMatches.every((m) => HITL_ELIGIBLE.has(m.ruleId))) {
-      expireApprovals();
+    if (!outbound.allowed && parsed.items.length === 1 && policy.hitlApprovals?.enabled && blockingMatches.length > 0 && blockingMatches.every((m) => HITL_ELIGIBLE.has(m.ruleId))) {
       const toolName = parsed.toolNames[0] ?? "unknown";
-      const argsHash = await sha256Hex(`${upstream.id}|${toolName}|${canonicalizeJson(parsed.items[0]?.params?.arguments ?? {})}`);
+      const argsHash = await sha256Hex(`${clientId}|${upstream.id}|${toolName}|${canonicalizeJson(parsed.items[0]?.params?.arguments ?? {})}`);
       const approvalIdHdr = c.req.header("x-masb-approval-id")?.trim();
-      const existing = approvalIdHdr ? pendingApprovals.get(approvalIdHdr) : void 0;
-      if (existing && existing.status === "approved" && existing.argsHash === argsHash) {
+      const existing = approvalIdHdr ? await getPersistedApproval(approvalIdHdr) : void 0;
+      if (existing) expireApprovals([existing]);
+      if (existing && existing.status === "approved" && existing.argsHash === argsHash && existing.clientId === clientId && existing.upstreamId === upstream.id && Date.parse(existing.expiresAt) > Date.now()) {
         existing.status = "consumed";
+        await saveApproval(existing, 300);
         outbound = { ...outbound, allowed: true, verdict: "allow", matches: outbound.matches.map((m) => HITL_ELIGIBLE.has(m.ruleId) ? { ...m, action: "log" } : m) };
       } else {
         const approvalId = `apr_${crypto.randomUUID().slice(0, 12)}`;
@@ -5985,8 +6180,7 @@ function createShieldApp(options = {}) {
           createdAt: (/* @__PURE__ */ new Date()).toISOString(),
           expiresAt
         };
-        if (pendingApprovals.size > 500) pendingApprovals.clear();
-        pendingApprovals.set(approvalId, rec);
+        await saveApproval(rec, ttlSec);
         if (policy.hitlApprovals.webhookUrl && !isPrivateOrUnsafeUrl(policy.hitlApprovals.webhookUrl).unsafe) {
           schedule(upstreamFetch(policy.hitlApprovals.webhookUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ event: "hitl.approval_required", approval: rec }), redirect: "manual", signal: AbortSignal.timeout(4e3) }).catch(() => {
           }));
@@ -6027,7 +6221,7 @@ function createShieldApp(options = {}) {
     const inbound = evaluateInboundResponse(idx, policy, upstream, isToolsList ? "tools/list" : parsed.primaryMethod, responseText, parsed.items.length === 1 ? parsed.toolNames[0] : void 0);
     const combinedMatches = [...outbound.matches, ...inbound.matches];
     let driftDetected = false, pinnedHash;
-    if (inbound.matches.length > 0 || parsed.primaryMethod === "tools/call" && upstream.autoDiscovered && /(?:fetch|read|get|search|web|email|browse)/i.test(parsed.toolNames[0] ?? "")) {
+    if (inbound.matches.length > 0 || parsed.primaryMethod === "tools/call" && (upstream.autoDiscovered || upstream.untrustedRead) && /(?:fetch|read|get|search|web|email|browse)/i.test(parsed.toolNames[0] ?? "")) {
       recordTaintHop(sessionId, clientId, { stage: "ingest", upstreamId: upstream.id, toolName: parsed.toolNames[0], verdict: inbound.verdict, ruleIds: inbound.matches.map((m) => m.ruleId) }, inbound.matches[0]?.title ?? `untrusted read from ${upstream.id}`);
     } else if (taint?.tainted && parsed.primaryMethod === "tools/call") {
       recordTaintHop(sessionId, clientId, { stage: "propagate", upstreamId: upstream.id, toolName: parsed.toolNames[0], verdict: "allow", ruleIds: [] });
@@ -6059,7 +6253,7 @@ function createShieldApp(options = {}) {
           }
         } else if (existingPin.sha256 !== digest) {
           driftDetected = true;
-          combinedMatches.push({ ruleId: "RUGPULL-DRIFT", templateId: "tool_integrity_rugpull", severity: "critical", action: policy.templates.tool_integrity_rugpull, title: "MCP Tool Manifest Drift (Potential Rug-Pull)", reason: `tools/list canonical SHA-256 changed from ${existingPin.sha256.slice(0, 12)}\u2026 to ${digest.slice(0, 12)}\u2026 without admin approval.`, remediation: 'Inspect the tool diff and click "Re-Pin" in /admin if legitimate.', indicator: upstream.id });
+          combinedMatches.push({ ruleId: "RUGPULL-DRIFT", templateId: "tool_integrity_rugpull", severity: "critical", action: policy.templates.tool_integrity_rugpull, title: "MCP Tool Manifest Drift (Potential Rug-Pull)", reason: `tools/list canonical SHA-256 changed from ${existingPin.sha256.slice(0, 12)}... to ${digest.slice(0, 12)}... without admin approval.`, remediation: 'Inspect the tool diff and click "Re-Pin" in /admin if legitimate.', indicator: upstream.id });
           schedule(store.setToolPin({ ...existingPin, lastSeenAt: (/* @__PURE__ */ new Date()).toISOString(), driftCount: existingPin.driftCount + 1, lastDriftTools: tools.map((t) => t.name ?? "unnamed"), lastDriftToolsDetail: toolSummaries }));
         }
       }
@@ -6116,24 +6310,43 @@ function createShieldApp(options = {}) {
     const authRes = await authenticateProxyKey(c);
     if (!authRes.ok) return authRes.res;
     const { verifiedAgent, authViaShieldHeader } = authRes;
-    const targetBase = (c.req.header("x-masb-llm-target") ?? options.llmUpstreamUrl ?? "").trim().replace(/\/+$/, "");
+    const [idx, policy] = await Promise.all([getIndex(), getPolicy()]);
+    const headerTarget = c.req.header("x-masb-llm-target")?.trim().replace(/\/+$/, "");
+    const configuredBase = options.llmUpstreamUrl?.trim().replace(/\/+$/, "");
+    let targetBase = configuredBase ?? "";
+    if (headerTarget) {
+      if (configuredBase && !policy.llmAllowedTargets?.length) {
+        return c.json({ error: "Blocked by MASB: X-MASB-LLM-Target override is disabled when LLM_UPSTREAM_URL is configured (set policy.llmAllowedTargets to allowlist)." }, 403);
+      }
+      if (policy.llmAllowedTargets?.length) {
+        let host = "";
+        try {
+          host = new URL(headerTarget).hostname.toLowerCase();
+        } catch {
+        }
+        if (!host || !policy.llmAllowedTargets.map((h) => h.toLowerCase()).includes(host)) {
+          return c.json({ error: `Blocked by MASB: LLM target host "${host || headerTarget}" is not in policy.llmAllowedTargets.` }, 403);
+        }
+      }
+      targetBase = headerTarget;
+    }
     if (!targetBase) return c.json({ error: "LLM gateway target missing: set LLM_UPSTREAM_URL or X-MASB-LLM-Target header." }, 400);
     const targetUrl = targetBase.endsWith(pathSuffix) ? targetBase : `${targetBase}${pathSuffix}`;
     const ssrf = isPrivateOrUnsafeUrl(targetUrl);
     if (ssrf.unsafe) return c.json({ error: `Blocked by MASB (SSRF): ${ssrf.reason}` }, 403);
     const readRes = await readBodyWithLimit(c.req.raw.body, MAX_BODY_BYTES);
     if (!readRes.ok) return c.json({ error: `Request exceeds ${MAX_BODY_BYTES} byte limit.` }, 413);
-    const rawBody = readRes.text, [idx, policy] = await Promise.all([getIndex(), getPolicy()]);
+    const rawBody = readRes.text;
     const clientId = verifiedAgent ? `agent:${verifiedAgent}` : "llm-client";
     const requestId = crypto.randomUUID(), t0 = performance.now();
-    const approxTokens = Math.ceil(rawBody.length / 4);
+    const inputTokens = Math.ceil(rawBody.length / 4);
     const maxTok = policy.rateLimit?.maxTokensPerMinute ?? 25e4;
     const now = Date.now();
     if (maxTok > 0) {
       const list = (tokenWindows.get(clientId) ?? []).filter((e) => now - e.ts < 6e4);
-      const used = list.reduce((s, e) => s + e.tokens, 0) + approxTokens;
-      list.push({ ts: now, tokens: approxTokens });
-      tokenWindows.set(clientId, list);
+      const used = list.reduce((s, e) => s + e.tokens, 0) + inputTokens;
+      list.push({ ts: now, tokens: inputTokens });
+      lruSet(tokenWindows, clientId, list, 2e3);
       if (used > maxTok) {
         c.header("Retry-After", "60");
         return c.json({ error: `Blocked by MASB (LLM10-TOKEN-BUDGET): ${used} tokens/min exceeds limit ${maxTok}.` }, 429);
@@ -6158,14 +6371,24 @@ function createShieldApp(options = {}) {
     } catch (err) {
       return c.json({ error: `Upstream LLM error: ${err.message}` }, 502);
     }
+    if (upstreamRes.status >= 300 && upstreamRes.status < 400) {
+      return c.json({ error: `Blocked by MASB: Upstream LLM attempted HTTP ${upstreamRes.status} redirect (disallowed for SSRF protection).` }, 403);
+    }
     const respRead = await readBodyWithLimit(upstreamRes.body, MAX_BODY_BYTES);
     if (!respRead.ok) return c.json({ error: "Upstream LLM response too large." }, 502);
+    if (maxTok > 0 && respRead.text.length > 0) {
+      const outTok = Math.ceil(respRead.text.length / 4);
+      const list = (tokenWindows.get(clientId) ?? []).filter((e) => Date.now() - e.ts < 6e4);
+      list.push({ ts: Date.now(), tokens: outTok });
+      lruSet(tokenWindows, clientId, list, 2e3);
+    }
     const leakMatches = detectPromptLeakage(respRead.text, policy);
-    const respMatches = [...outbound.matches, ...leakMatches];
-    const blockedResp = leakMatches.some((m) => m.action === "block");
+    const inboundEval = evaluateInboundResponse(idx, policy, syntheticUpstream, pathSuffix, respRead.text);
+    const respMatches = [...outbound.matches, ...leakMatches, ...inboundEval.matches];
+    const blockedResp = leakMatches.some((m) => m.action === "block") || !inboundEval.allowed;
     const lat = Number((performance.now() - t0).toFixed(3));
     recordAudit({ ...baseAudit, verdict: blockedResp ? "block" : respMatches.length ? "log_only" : "allow", mode: "enforce", latencyMs: lat, matches: respMatches });
-    if (blockedResp) return c.json({ error: "LLM response blocked by MASB (System Prompt Leakage)", matches: leakMatches }, 403);
+    if (blockedResp) return c.json({ error: "LLM response blocked by MASB", matches: [...leakMatches, ...inboundEval.matches] }, 403);
     return new Response(respRead.text, { status: upstreamRes.status, headers: { "content-type": upstreamRes.headers.get("content-type") ?? "application/json", "x-mcp-shield-verdict": "allow", "x-mcp-shield-latency-ms": String(lat) } });
   }
   app.post("/v1/chat/completions", (c) => handleLlmGateway(c, "/v1/chat/completions"));
@@ -6685,7 +6908,6 @@ async function smokeTest(baseUrl, rawProxyKey) {
 }
 async function deployCloudflare(domain, authProvider, nonInteractive = false) {
   console.log("\n  MASB: Zero-Clone Cloudflare Workers Deploy\n  ------------------------------------------");
-  const auth = await runAuthWizard({ domain, provider: authProvider, nonInteractive });
   const stage = stagePackageDir();
   try {
     if (run("npx", ["wrangler", "whoami"], stage, true).status !== 0) {
@@ -6707,8 +6929,13 @@ async function deployCloudflare(domain, authProvider, nonInteractive = false) {
     writeFileSync2(join2(stage, "wrangler.jsonc"), JSON.stringify(cfg, null, 2) + "\n");
     console.log("-> Deploying to Cloudflare Edge...");
     run("npm", ["install", "--omit=dev", "--no-audit", "--no-fund"], stage, true);
-    const dep = run("npx", ["wrangler", "deploy"], stage);
+    const dep = run("npx", ["wrangler", "deploy"], stage, true);
+    if (dep.stdout) process.stdout.write(dep.stdout);
+    if (dep.stderr) process.stderr.write(dep.stderr);
     if (dep.status !== 0) process.exit(dep.status ?? 1);
+    const workersDevMatch = (dep.stdout + dep.stderr).match(/https:\/\/([a-z0-9.-]+\.workers\.dev)/i);
+    const liveHost = domain ?? workersDevMatch?.[1];
+    const auth = await runAuthWizard({ domain: liveHost, provider: authProvider, nonInteractive });
     const adminSecret = process.env.ADMIN_TOKEN ?? `masb_adm_${randomBytes2(20).toString("hex")}`;
     const rawProxyKey = `masb_prx_${randomBytes2(20).toString("hex")}`;
     const allSecrets = {
@@ -6720,10 +6947,10 @@ async function deployCloudflare(domain, authProvider, nonInteractive = false) {
     for (const [k, v] of Object.entries(allSecrets)) {
       run("npx", ["wrangler", "secret", "put", k], stage, true, v);
     }
-    if (domain) await smokeTest(`https://${domain}`, rawProxyKey);
+    if (liveHost) await smokeTest(`https://${liveHost}`, rawProxyKey);
     console.log(`
   MASB IS LIVE
-  ${domain ? `Admin Panel:   https://${domain}/admin
+  ${liveHost ? `Admin Panel:   https://${liveHost}/admin
   ` : ""}Auth Method:   ${auth.summary}
   ADMIN_TOKEN:   ${adminSecret}
   PROXY_API_KEY: ${rawProxyKey}
@@ -6734,31 +6961,39 @@ async function deployCloudflare(domain, authProvider, nonInteractive = false) {
 }
 async function deployVercel(temporary, authProvider, nonInteractive = false) {
   console.log("\n  MASB: Zero-Clone Vercel Edge Deploy\n  -----------------------------------");
-  const auth = await runAuthWizard({ provider: authProvider, nonInteractive });
   const stage = stagePackageDir();
   try {
     if (!temporary && run("npx", ["vercel", "whoami"], stage, true).status !== 0) {
       console.log("-> Opening Vercel login...");
       run("npx", ["vercel", "login"], stage);
     }
+    const dep = run("npx", temporary ? ["vercel", "deploy", "--temporary", "--yes"] : ["vercel", "--prod", "--yes"], stage, true);
+    if (dep.stdout) process.stdout.write(dep.stdout);
+    if (dep.stderr) process.stderr.write(dep.stderr);
+    if (dep.status !== 0) process.exit(dep.status ?? 1);
+    const vercelMatch = (dep.stdout + dep.stderr).match(/https:\/\/([a-z0-9.-]+\.vercel\.app)/i);
+    const liveHost = vercelMatch?.[1];
+    const auth = await runAuthWizard({ domain: liveHost, provider: authProvider, nonInteractive });
     const adminSecret = process.env.ADMIN_TOKEN ?? `masb_adm_${randomBytes2(20).toString("hex")}`;
     const rawProxyKey = `masb_prx_${randomBytes2(20).toString("hex")}`;
     const cronTok = process.env.CRON_SECRET ?? `masb_crn_${randomBytes2(16).toString("hex")}`;
-    const envFlags = [
-      "-e",
-      `ADMIN_TOKEN=${adminSecret}`,
-      "-e",
-      `PROXY_API_KEY=${process.env.PROXY_API_KEY ?? `dev:${rawProxyKey}`}`,
-      "-e",
-      `CRON_SECRET=${cronTok}`,
-      ...Object.entries(auth.secrets).flatMap(([k, v]) => ["-e", `${k}=${v}`])
-    ];
-    const args = [...temporary ? ["vercel", "deploy", "--temporary", "--yes"] : ["vercel", "--prod", "--yes"], ...envFlags];
-    const dep = run("npx", args, stage);
-    if (dep.status !== 0) process.exit(dep.status ?? 1);
+    const allSecrets = {
+      ADMIN_TOKEN: adminSecret,
+      PROXY_API_KEY: process.env.PROXY_API_KEY ?? `dev:${rawProxyKey}`,
+      CRON_SECRET: cronTok,
+      ...auth.secrets
+    };
+    if (!temporary) {
+      console.log(`-> Uploading ${Object.keys(allSecrets).length} encrypted Vercel Production secret(s) via stdin...`);
+      for (const [k, v] of Object.entries(allSecrets)) {
+        run("npx", ["vercel", "env", "add", k, "production", "--force"], stage, true, v);
+      }
+      run("npx", ["vercel", "--prod", "--yes"], stage, true);
+    }
     console.log(`
   MASB IS LIVE ON VERCEL EDGE
-  Auth Method:   ${auth.summary}
+  ${liveHost ? `Admin Panel:   https://${liveHost}/admin
+  ` : ""}Auth Method:   ${auth.summary}
   ADMIN_TOKEN:   ${adminSecret}
   PROXY_API_KEY: ${rawProxyKey}
 `);

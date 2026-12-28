@@ -15,7 +15,7 @@ export function renderAdminHtml(): string {
   <meta name="twitter:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>
-:root { color-scheme: dark; --bg: #09090b; --surface: #111114; --surface-2: #18181d; --border: #242429; --border-hi: #383842; --text: #f4f4f0; --muted: #8c8c96; --accent: #ff4d00; --accent-hover: #e04400; --cyan: #ff4d00; --green: #00e599; --amber: #f59e0b; --red: #ef4444; --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace; --sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", sans-serif; --ease-spring: cubic-bezier(0.22, 1, 0.36, 1); --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
+:root { color-scheme: dark; --bg: #09090b; --surface: #111114; --surface-2: #18181d; --border: #242429; --border-hi: #383842; --text: #f4f4f0; --muted: #8c8c96; --accent: #ff4d00; --accent-hover: #e04400; --cyan: #38bdf8; --green: #00e599; --amber: #f59e0b; --red: #ef4444; --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace; --sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", sans-serif; --ease-spring: cubic-bezier(0.22, 1, 0.36, 1); --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #2e2e36 transparent; }
 *::-webkit-scrollbar { width: 6px; height: 6px; }
 *::-webkit-scrollbar-track { background: transparent; }
@@ -48,7 +48,7 @@ to { opacity: 1; transform: translateY(0); } }
 .skeleton { position: relative; overflow: hidden; background: #14141a; border: 1px solid var(--border); border-radius: 10px; }
 .skeleton::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.045), transparent); animation: shimmer 1.35s linear infinite; }
 .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,0.22); border-top-color: currentColor; border-radius: 50%; animation: spin 0.65s linear infinite; vertical-align: -2px; margin-right: 6px; }
-aside { width: 256px; height: 100vh; position: sticky; top: 0; overflow: hidden; border-right: 1px solid var(--border); background: #0c0c0f; padding: 18px 14px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; transition: width 220ms var(--ease-spring), padding 220ms var(--ease-spring); }
+aside { width: 256px; height: 100vh; position: sticky; top: 0; overflow-y: auto; overflow-x: hidden; border-right: 1px solid var(--border); background: #0c0c0f; padding: 18px 14px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; transition: width 220ms var(--ease-spring), padding 220ms var(--ease-spring); }
 aside.collapsed { width: 68px; padding: 18px 10px; }
 aside.collapsed .nav-label, aside.collapsed .nav-btn .pill, aside.collapsed .brand-text, aside.collapsed #cmdk-trigger span:first-child, aside.collapsed .sidebar-footer .mono, aside.collapsed .sidebar-footer .btn-label { display: none; }
 aside.collapsed .brand { flex-direction: column; justify-content: center; gap: 8px; padding: 4px 0 12px; }
@@ -71,7 +71,7 @@ aside.collapsed .nav-short { display: inline; }
 .pill.red { background: rgba(239,68,68,.14); border-color: rgba(239,68,68,.42); color: #fca5a5; }
 .pill.green { background: rgba(0,229,153,.12); border-color: rgba(0,229,153,.38); color: #6ef7c8; }
 .pill.amber { background: rgba(245,158,11,.14); border-color: rgba(245,158,11,.42); color: #fcd34d; }
-.pill.blue { background: rgba(255,77,0,.14); border-color: rgba(255,77,0,.42); color: #ff9466; }
+.pill.blue { background: rgba(56,189,248,.14); border-color: rgba(56,189,248,.42); color: #7dd3fc; }
 .sidebar-footer { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
 .lockdown-btn { width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid rgba(239,68,68,.45); background: rgba(239,68,68,.12); color: #fca5a5; font-weight: 600; font-size: 12.5px; cursor: pointer; transition: background-color 180ms var(--ease-out), transform 120ms var(--ease-spring), border-color 180ms var(--ease-out); }
 .lockdown-btn:hover { background: rgba(239,68,68,.22); }
@@ -419,7 +419,9 @@ throw new Error('Authentication required');
 }
 if (!res.ok) {
 const text = await res.text();
-throw new Error(text || ('HTTP ' + res.status));
+let msg = text || ('HTTP ' + res.status);
+try { const j = JSON.parse(text); if (j && j.error) msg = j.error; } catch {}
+throw new Error(msg);
 }
 return res.json();
 }
@@ -432,6 +434,8 @@ document.getElementById('view-overview').innerHTML = \`
 async function loadAll() {
 if (state.loading && !state.overview) renderSkeleton();
 try {
+state.approvalsError = null;
+state.taintError = null;
 const [overview, policyRes, intel, auditRes, pinsRes, meRes, approvalsRes, taintRes] = await Promise.all([
 api('/api/admin/overview'),
 api('/api/admin/policy'),
@@ -439,8 +443,8 @@ api('/api/admin/intel'),
 api('/api/admin/audit?limit=150'),
 api('/api/admin/pins'),
 api('/api/admin/me'),
-api('/api/admin/approvals').catch(() => ({ approvals: [] })),
-api('/api/admin/taint').catch(() => ({ traces: [] })),
+api('/api/admin/approvals').catch((e) => { state.approvalsError = e.message; return { approvals: [] }; }),
+api('/api/admin/taint').catch((e) => { state.taintError = e.message; return { traces: [] }; }),
 ]);
 state.loading = false;
 state.overview = overview;
@@ -481,7 +485,12 @@ if (lbLabel) lbLabel.textContent = state.policy.emergencyLockdown ? 'Emergency L
 render();
 } catch (err) {
 state.loading = false;
-if (err.message !== 'Authentication required') toast('Load failed: ' + err.message);
+if (err.message !== 'Authentication required') {
+toast('Load failed: ' + err.message);
+if (!state.overview) {
+document.getElementById('view-overview').innerHTML = '<div class="card highlight-red" role="alert"><div class="section-title">Failed to load Control Plane data</div><div class="sub" style="margin-bottom:12px;">' + esc(err.message) + '</div><button class="btn primary sm" data-action="audit-refresh">Retry Connection</button></div>';
+}
+}
 }
 }
 function pillForVerdict(v) {
@@ -740,16 +749,16 @@ return \`
 </tbody></table></div>
 \`}
 </div></div><div class="grid-2" style="margin-top:16px;"><div class="card"><div class="section-title">HITL Pending Approvals <span class="pill amber">\${esc((state.approvals || []).filter(a => a.status === 'pending').length)} pending</span></div>
-\${!(state.approvals || []).length ? '<div class="sub">No high-impact destructive tool calls awaiting human approval. Enable <code>hitlApprovals.enabled</code> in policy to gate LLM06 actions.</div>' : \`
+\${state.approvalsError ? '<div class="sub" role="alert" style="color:#fca5a5;">Failed to load approvals: ' + esc(state.approvalsError) + '</div>' : !(state.approvals || []).length ? '<div class="sub">No high-impact tool calls awaiting human approval. Enable <strong>HITL Approvals</strong> under <strong>Rules &amp; Sandbox</strong> to gate LLM03:2026 destructive actions.</div>' : \`
 <div class="table-wrap"><table><thead><tr><th>Tool &amp; MCP</th><th>Status</th><th>Action</th></tr></thead><tbody>
 \${(state.approvals || []).slice(0, 6).map(a => \`
-<tr><td><strong>\${esc(a.toolName)}</strong> <span class="mono" style="color:var(--muted);">\${esc(a.upstreamId)}</span><div class="sub">\${esc(a.reason)}</div></td>
+<tr><td><strong>\${esc(a.toolName)}</strong> <span class="mono" style="color:var(--muted);">\${esc(a.upstreamId)}</span><div class="sub">\${esc(a.reason)}</div><div class="mono" style="color:var(--muted);font-size:11px;">sha256:\${esc((a.argsHash || '').slice(0, 12))} · expires \${esc((a.expiresAt || '').slice(11, 19))}Z</div></td>
 <td>\${a.status === 'pending' ? '<span class="pill amber">PENDING</span>' : a.status === 'approved' ? '<span class="pill green">APPROVED</span>' : '<span class="pill red">' + esc(a.status.toUpperCase()) + '</span>'}</td>
-<td>\${a.status === 'pending' ? '<button class="btn primary sm" data-action="hitl-decide" data-id="' + esc(a.id) + '" data-decision="approve">Approve</button> <button class="btn sm" data-action="hitl-decide" data-id="' + esc(a.id) + '" data-decision="deny">Deny</button>' : '<span class="mono" style="color:var(--muted);">' + esc(a.decidedBy || a.status) + '</span>'}</td></tr>
+<td>\${a.status === 'pending' ? '<button class="btn primary sm" data-action="hitl-decide" data-id="' + esc(a.id) + '" data-tool="' + esc(a.toolName) + '" data-hash="' + esc((a.argsHash || '').slice(0, 12)) + '" data-decision="approve">Approve</button> <button class="btn sm" data-action="hitl-decide" data-id="' + esc(a.id) + '" data-tool="' + esc(a.toolName) + '" data-hash="' + esc((a.argsHash || '').slice(0, 12)) + '" data-decision="deny">Deny</button>' : '<span class="mono" style="color:var(--muted);">' + esc(a.decidedBy || a.status) + '</span>'}</td></tr>
 \`).join('')}
 </tbody></table></div>\`}
 </div><div class="card"><div class="section-title">Session Taint Graph <span class="pill red">\${esc((state.taintTraces || []).filter(t => t.tainted).length)} tainted</span></div>
-\${!(state.taintTraces || []).length ? '<div class="sub">No active tainted agent sessions. Multi-hop lethal-trifecta chains (untrusted ingest -> memory/egress) appear here in real time.</div>' : \`
+\${state.taintError ? '<div class="sub" role="alert" style="color:#fca5a5;">Failed to load taint traces: ' + esc(state.taintError) + '</div>' : !(state.taintTraces || []).length ? '<div class="sub">No active tainted agent sessions. Multi-hop lethal-trifecta chains (untrusted ingest -> memory/egress) appear here in real time.</div>' : \`
 <div class="table-wrap"><table><thead><tr><th>Session</th><th>Taint Chain</th></tr></thead><tbody>
 \${(state.taintTraces || []).slice(0, 6).map(t => \`
 <tr><td><strong>\${esc(t.clientId)}</strong><div class="sub mono">\${esc(t.sessionId.slice(0, 18))}</div></td>
@@ -763,12 +772,29 @@ function renderRules() {
 const p = state.policy;
 if (!p) return;
 const exclusions = p.exclusions || [];
+const rl = p.rateLimit || { maxCallsPerMinute: 120, loopThreshold: 12, maxTokensPerMinute: 250000 };
+const hitl = p.hitlApprovals || { enabled: false, ttlSeconds: 900 };
+const rag = p.ragPolicy || { enforceTenantScope: false, maxTopK: 50 };
+const canaries = (p.promptGuard && p.promptGuard.canaryTokens) || [];
 document.getElementById('view-rules').innerHTML = \`
 <div class="card"><div class="section-title"><span>Protection Preset \${p.preset === 'custom' ? '<span class="pill amber">CUSTOM</span>' : ''}</span><div style="display:flex;gap:8px;flex-wrap:wrap;">
 \${['strict', 'balanced', 'monitor'].map(pr => \`
 <button class="btn \${p.preset === pr ? 'primary' : ''}" data-action="preset" data-preset="\${pr}">\${pr.toUpperCase()}</button>
 \`).join('')}
-</div></div><div class="sub">Switch globally between Strict, Balanced (recommended), or Monitor (Audit log-only). Per-server Dry-Run mode can also be set on the MCP Servers page.</div></div><div class="card">
+</div></div><div class="sub">Switch globally between Strict, Balanced (recommended), or Monitor (Audit log-only). Per-server Dry-Run mode can also be set on the MCP Servers page.</div></div>
+<div class="card"><div class="section-title"><span>OWASP 10/10 Guardrails, HITL &amp; Unified LLM Gateway</span><span class="pill blue">/v1/chat/completions · /v1/messages</span></div>
+<div class="grid-2"><div>
+<div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input id="gr-hitl" type="checkbox" style="width:auto;" \${hitl.enabled ? 'checked' : ''} /> Enable HITL Approval Gate (SHA-256 argument hash lock)</label></div>
+<div class="grid-2"><div class="field"><label for="gr-rate">Max Calls / Min (LLM06)</label><input id="gr-rate" type="number" min="0" value="\${esc(rl.maxCallsPerMinute ?? 120)}" /></div>
+<div class="field"><label for="gr-loop">Runaway Loop Breaker</label><input id="gr-loop" type="number" min="0" value="\${esc(rl.loopThreshold ?? 12)}" /></div></div>
+<div class="grid-2"><div class="field"><label for="gr-tokens">LLM Token Budget / Min</label><input id="gr-tokens" type="number" min="0" value="\${esc(rl.maxTokensPerMinute ?? 250000)}" /></div>
+<div class="field"><label for="gr-topk">RAG Max topK (LLM09)</label><input id="gr-topk" type="number" min="1" value="\${esc(rag.maxTopK ?? 50)}" /></div></div>
+</div><div>
+<div class="field"><label for="gr-canaries">System Prompt Canary Tokens (comma-separated, LLM08)</label><input id="gr-canaries" placeholder="CANARY_SECRET_01, INTERNAL_ONLY_KEY" value="\${esc(canaries.join(', '))}" /></div>
+<div class="field"><label>Unified LLM Gateway Endpoint (OpenAI / Anthropic drop-in)</label><pre style="margin:0;white-space:pre;overflow-x:auto;font-size:11.5px;padding:9px 11px;">OPENAI_BASE_URL=\${esc(location.origin)}/v1
+ANTHROPIC_BASE_URL=\${esc(location.origin)}</pre></div>
+</div></div>
+<button class="btn primary sm" data-action="save-guardrails">Save Guardrails &amp; HITL</button></div><div class="card">
 <div class="section-title">Predefined Managed Rule Templates</div><div class="table-wrap"><table><thead><tr><th>Rule Template</th><th>Category</th><th>Action</th></tr></thead><tbody>
 \${state.templates.map(t => {
 const act = p.templates[t.id] || 'off';
@@ -873,7 +899,7 @@ const sortedUpstreams = state.mcpSourceFilter === 'all'
 : allSorted.filter(u => getUpstreamSource(u).key === state.mcpSourceFilter);
 document.getElementById('view-upstreams').innerHTML = \`
 <div class="card highlight-green" style="padding:12px 16px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"><div><strong>Zero-Config Auto-Discovery Active</strong>
-<div class="sub">Route any HTTPS MCP server via <code>\${esc(location.origin)}/mcp?target=https://...</code> (with <code>X-MASB-Key</code>) or run <code>npm run setup:sync</code>: new MCP servers and LLM clients are auto-discovered in safe <strong>Dry-Run</strong> mode and ranked by risk automatically.</div>
+<div class="sub">Route any HTTPS MCP server via <code>\${esc(location.origin)}/mcp?target=https://...</code> (with <code>X-MASB-Key</code>) or run <code>npx masb-cli sync</code>: new MCP servers and LLM clients are auto-discovered in safe <strong>Dry-Run</strong> mode and ranked by risk automatically.</div>
 </div><span class="pill blue">HTTP HANDSHAKE SNIFFING ON</span></div></div><div class="card"><div class="section-title"><span>MCP Servers (\${esc(sortedUpstreams.length)})</span><div class="chip-bar">
 \${[
 ['all', 'All (' + counts.all + ')'],
@@ -1121,7 +1147,7 @@ function renderAudit() {
 const filtered = getFilteredAudit();
 const agents = Array.from(new Set(state.audit.map(e => e.clientId).filter(Boolean)));
 const origin = location.origin;
-const pullCmd = 'curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "' + origin + '/api/admin/audit/export?format=ndjson&since=$(date -u -v-5M +%Y-%m-%dT%H:%M:%SZ)"';
+const pullCmd = 'curl -sS -H "Authorization: Bearer $SIEM_READ_TOKEN" "' + origin + '/api/admin/audit/export?format=ndjson&since=$(date -u -v-5M +%Y-%m-%dT%H:%M:%SZ)"';
 document.getElementById('view-audit').innerHTML = \`
 <div class="card" style="padding:14px 16px;"><div class="section-title" style="margin-bottom:8px;"><span>Stream to SOC / SIEM <span class="pill green" style="margin-left:6px;">ZERO-AGENT</span></span>
 <span class="sub">No heavyweight collectors: pick any 1-line edge stream</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
@@ -1287,8 +1313,20 @@ try {
 if (action === 'goto-tab') {
 switchTab(btn.dataset.tab);
 } else if (action === 'hitl-decide') {
-await api('/api/admin/approvals/' + encodeURIComponent(btn.dataset.id) + '/' + encodeURIComponent(btn.dataset.decision), { method: 'POST', body: '{}' });
-toast('Approval ' + btn.dataset.decision + 'd');
+const id = btn.dataset.id, dec = btn.dataset.decision, tool = btn.dataset.tool || id, hash = btn.dataset.hash || '';
+askConfirm(dec === 'approve' ? 'Approve High-Impact Tool Call?' : 'Deny Tool Call?', 'Tool: ' + tool + (hash ? ' (sha256:' + hash + ')' : '') + '. Single-use approval locked to exact arguments.', async () => {
+await api('/api/admin/approvals/' + encodeURIComponent(id) + '/' + encodeURIComponent(dec), { method: 'POST', body: '{}' });
+toast('Approval ' + dec + 'd');
+await loadAll();
+});
+} else if (action === 'save-guardrails') {
+const split = v => v.split(',').map(s => s.trim()).filter(Boolean);
+const hitlApprovals = { ...(state.policy.hitlApprovals || { ttlSeconds: 900 }), enabled: !!document.getElementById('gr-hitl').checked };
+const rateLimit = { maxCallsPerMinute: Number(document.getElementById('gr-rate').value || 120), loopThreshold: Number(document.getElementById('gr-loop').value || 12), maxTokensPerMinute: Number(document.getElementById('gr-tokens').value || 250000) };
+const ragPolicy = { ...(state.policy.ragPolicy || {}), maxTopK: Number(document.getElementById('gr-topk').value || 50) };
+const promptGuard = { ...(state.policy.promptGuard || {}), canaryTokens: split(document.getElementById('gr-canaries').value) };
+await api('/api/admin/policy', { method: 'PUT', body: JSON.stringify({ hitlApprovals, rateLimit, ragPolicy, promptGuard }) });
+toast('Saved Guardrails & HITL settings');
 await loadAll();
 } else if (action === 'audit-refresh') {
 setBtnLoading(btn, true, 'Refreshing…');
@@ -1447,13 +1485,13 @@ await loadAll();
 } else if (action === 'copy-mcp') {
 const id = btn.dataset.id;
 const snippet = JSON.stringify({
-mcpServers: { [id]: { url: location.origin + '/mcp/' + id, headers: { 'X-MCP-Shield-Key': '<YOUR_PROXY_API_KEY>' } } }
+mcpServers: { [id]: { url: location.origin + '/mcp/' + id, headers: { 'X-MASB-Key': '<YOUR_PROXY_API_KEY>' } } }
 }, null, 2);
 await navigator.clipboard.writeText(snippet);
 toast('Copied MCP client config for ' + id);
 } else if (action === 'delete-upstream') {
 const id = btn.dataset.id;
-askConfirm('Remove Upstream?', 'Remove "' + id + '" from MCP Shield routing?', async () => {
+askConfirm('Remove Upstream?', 'Remove "' + id + '" from MASB routing?', async () => {
 const upstreams = state.policy.upstreams.filter(u => u.id !== id);
 await api('/api/admin/policy', { method: 'PUT', body: JSON.stringify({ upstreams }) });
 toast('Removed upstream ' + id);

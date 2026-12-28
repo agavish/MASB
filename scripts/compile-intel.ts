@@ -181,23 +181,46 @@ async function fetchMitreAtlasSoftware(): Promise<MaliciousPackageRecord[]> {
   } catch { return []; }
 }
 
-async function checkGoogleDepsDev(): Promise<number> {
+async function enrichWithGoogleDepsDev(cves: CveRecord[]): Promise<number> {
   if (!isLive()) return 0;
-  const projects = ['github.com/modelcontextprotocol/typescript-sdk', 'github.com/modelcontextprotocol/python-sdk', 'github.com/modelcontextprotocol/servers', 'github.com/BerriAI/litellm', 'github.com/langchain-ai/langchain'];
-  const settled = await Promise.allSettled(projects.map((p) => fetch(`https://api.deps.dev/v3/projects/${encodeURIComponent(p)}`, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : null))));
-  return settled.filter((s) => s.status === 'fulfilled' && s.value).length;
+  const projects: Array<[string, string]> = [
+    ['github.com/modelcontextprotocol/typescript-sdk', '@modelcontextprotocol/sdk'],
+    ['github.com/modelcontextprotocol/python-sdk', 'mcp'],
+    ['github.com/BerriAI/litellm', 'litellm'],
+    ['github.com/langchain-ai/langchain', 'langchain'],
+  ];
+  const settled = await Promise.allSettled(
+    projects.map(([p]) => fetch(`https://api.deps.dev/v3/projects/${encodeURIComponent(p)}`, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : null)))
+  );
+  let verified = 0;
+  settled.forEach((s, i) => {
+    if (s.status !== 'fulfilled' || !s.value) return;
+    const data = s.value as { scorecard?: { overallScore?: number } };
+    const score = data.scorecard?.overallScore;
+    if (typeof score !== 'number') return;
+    verified++;
+    const pkg = projects[i]![1];
+    for (const c of cves) {
+      if (c.package === pkg && !c.summary.includes('Scorecard:')) {
+        c.summary = `${c.summary} [deps.dev Scorecard: ${score.toFixed(1)}/10]`.slice(0, 240);
+      }
+    }
+  });
+  return verified;
 }
 
-async function verifyWithCloudflareSecurityDns(domains: DomainThreatRecord[]): Promise<number> {
-  if (!isLive() || !domains.length) return 0;
-  const targets = domains.slice(0, 25);
+async function verifyWithCloudflareSecurityDns(domains: DomainThreatRecord[]): Promise<{ checked: number; blocked: number }> {
+  if (!isLive() || !domains.length) return { checked: 0, blocked: 0 };
+  // Prioritize newly ingested domains (at the end) plus curated domains up to 40 total
+  const targets = domains.slice(-40);
   const settled = await Promise.allSettled(targets.map((d) =>
     fetch(`https://security.cloudflare-dns.com/dns-query?name=${encodeURIComponent(d.domain)}&type=A`, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(4000) })
       .then((r) => (r.ok ? (r.json() as Promise<{ Answer?: Array<{ data?: string }>; Comment?: string[] }>) : null))
   ));
-  let blocked = 0;
+  let checked = 0, blocked = 0;
   settled.forEach((s, i) => {
     if (s.status !== 'fulfilled' || !s.value) return;
+    checked++;
     const isSinkholed = (s.value.Answer ?? []).some((a) => a.data === '0.0.0.0') || (s.value.Comment ?? []).some((c) => /blocked|censored/i.test(c));
     if (!isSinkholed) return;
     blocked++;
@@ -208,14 +231,14 @@ async function verifyWithCloudflareSecurityDns(domains: DomainThreatRecord[]): P
     rec.references ??= [];
     if (!rec.references.includes('https://developers.cloudflare.com/1.1.1.1/setup/')) rec.references.push('https://developers.cloudflare.com/1.1.1.1/setup/');
   });
-  return blocked;
+  return { checked, blocked };
 }
 
 async function verifyWithGoogleSafeBrowsing(domains: DomainThreatRecord[]): Promise<number> {
   const key = process.env.GOOGLE_SAFE_BROWSING_KEY;
   if (!isLive() || !key || !domains.length) return 0;
   try {
-    const targets = domains.slice(0, 40);
+    const targets = domains.slice(-40);
     const res = await fetch(`https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${encodeURIComponent(key)}`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -239,30 +262,19 @@ async function verifyWithGoogleSafeBrowsing(domains: DomainThreatRecord[]): Prom
   } catch { return 0; }
 }
 
-async function fetchCloudflareRadarSignals(): Promise<boolean> {
-  const token = process.env.CLOUDFLARE_RADAR_TOKEN;
-  if (!isLive() || !token) return false;
-  try {
-    const res = await fetch('https://api.cloudflare.com/client/v4/radar/email/security/top/tlds/malicious/MALICIOUS?limit=5&dateRange=7d', {
-      headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(6000),
-    });
-    return res.ok;
-  } catch { return false; }
-}
-
 async function main() {
   const root = process.cwd();
   const curated = JSON.parse(await readFile(resolve(root, 'intel/curated-threats.json'), 'utf8')) as CuratedInput;
   const kevIds = await fetchKevIds();
-  const [osvCves, ghsa, urlhausDomains, threatFoxDomains, atlasSoftware, depsDevCount, cfRadarOk] = await Promise.all([
-    fetchOsvCves(kevIds), fetchGhsaAndMalware(kevIds), fetchUrlhausDomains(), fetchThreatFoxDomains(), fetchMitreAtlasSoftware(), checkGoogleDepsDev(), fetchCloudflareRadarSignals(),
+  const [osvCves, ghsa, urlhausDomains, threatFoxDomains, atlasSoftware] = await Promise.all([
+    fetchOsvCves(kevIds), fetchGhsaAndMalware(kevIds), fetchUrlhausDomains(), fetchThreatFoxDomains(), fetchMitreAtlasSoftware(),
   ]);
 
   const seenCves = new Set<string>(), cves: CveRecord[] = [];
   for (const c of [...curated.cves.map((x) => ({ ...x, cisaKev: x.cisaKev || kevIds.has(x.id) })), ...osvCves, ...ghsa.cves]) {
     if (!seenCves.has(c.id.toUpperCase())) { seenCves.add(c.id.toUpperCase()); cves.push(c); }
   }
-  const epssCount = await enrichWithEpss(cves);
+  const [epssCount, depsDevCount] = await Promise.all([enrichWithEpss(cves), enrichWithGoogleDepsDev(cves)]);
 
   const seenPkgs = new Set(curated.maliciousPackages.map((p) => `${p.ecosystem}:${p.name.toLowerCase()}`));
   const maliciousPackages = [...curated.maliciousPackages];
@@ -276,7 +288,7 @@ async function main() {
     const k = d.domain.toLowerCase();
     if (!seenDoms.has(k)) { seenDoms.add(k); maliciousDomains.push(d); }
   }
-  const [cfBlockedCount, gsbBlockedCount] = await Promise.all([
+  const [cfDns, gsbBlockedCount] = await Promise.all([
     verifyWithCloudflareSecurityDns(maliciousDomains),
     verifyWithGoogleSafeBrowsing(maliciousDomains),
   ]);
@@ -284,7 +296,7 @@ async function main() {
   const sources = Array.from(new Set([
     ...curated.sources,
     ...(osvCves.length ? ['Google OSV.dev Live MCP/AI CVE Feed (npm + PyPI)'] : []),
-    ...(depsDevCount ? ['Google deps.dev Open Source Insights & Scorecard'] : []),
+    ...(depsDevCount ? ['Google deps.dev OpenSSF Scorecard'] : []),
     ...(gsbBlockedCount ? ['Google Safe Browsing v4 Threat Intelligence'] : []),
     ...(ghsa.cves.length ? ['GitHub Security Advisories (GHSA MCP/AI)'] : []),
     ...(ghsa.malware.length ? ['Google OpenSSF Malicious Packages (npm + PyPI)'] : []),
@@ -292,9 +304,22 @@ async function main() {
     ...(epssCount ? ['FIRST.org EPSS Exploit Prediction Scoring'] : []),
     ...(urlhausDomains.length ? ['Abuse.ch URLhaus Live Malware/C2 Hosts'] : []),
     ...(threatFoxDomains.length ? ['Abuse.ch ThreatFox Recent C2 Domains'] : []),
-    ...(isLive() ? ['Cloudflare 1.1.1.2 Security DNS Malware/Phishing Oracle'] : []),
-    ...(cfRadarOk ? ['Cloudflare Radar Malicious Infrastructure Signals'] : []),
+    ...(cfDns.checked > 0 ? ['Cloudflare 1.1.1.2 Security DNS Malware/Phishing Oracle'] : []),
   ]));
+
+  const distPath = resolve(root, 'dist/rulepack.json'), tsPath = resolve(root, 'src/data/rulepack.generated.ts');
+  const contentPayload = { sources, cves, maliciousPackages, maliciousDomains, riskyDevelopers: curated.riskyDevelopers, campaigns: curated.campaigns, poisoningSignatures: curated.poisoningSignatures, dlpPatterns: curated.dlpPatterns };
+  const contentHash = createHash('sha256').update(JSON.stringify(contentPayload)).digest('hex');
+  if (process.argv.includes('--skip-if-unchanged')) {
+    try {
+      const prev = JSON.parse(await readFile(distPath, 'utf8')) as ThreatRulepack;
+      const prevHash = createHash('sha256').update(JSON.stringify({ sources: prev.sources, cves: prev.cves, maliciousPackages: prev.maliciousPackages, maliciousDomains: prev.maliciousDomains, riskyDevelopers: prev.riskyDevelopers, campaigns: prev.campaigns, poisoningSignatures: prev.poisoningSignatures, dlpPatterns: prev.dlpPatterns })).digest('hex');
+      if (prevHash === contentHash) {
+        console.log(`[masb] Rulepack unchanged (contentHash=${contentHash.slice(0, 12)}), skipping rewrite.`);
+        return;
+      }
+    } catch {}
+  }
 
   const now = new Date();
   const version = `${now.toISOString().slice(0, 10).replace(/-/g, '.')}-${String(now.getUTCHours()).padStart(2, '0')}${String(now.getUTCMinutes()).padStart(2, '0')}`;
@@ -304,14 +329,18 @@ async function main() {
     cves, maliciousPackages, maliciousDomains, riskyDevelopers: curated.riskyDevelopers, campaigns: curated.campaigns, poisoningSignatures: curated.poisoningSignatures, dlpPatterns: curated.dlpPatterns,
   };
   const sha256 = createHash('sha256').update(JSON.stringify(body)).digest('hex');
-  const rulepack: ThreatRulepack = { ...body, sha256 };
+  let signature: string | undefined;
+  if (process.env.RULEPACK_PRIVATE_KEY) {
+    const { sign } = await import('node:crypto');
+    signature = sign(null, Buffer.from(sha256, 'utf8'), process.env.RULEPACK_PRIVATE_KEY).toString('base64');
+  }
+  const rulepack: ThreatRulepack = { ...body, sha256, ...(signature ? { signature } : {}) };
 
-  const distPath = resolve(root, 'dist/rulepack.json'), tsPath = resolve(root, 'src/data/rulepack.generated.ts');
   await mkdir(dirname(distPath), { recursive: true });
   await mkdir(dirname(tsPath), { recursive: true });
   await writeFile(distPath, JSON.stringify(rulepack) + '\n', 'utf8');
   await writeFile(tsPath, `// AUTO-GENERATED by scripts/compile-intel.ts - do not edit by hand.\nimport type { ThreatRulepack } from '../types.ts';\nexport const BUNDLED_RULEPACK: ThreatRulepack = ${JSON.stringify(rulepack)};\n`, 'utf8');
-  console.log(`[mcp-shield] Compiled rulepack v${rulepack.version} (${cves.length} CVEs, ${maliciousPackages.length} malware pkgs, ${maliciousDomains.length} domains, ${epssCount} EPSS-scored, ${cfBlockedCount} CF-1.1.1.2 verified, ${depsDevCount} deps.dev verified, ${(Buffer.byteLength(JSON.stringify(rulepack), 'utf8') / 1024).toFixed(1)} KB, sha256=${sha256.slice(0, 12)}...) -> dist/rulepack.json`);
+  console.log(`[masb] Compiled rulepack v${rulepack.version} (${cves.length} CVEs, ${maliciousPackages.length} malware pkgs, ${maliciousDomains.length} domains, ${epssCount} EPSS, ${cfDns.checked} CF-1.1.1.2 checked/${cfDns.blocked} blocked, ${depsDevCount} deps.dev scored${signature ? ', Ed25519 signed' : ''}, ${(Buffer.byteLength(JSON.stringify(rulepack), 'utf8') / 1024).toFixed(1)} KB, sha256=${sha256.slice(0, 12)}...) -> dist/rulepack.json`);
 }
 
-main().catch((err) => { console.error('[mcp-shield] Rulepack compilation failed:', err); process.exit(1); });
+main().catch((err) => { console.error('[masb] Rulepack compilation failed:', err); process.exit(1); });

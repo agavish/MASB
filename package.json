@@ -1,8 +1,11 @@
 {
   "name": "masb-cli",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=22.6.0"
+  },
   "description": "MASB (MCP Access Security Broker): Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP on Cloudflare, Vercel & Docker.",
   "repository": {
     "type": "git",
@@ -39,6 +42,7 @@
   "scripts": {
     "start": "node --experimental-strip-types src/adapters/node.ts",
     "build:cli": "npx esbuild cli/index.ts --bundle --platform=node --format=esm --outfile=dist/cli.mjs",
+    "build:node": "npx esbuild src/adapters/node.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/node.mjs",
     "scan": "node --experimental-strip-types cli/index.ts scan",
     "setup:sync": "node --experimental-strip-types cli/sync.ts",
     "setup:cf": "bash scripts/deploy-cf.sh",

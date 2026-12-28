@@ -17,6 +17,23 @@ const buildStore = (env: CloudflareEnv) => {
     : new MemoryShieldStore(BUNDLED_RULEPACK, preset);
 };
 
+let cachedKey = '';
+let cachedApp: ReturnType<typeof createShieldApp> | null = null;
+let currentCtx: ExecutionContext | null = null;
+
+function getOrCreateApp(env: CloudflareEnv): ReturnType<typeof createShieldApp> {
+  const key = `${env.SHIELD_PRESET ?? ''}:${env.ADMIN_TOKEN ? '1' : '0'}:${env.PROXY_API_KEY ? '1' : '0'}:${env.ALLOW_INSECURE_DEV ?? ''}:${env.REQUIRE_SSO_ONLY ?? ''}`;
+  if (!cachedApp || cachedKey !== key) {
+    cachedKey = key;
+    cachedApp = createShieldApp({
+      store: buildStore(env),
+      ...envToShieldOptions(env),
+      waitUntil: (p) => currentCtx?.waitUntil(p),
+    });
+  }
+  return cachedApp;
+}
+
 export default {
   async fetch(request: Request, env: CloudflareEnv, ctx: ExecutionContext): Promise<Response> {
     if (!env.SHIELD_KV && env.ALLOW_INSECURE_DEV !== 'true') {
@@ -25,11 +42,8 @@ export default {
         { status: 503, headers: { 'content-type': 'application/json' } }
       );
     }
-    const app = createShieldApp({
-      store: buildStore(env),
-      ...envToShieldOptions(env),
-      waitUntil: (p) => ctx.waitUntil(p),
-    });
+    currentCtx = ctx;
+    const app = getOrCreateApp(env);
     return app.fetch(request, env, ctx);
   },
 
@@ -41,7 +55,8 @@ export default {
         const res = await fetch(env.THREAT_FEED_URL!, { redirect: 'manual', signal: AbortSignal.timeout(8000) });
         if (!res.ok) return;
         const pack = (await res.json()) as ThreatRulepack;
-        if ((await verifyRulepackIntegrity(pack, env.RULEPACK_PUBLIC_KEY)).ok) {
+        const current = await store.getRulepack();
+        if ((await verifyRulepackIntegrity(pack, current?.generatedAt, env.RULEPACK_PUBLIC_KEY)).ok) {
           await store.setRulepack(pack);
         }
       })()
