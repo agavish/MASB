@@ -52,23 +52,20 @@
 #### Cloudflare Workers
 <img src="https://img.shields.io/badge/Cloudflare_Workers-F38020?style=for-the-badge&logo=cloudflareworkers&logoColor=white" alt="Cloudflare Workers" height="26"/>
 
-* **Dashboard:** `Workers & Pages → Create → Import a repository` → select this repo → **Deploy**. Add secrets `ADMIN_TOKEN` and `PROXY_API_KEY`, and bind a KV namespace named `SHIELD_KV` in **Settings → Bindings**.
-* **CLI (2 lines — handles login, secrets, and optional custom domain):**
+* **1-Command Setup** *(auto-login, creates `SHIELD_KV`, generates secrets, runs live smoke test, prints `mcp.json`)*:
 ```bash
 npm i && npm run setup:cf -- wall.gavish.ai   # omit domain for *.workers.dev
 ```
+* **Dashboard:** `Workers & Pages → Create → Import a repository` → select this repo → **Deploy**.
 
 #### Vercel Edge
 <img src="https://img.shields.io/badge/Vercel_Edge-111116?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel Edge" height="26"/>
 
-* **Dashboard:** `Add New Project → Import Git Repository` → select this repo → add `ADMIN_TOKEN` and `PROXY_API_KEY` → **Deploy**.
-* **CLI:**
+* **1-Command Setup** *(auto-login, generates secrets, deploys to Edge, runs live smoke test)*:
 ```bash
-npm install
-vercel env add ADMIN_TOKEN
-vercel env add PROXY_API_KEY
-npm run deploy:vercel
+npm i && npm run setup:vercel
 ```
+* **Dashboard:** `Add New Project → Import Git Repository` → select this repo → add `ADMIN_TOKEN` & `PROXY_API_KEY` → **Deploy**.
 
 #### Docker (Universal Container — AWS · GCP Cloud Run · Azure · K8s)
 <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" height="26"/>
