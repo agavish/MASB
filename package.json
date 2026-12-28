@@ -4,7 +4,12 @@
   "private": true,
   "type": "module",
   "description": "The Great Wall of MCP — Sub-millisecond Edge Firewall for AI Agents & MCP on Cloudflare Workers and Vercel.",
+  "bin": {
+    "great-wall-of-mcp": "./cli/scan.ts"
+  },
   "scripts": {
+    "start": "node --experimental-strip-types src/adapters/node.ts",
+    "scan": "node --experimental-strip-types cli/scan.ts",
     "dev:cf": "wrangler dev",
     "deploy:cf": "wrangler deploy",
     "dev:vercel": "vercel dev",

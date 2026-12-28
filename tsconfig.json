@@ -13,5 +13,5 @@
     "noEmit": true,
     "types": ["@cloudflare/workers-types", "node"]
   },
-  "include": ["src/**/*.ts", "api/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"]
+  "include": ["src/**/*.ts", "api/**/*.ts", "cli/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"]
 }
