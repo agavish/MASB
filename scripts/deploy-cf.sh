@@ -31,7 +31,7 @@ if ! grep -q '"binding": "SHIELD_KV"' wrangler.jsonc || grep -q '// *"binding": 
   fi
 fi
 
-# 3. Deploy Worker (with optional custom domain, e.g. wall.gavish.ai)
+# 3. Deploy Worker (with optional custom domain, e.g. wall.yourdomain.com)
 echo "→ Deploying to Cloudflare Edge..."
 if [[ -n "$DOMAIN" ]]; then
   DEPLOY_OUT=$(npx wrangler deploy --domains "$DOMAIN" 2>&1)

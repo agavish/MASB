@@ -54,7 +54,7 @@
 
 * **1-Command Setup** *(auto-login, creates `SHIELD_KV`, generates secrets, runs live smoke test, prints `mcp.json`)*:
 ```bash
-npm i && npm run setup:cf -- wall.gavish.ai   # omit domain for *.workers.dev
+npm i && npm run setup:cf -- wall.yourdomain.com   # omit domain for *.workers.dev
 ```
 * **Dashboard:** `Workers & Pages → Create → Import a repository` → select this repo → **Deploy**.
 
