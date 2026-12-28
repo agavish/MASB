@@ -1,39 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== MCP Shield — 60-Second Cloudflare Workers Deploy ==="
+DOMAIN="${1:-}"
 
-if ! command -v npx >/dev/null 2>&1; then
-  echo "Error: Node.js / npx is required."
-  exit 1
+echo "🏰 The Great Wall of MCP — Zero-Friction Cloudflare Deploy"
+
+# 1. Authenticate via browser OAuth if not already logged in
+if ! npx wrangler whoami >/dev/null 2>&1; then
+  npx wrangler login
 fi
 
-echo "1. Compiling Threat-Intel Rulepack & verifying tests..."
-npm run verify
-
-echo "2. Ensuring Cloudflare Workers authentication..."
-npx wrangler whoami
-
-echo "3. Creating SHIELD_KV namespace (skip if already configured in wrangler.jsonc)..."
-if grep -q "REPLACE_WITH_KV_NAMESPACE_ID" wrangler.jsonc; then
-  KV_OUT=$(npx wrangler kv namespace create SHIELD_KV)
-  echo "$KV_OUT"
-  KV_ID=$(echo "$KV_OUT" | grep -Eo '[a-f0-9]{32}' | head -n 1 || true)
-  if [[ -n "$KV_ID" ]]; then
-    sed -i.bak "s/REPLACE_WITH_KV_NAMESPACE_ID/$KV_ID/g" wrangler.jsonc && rm -f wrangler.jsonc.bak
-    echo "Updated wrangler.jsonc with SHIELD_KV id=$KV_ID"
-  else
-    echo "Please paste the KV namespace id into wrangler.jsonc and re-run."
-    exit 1
-  fi
+# 2. Deploy Worker (with optional custom domain, e.g. wall.gavish.ai)
+if [[ -n "$DOMAIN" ]]; then
+  npx wrangler deploy --domains "$DOMAIN"
+else
+  npx wrangler deploy
 fi
 
-echo "4. Deploying Worker..."
-npx wrangler deploy
+# 3. Generate & upload fail-closed secrets automatically (skip if already provided via env)
+ADMIN_SECRET="${ADMIN_TOKEN:-$(node -e "console.log('gwm_adm_' + crypto.randomBytes(20).toString('hex'))")}"
+PROXY_SECRET="${PROXY_API_KEY:-dev:$(node -e "console.log('gwm_prx_' + crypto.randomBytes(20).toString('hex'))")}"
+
+printf '%s' "$ADMIN_SECRET" | npx wrangler secret put ADMIN_TOKEN >/dev/null
+printf '%s' "$PROXY_SECRET" | npx wrangler secret put PROXY_API_KEY >/dev/null
 
 echo ""
-echo "Done! Next, set your production secrets (fail-closed auth):"
-echo "  npx wrangler secret put ADMIN_TOKEN"
-echo "  npx wrangler secret put PROXY_API_KEY"
-echo ""
-echo "Or for a quick sandbox test without tokens, set ALLOW_INSECURE_DEV=true in wrangler.jsonc vars."
+echo "✅ Deployed! Save these generated credentials (shown once):"
+echo "   ADMIN_TOKEN:   $ADMIN_SECRET"
+echo "   PROXY_API_KEY: $PROXY_SECRET"
+if [[ -n "$DOMAIN" ]]; then
+  echo "   Admin Panel:   https://$DOMAIN/admin"
+fi

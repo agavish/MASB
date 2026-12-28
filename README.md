@@ -53,12 +53,9 @@
 <img src="https://img.shields.io/badge/Cloudflare_Workers-F38020?style=for-the-badge&logo=cloudflareworkers&logoColor=white" alt="Cloudflare Workers" height="26"/>
 
 * **Dashboard:** `Workers & Pages → Create → Import a repository` → select this repo → **Deploy**. Add secrets `ADMIN_TOKEN` and `PROXY_API_KEY`, and bind a KV namespace named `SHIELD_KV` in **Settings → Bindings**.
-* **CLI:**
+* **CLI (2 lines — handles login, secrets, and optional custom domain):**
 ```bash
-npm install
-npx wrangler deploy
-npx wrangler secret put ADMIN_TOKEN
-npx wrangler secret put PROXY_API_KEY
+npm i && npm run setup:cf -- wall.gavish.ai   # omit domain for *.workers.dev
 ```
 
 #### Vercel Edge
