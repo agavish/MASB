@@ -98,9 +98,9 @@ Mapped directly to the [**OWASP MCP Top 10**](https://owasp.org/projects/mcp-top
 
 | OWASP Risk | Real-World Incident | How MASB Stops It |
 | :--- | :--- | :--- |
-| [**MCP04 · Supply Chain**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP04-2025%E2%80%93Software-Supply-Chain-Attacks&Dependency-Tampering) | `zotero-mcp-server@0.18.1` hijacked maintainer infostealer | Blocks compromised packages, hijacked handles &amp; ThreatFox C2 domains |
+| [**MCP04 · Supply Chain**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP04-2025%E2%80%93Software-Supply-Chain-Attacks&Dependency-Tampering) | `zotero-mcp-server@0.18.1` hijacked maintainer infostealer | Blocks OpenSSF `MAL-*` malware packages, hijacked handles &amp; URLhaus C2 hosts |
 | [**MCP03 · Tool Poisoning**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP03-2025%E2%80%93Tool-Poisoning) | `postmark-mcp` &amp; `skills.sh` silent rug-pull swaps | Scans `tools/list` (JSON &amp; SSE) &amp; pins canonical SHA-256 digests |
-| [**MCP07 · AuthN / AuthZ**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP07-2025%E2%80%93Insufficient-Authentication&Authorization) | LiteLLM `CVE-2026-59822` (CISA KEV) · `nginx-ui` `CVE-2026-33032` | Blocks live OSV.dev &amp; CISA KEV CVEs + fail-closed `X-MASB-Key` auth |
+| [**MCP07 · AuthN / AuthZ**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP07-2025%E2%80%93Insufficient-Authentication&Authorization) | LiteLLM `CVE-2026-59822` (CISA KEV) · `nginx-ui` `CVE-2026-33032` | Blocks live OSV.dev, GHSA &amp; EPSS-scored CISA KEV CVEs + fail-closed `X-MASB-Key` auth |
 | [**MCP01 · Secret Exposure**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP01-2025-Token-Mismanagement-and-Secret-Exposure) | Third-party AI OAuth token pivot breaches | Redacts &amp; blocks keys/JWTs/PEMs (even Unicode-escaped) + Emergency Lockdown |
 | [**MCP05 · Command / SSRF**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP05-2025%E2%80%93Command-Injection&Execution) | `mcp-remote` `CVE-2025-6514` · `MCP Inspector` `CVE-2025-49596` | HTTPS-only; blocks RFC1918, `169.254.169.254`, DNS-rebinding &amp; `302` chains |
 
@@ -112,9 +112,9 @@ Mapped directly to the [**OWASP MCP Top 10**](https://owasp.org/projects/mcp-top
   <img src="brand/how-it-works.svg" alt="MASB Architecture" width="100%" />
 </p>
 
-* **Live Threat-Intel Pipeline (Every 30 Minutes):** Compiled out-of-band by GitHub Actions from [**OSV.dev**](https://osv.dev) (live npm &amp; PyPI CVEs across top MCP/AI packages), [**CISA KEV**](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), [**Abuse.ch ThreatFox**](https://threatfox.abuse.ch/), and curated MCP/AI advisories — every indicator links to its primary source.
+* **Live Threat-Intel Pipeline (Every 30 Minutes):** Compiled out-of-band by GitHub Actions from [**OSV.dev**](https://osv.dev) (live npm &amp; PyPI CVEs), [**GitHub Security Advisories (GHSA)**](https://github.com/advisories), **OpenSSF Malicious Packages (`MAL-*`)**, [**CISA KEV**](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), [**FIRST.org EPSS**](https://www.first.org/epss/) (auto-escalating high-probability CVEs), and [**Abuse.ch URLhaus**](https://urlhaus.abuse.ch/) — every indicator links to its primary advisory.
 * **Cryptographically Verified:** Every rulepack is verified with **SHA-256 + optional Ed25519 signature**, monotonic anti-rollback, and static ReDoS checks before entering RAM. Audit logs are **SHA-256 hash-chained** (`seq`, `prevHash`, `eventHash`).
-* **Why Enforcement Is ~0.02ms:** The lean ~44 KB rulepack compiles once per Edge isolate into **O(1) RAM Maps** + linear-time regexes. **Zero external API calls** happen on live agent traffic; logs &amp; SIEM webhooks stream asynchronously via `waitUntil()`.
+* **Why Enforcement Is ~0.02ms:** The lean ~53 KB rulepack (66+ CVEs, 33+ malware packages, C2 hosts, DLP &amp; poisoning rules) compiles once per Edge isolate into **O(1) RAM Maps** + linear-time regexes. **Zero external API calls** happen on live agent traffic; logs &amp; SIEM webhooks stream asynchronously via `waitUntil()`.
 
 ---
 

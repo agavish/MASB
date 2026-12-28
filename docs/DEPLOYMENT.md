@@ -1,22 +1,31 @@
 # Deployment & SOC / SIEM Guide
 
-## 1. Cloudflare Workers (Recommended)
+## 1. Cloudflare Workers (Recommended — 1-Liner)
 
 ```bash
-npm i && npm run setup:cf -- masb.yourdomain.ai
+npx masb-cli deploy --cf masb.yourdomain.ai
 ```
 Auto-logs in, binds `SHIELD_KV`, uploads `ADMIN_TOKEN` + `PROXY_API_KEY`, discovers &amp; risk-ranks local MCPs, and runs a live smoke test.
 
-**SSO (Optional):** Set `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD` (or `OIDC_JWKS_URL` + `OIDC_AUDIENCE` + `OIDC_ISSUER`) and `ADMIN_ALLOWED_EMAILS` in **Cloudflare Dashboard → Settings → Variables & Secrets**.
-
 ---
 
-## 2. Vercel Edge
+## 2. Vercel Edge · Docker (GHCR) · Homebrew
 
-```bash
-npm i && npm run setup:vercel
-```
-For persistent multi-region state, bind `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (or Vercel KV). `vercel.json` schedules `/api/cron/sync-intel` every 15 minutes (`CRON_SECRET`).
+* **Vercel Edge:**
+  ```bash
+  npx masb-cli deploy --vercel
+  ```
+  Bind `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (or Vercel KV) for multi-region state. `vercel.json` schedules `/api/cron/sync-intel` every 15 minutes (`CRON_SECRET`).
+
+* **Docker (GitHub Container Registry — multi-arch `amd64` + `arm64`):**
+  ```bash
+  docker run -p 8080:8080 -e ADMIN_TOKEN=secret -e PROXY_API_KEY=dev:key ghcr.io/agavish/masb:latest
+  ```
+
+* **Homebrew (macOS / Linux CLI):**
+  ```bash
+  brew tap agavish/masb https://github.com/agavish/MASB && brew install masb
+  ```
 
 ---
 
