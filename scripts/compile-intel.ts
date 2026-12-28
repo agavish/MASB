@@ -136,11 +136,53 @@ async function fetchUrlhausDomains(): Promise<DomainThreatRecord[]> {
   } catch { return []; }
 }
 
+async function fetchThreatFoxDomains(): Promise<DomainThreatRecord[]> {
+  if (!isLive()) return [];
+  try {
+    const res = await fetch('https://threatfox.abuse.ch/export/csv/domains/recent/', { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return [];
+    const out: DomainThreatRecord[] = [], seen = new Set<string>(), today = new Date().toISOString().slice(0, 10);
+    for (const line of (await res.text()).split(/\r?\n/)) {
+      if (!line || line.startsWith('#')) continue;
+      const cols = line.split('","').map((s) => s.replace(/^"|"$/g, '').trim());
+      const host = (cols[2] ?? '').toLowerCase().replace(/^https?:\/\//, '').split('/')[0]!.split(':')[0]!;
+      if (!host || !host.includes('.') || /^\d+\.\d+\.\d+\.\d+$/.test(host) || seen.has(host) || SHARED_HOST_SUFFIXES.some((s) => host.endsWith(s))) continue;
+      seen.add(host);
+      out.push({ domain: host, category: 'c2', severity: 'high', reputationScore: 5, actor: cols[5] || 'Abuse.ch ThreatFox', reason: `Active ThreatFox IOC (${cols[4] || 'malware C2'}).`, firstSeen: today, references: ['https://threatfox.abuse.ch/'] });
+      if (out.length >= 25) break;
+    }
+    return out;
+  } catch { return []; }
+}
+
+async function fetchMitreAtlasSoftware(): Promise<MaliciousPackageRecord[]> {
+  if (!isLive()) return [];
+  try {
+    const res = await fetch('https://raw.githubusercontent.com/mitre-atlas/atlas-data/main/data/software.yaml', { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return [];
+    const yaml = await res.text();
+    const out: MaliciousPackageRecord[] = [], today = new Date().toISOString().slice(0, 10);
+    for (const block of yaml.split(/\n-\s+id:\s*/).slice(1)) {
+      const id = block.split(/\r?\n/)[0]?.trim() ?? '';
+      const name = block.match(/\n\s+name:\s*['"]?([^\n'"]+)/)?.[1]?.trim() ?? '';
+      const desc = block.match(/\n\s+description:\s*[|>]?\s*\n?\s*([^\n]+)/)?.[1]?.trim() ?? '';
+      if (!id.startsWith('AML.S') || !name) continue;
+      const slug = name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-|-$/g, '');
+      if (!slug) continue;
+      out.push({ name: slug, ecosystem: 'mcp', versions: ['*'], severity: 'high', summary: `MITRE ATLAS ${id} (${name}): ${desc || 'Tracked adversarial AI/agent software.'}`.slice(0, 220), firstSeen: today, references: [`https://atlas.mitre.org/software/${id}`] });
+      if (out.length >= 30) break;
+    }
+    return out;
+  } catch { return []; }
+}
+
 async function main() {
   const root = process.cwd();
   const curated = JSON.parse(await readFile(resolve(root, 'intel/curated-threats.json'), 'utf8')) as CuratedInput;
   const kevIds = await fetchKevIds();
-  const [osvCves, ghsa, urlhausDomains] = await Promise.all([fetchOsvCves(kevIds), fetchGhsaAndMalware(kevIds), fetchUrlhausDomains()]);
+  const [osvCves, ghsa, urlhausDomains, threatFoxDomains, atlasSoftware] = await Promise.all([
+    fetchOsvCves(kevIds), fetchGhsaAndMalware(kevIds), fetchUrlhausDomains(), fetchThreatFoxDomains(), fetchMitreAtlasSoftware(),
+  ]);
 
   const seenCves = new Set<string>(), cves: CveRecord[] = [];
   for (const c of [...curated.cves.map((x) => ({ ...x, cisaKev: x.cisaKev || kevIds.has(x.id) })), ...osvCves, ...ghsa.cves]) {
@@ -149,17 +191,27 @@ async function main() {
   const epssCount = await enrichWithEpss(cves);
 
   const seenPkgs = new Set(curated.maliciousPackages.map((p) => `${p.ecosystem}:${p.name.toLowerCase()}`));
-  const maliciousPackages = [...curated.maliciousPackages, ...ghsa.malware.filter((m) => !seenPkgs.has(`${m.ecosystem}:${m.name.toLowerCase()}`))];
+  const maliciousPackages = [...curated.maliciousPackages];
+  for (const m of [...ghsa.malware, ...atlasSoftware]) {
+    const k = `${m.ecosystem}:${m.name.toLowerCase()}`;
+    if (!seenPkgs.has(k)) { seenPkgs.add(k); maliciousPackages.push(m); }
+  }
   const seenDoms = new Set(curated.maliciousDomains.map((d) => d.domain.toLowerCase()));
-  const maliciousDomains = [...curated.maliciousDomains, ...urlhausDomains.filter((d) => !seenDoms.has(d.domain.toLowerCase()))];
+  const maliciousDomains = [...curated.maliciousDomains];
+  for (const d of [...urlhausDomains, ...threatFoxDomains]) {
+    const k = d.domain.toLowerCase();
+    if (!seenDoms.has(k)) { seenDoms.add(k); maliciousDomains.push(d); }
+  }
 
   const sources = Array.from(new Set([
     ...curated.sources,
     ...(osvCves.length ? ['OSV.dev Live MCP/AI CVE Feed (npm + PyPI)'] : []),
     ...(ghsa.cves.length ? ['GitHub Security Advisories (GHSA MCP/AI)'] : []),
     ...(ghsa.malware.length ? ['OpenSSF Malicious Packages (GHSA Malware)'] : []),
+    ...(atlasSoftware.length ? ['MITRE ATLAS Offensive AI Software (atlas-data)'] : []),
     ...(epssCount ? ['FIRST.org EPSS Exploit Prediction Scoring'] : []),
     ...(urlhausDomains.length ? ['Abuse.ch URLhaus Live Malware/C2 Hosts'] : []),
+    ...(threatFoxDomains.length ? ['Abuse.ch ThreatFox Recent C2 Domains'] : []),
   ]));
 
   const now = new Date();
