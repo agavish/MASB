@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://www.npmjs.com/package/masb-cli"><img src="https://img.shields.io/npm/v/masb-cli?style=flat-square&label=npm&labelColor=18181D&color=FF4D00" alt="npm version" /></a>
   <a href="https://github.com/agavish/MASB/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-09090B?style=flat-square&labelColor=18181D&color=00E599" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Edge_Latency-~0.02ms-09090B?style=flat-square&labelColor=18181D&color=FF4D00" alt="Edge Latency" />
   <img src="https://img.shields.io/badge/Threat_Intel-OSV.dev_%2B_GHSA_%2B_EPSS_%2B_CISA_KEV_%2B_URLhaus-09090B?style=flat-square&labelColor=18181D&color=F4F4F0" alt="Threat Intel" />
@@ -36,9 +37,9 @@
 ### 1. Audit your local MCP setup right now (npm or Homebrew — zero deploy)
 ```bash
 # npm (1-liner)
-npx masb scan                                    # Scans local mcp.json & SKILL.md for CVEs, secrets & poisoning
-npx masb wrap --proxy https://masb.yourdomain.ai # Rewrites configs to route through MASB (auto-backup)
-npx masb stdio -- npx @modelcontextprotocol/server-filesystem .  # Protect local stdio MCPs inline
+npx masb-cli scan                                    # Scans local mcp.json & SKILL.md for CVEs, secrets & poisoning
+npx masb-cli wrap --proxy https://masb.yourdomain.ai # Rewrites configs to route through MASB (auto-backup)
+npx masb-cli stdio -- npx @modelcontextprotocol/server-filesystem .  # Protect local stdio MCPs inline
 
 # Homebrew (macOS / Linux)
 brew tap agavish/masb https://github.com/agavish/MASB && brew install masb
@@ -48,13 +49,13 @@ brew tap agavish/masb https://github.com/agavish/MASB && brew install masb
 
 * **Cloudflare Workers (Recommended — 1 command):**
   ```bash
-  npx masb deploy --cf masb.yourdomain.ai        # Omit domain for *.workers.dev
+  npx masb-cli deploy --cf masb.yourdomain.ai        # Omit domain for *.workers.dev
   ```
   *Auto-binds `SHIELD_KV`, provisions fail-closed secrets, discovers &amp; risk-ranks local MCPs, and runs a live smoke test.*
 
 * **Vercel Edge:**
   ```bash
-  npx masb deploy --vercel                       # Pair with Upstash Redis / Vercel KV for multi-region state
+  npx masb-cli deploy --vercel                       # Pair with Upstash Redis / Vercel KV for multi-region state
   ```
 
 * **Docker / GitHub Container Registry (AWS · GCP · Azure · Kubernetes):**

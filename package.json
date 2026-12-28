@@ -1,5 +1,5 @@
 {
-  "name": "masb",
+  "name": "masb-cli",
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
@@ -33,7 +33,8 @@
     "tsconfig.json"
   ],
   "bin": {
-    "masb": "dist/cli.mjs"
+    "masb": "dist/cli.mjs",
+    "masb-cli": "dist/cli.mjs"
   },
   "scripts": {
     "start": "node --experimental-strip-types src/adapters/node.ts",
