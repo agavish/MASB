@@ -1477,7 +1477,7 @@ export function renderAdminHtml(): string {
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
             <div>
               <strong>Zero-Config Auto-Discovery Active</strong>
-              <div class="sub">Route any HTTPS MCP server via <code>\${esc(location.origin)}/mcp?target=https://...</code> (with <code>X-MCP-Shield-Key</code>) or run <code>npm run setup:sync</code> — new MCP servers and LLM clients are auto-discovered in safe <strong>Dry-Run</strong> mode and ranked by risk automatically.</div>
+              <div class="sub">Route any HTTPS MCP server via <code>\${esc(location.origin)}/mcp?target=https://...</code> (with <code>X-MASB-Key</code>) or run <code>npm run setup:sync</code> — new MCP servers and LLM clients are auto-discovered in safe <strong>Dry-Run</strong> mode and ranked by risk automatically.</div>
             </div>
             <span class="pill blue">HTTP HANDSHAKE SNIFFING ON</span>
           </div>
@@ -1490,6 +1490,9 @@ export function renderAdminHtml(): string {
             <tbody>
               \${sortedUpstreams.map(u => {
                 const rank = rankById.get(u.id);
+                const pkgLabel = (u.packageName || u.discoveredServerName)
+                  ? (esc(u.packageName || u.discoveredServerName) + '@' + esc(u.packageVersion || u.discoveredServerVersion || '*') + ' · dev: ' + esc(u.developer || 'unknown'))
+                  : ('Remote HTTP MCP · ' + (u.developer ? ('dev: ' + esc(u.developer)) : 'awaiting handshake'));
                 return \`
                   <tr>
                     <td>\${rank ? pillForRisk(rank.riskLevel, rank.riskScore) : '<span class="pill">—</span>'}</td>
@@ -1500,13 +1503,15 @@ export function renderAdminHtml(): string {
                     <td>\${u.mode === 'enforce' ? '<span class="pill green">ENFORCED</span>' : '<span class="pill amber">DRY-RUN</span>'}</td>
                     <td class="mono">
                       \${esc(u.url)}
-                      <div style="color:var(--muted);">\${esc(u.packageName || u.discoveredServerName || '—')}@\${esc(u.packageVersion || u.discoveredServerVersion || '*')} · dev: \${esc(u.developer || 'unknown')}</div>
-                      \${(u.discoveredClients && u.discoveredClients.length) ? '<div style="color:var(--cyan);font-size:11px;">Agents: ' + esc(u.discoveredClients.join(', ')) + '</div>' : ''}
+                      <div style="color:var(--muted);">\${pkgLabel}</div>
+                      \${(u.discoveredClients && u.discoveredClients.length) ? '<div style="color:var(--accent);font-size:11px;">Agents: ' + esc(u.discoveredClients.join(', ')) + '</div>' : ''}
                     </td>
-                    <td style="display:flex;gap:6px;flex-wrap:wrap;">
-                      <button class="btn sm" data-action="set-mode" data-id="\${esc(u.id)}" data-mode="\${u.mode === 'enforce' ? 'dry_run' : 'enforce'}">\${u.mode === 'enforce' ? 'Dry-Run' : 'Enforce'}</button>
-                      <button class="btn sm" data-action="copy-mcp" data-id="\${esc(u.id)}">Copy Config</button>
-                      <button class="btn danger sm" data-action="delete-upstream" data-id="\${esc(u.id)}">Remove</button>
+                    <td>
+                      <div style="display:flex;gap:6px;flex-wrap:nowrap;align-items:center;">
+                        <button class="btn sm" data-action="set-mode" data-id="\${esc(u.id)}" data-mode="\${u.mode === 'enforce' ? 'dry_run' : 'enforce'}">\${u.mode === 'enforce' ? 'Dry-Run' : 'Enforce'}</button>
+                        <button class="btn sm" data-action="copy-mcp" data-id="\${esc(u.id)}">Copy Config</button>
+                        <button class="btn danger sm" data-action="delete-upstream" data-id="\${esc(u.id)}">Remove</button>
+                      </div>
                     </td>
                   </tr>
                 \`;
@@ -1557,9 +1562,11 @@ export function renderAdminHtml(): string {
                     <td class="mono">\${esc(pin.sha256.slice(0, 16))}…</td>
                     <td class="mono">\${esc(pin.toolNames.length)} tools</td>
                     <td>\${pin.driftCount > 0 ? '<span class="pill red">' + esc(pin.driftCount) + ' DRIFT</span>' : '<span class="pill green">CLEAN</span>'}</td>
-                    <td style="display:flex;gap:6px;flex-wrap:wrap;">
-                      \${pin.driftCount > 0 ? '<button class="btn sm primary" data-action="inspect-pin-diff" data-id="' + esc(pin.upstreamId) + '">Inspect Diff</button>' : ''}
-                      <button class="btn sm" data-action="repin" data-id="\${esc(pin.upstreamId)}" data-hash="\${esc(pin.sha256.slice(0, 12))}">Re-Pin</button>
+                    <td>
+                      <div style="display:flex;gap:6px;flex-wrap:nowrap;align-items:center;">
+                        \${pin.driftCount > 0 ? '<button class="btn sm primary" data-action="inspect-pin-diff" data-id="' + esc(pin.upstreamId) + '">Inspect Diff</button>' : ''}
+                        <button class="btn sm" data-action="repin" data-id="\${esc(pin.upstreamId)}" data-hash="\${esc(pin.sha256.slice(0, 12))}">Re-Pin</button>
+                      </div>
                     </td>
                   </tr>
                 \`).join('')}
