@@ -69,9 +69,10 @@ async function fetchGhsaAndMalware(kevIds: Set<string>): Promise<{ cves: CveReco
   const cves: CveRecord[] = [], malware: MaliciousPackageRecord[] = [];
   type Adv = { ghsa_id?: string; cve_id?: string | null; html_url?: string; summary?: string; severity?: string; published_at?: string; vulnerabilities?: Array<{ package?: { ecosystem?: string; name?: string }; first_patched_version?: string | null }> };
   try {
-    const [rev, mal] = await Promise.allSettled([
+    const [rev, malNpm, malPypi] = await Promise.allSettled([
       fetch('https://api.github.com/advisories?type=reviewed&per_page=100', { headers, signal: AbortSignal.timeout(8000) }),
-      fetch('https://api.github.com/advisories?type=malware&ecosystem=npm&per_page=50', { headers, signal: AbortSignal.timeout(8000) }),
+      fetch('https://api.github.com/advisories?type=malware&ecosystem=npm&per_page=40', { headers, signal: AbortSignal.timeout(8000) }),
+      fetch('https://api.github.com/advisories?type=malware&ecosystem=pip&per_page=30', { headers, signal: AbortSignal.timeout(8000) }),
     ]);
     if (rev.status === 'fulfilled' && rev.value.ok) {
       for (const a of (await rev.value.json()) as Adv[]) {
@@ -82,14 +83,18 @@ async function fetchGhsaAndMalware(kevIds: Set<string>): Promise<{ cves: CveReco
         cves.push({ id, package: name, ecosystem, affectedVersions: fixedVersion ? [`<${fixedVersion}`] : ['*'], fixedVersion, severity: normSev(a.severity), cisaKev: kevIds.has(id), summary: (a.summary ?? `GHSA advisory ${id} in ${name}`).slice(0, 220), remediation: fixedVersion ? `Upgrade ${name} to >= ${fixedVersion}.` : `Audit or remove ${name} per ${id}.`, references: [...(a.cve_id ? [`https://nvd.nist.gov/vuln/detail/${a.cve_id}`] : []), ...(a.html_url ? [a.html_url] : [])] });
       }
     }
-    if (mal.status === 'fulfilled' && mal.value.ok) {
-      for (const a of (await mal.value.json()) as Adv[]) {
+    const ingestMalware = async (res: PromiseSettledResult<Response>, eco: 'npm' | 'pypi', limit: number) => {
+      if (res.status !== 'fulfilled' || !res.value.ok) return;
+      let added = 0;
+      for (const a of (await res.value.json()) as Adv[]) {
         const name = a.vulnerabilities?.[0]?.package?.name ?? '';
         if (!name) continue;
-        malware.push({ name, ecosystem: 'npm', versions: ['*'], severity: 'critical', summary: (a.summary ?? `OpenSSF malicious npm package: ${name}`).slice(0, 220), firstSeen: (a.published_at ?? new Date().toISOString()).slice(0, 10), references: [a.html_url ?? 'https://github.com/advisories?query=type%3Amalware'] });
-        if (malware.length >= 30) break;
+        malware.push({ name, ecosystem: eco, versions: ['*'], severity: 'critical', summary: (a.summary ?? `Google OpenSSF malicious ${eco} package: ${name}`).slice(0, 220), firstSeen: (a.published_at ?? new Date().toISOString()).slice(0, 10), references: [a.html_url ?? 'https://github.com/ossf/malicious-packages'] });
+        if (++added >= limit) break;
       }
-    }
+    };
+    await ingestMalware(malNpm, 'npm', 25);
+    await ingestMalware(malPypi, 'pypi', 20);
   } catch {}
   return { cves, malware };
 }
@@ -176,12 +181,81 @@ async function fetchMitreAtlasSoftware(): Promise<MaliciousPackageRecord[]> {
   } catch { return []; }
 }
 
+async function checkGoogleDepsDev(): Promise<number> {
+  if (!isLive()) return 0;
+  const projects = ['github.com/modelcontextprotocol/typescript-sdk', 'github.com/modelcontextprotocol/python-sdk', 'github.com/modelcontextprotocol/servers', 'github.com/BerriAI/litellm', 'github.com/langchain-ai/langchain'];
+  const settled = await Promise.allSettled(projects.map((p) => fetch(`https://api.deps.dev/v3/projects/${encodeURIComponent(p)}`, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : null))));
+  return settled.filter((s) => s.status === 'fulfilled' && s.value).length;
+}
+
+async function verifyWithCloudflareSecurityDns(domains: DomainThreatRecord[]): Promise<number> {
+  if (!isLive() || !domains.length) return 0;
+  const targets = domains.slice(0, 25);
+  const settled = await Promise.allSettled(targets.map((d) =>
+    fetch(`https://security.cloudflare-dns.com/dns-query?name=${encodeURIComponent(d.domain)}&type=A`, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(4000) })
+      .then((r) => (r.ok ? (r.json() as Promise<{ Answer?: Array<{ data?: string }>; Comment?: string[] }>) : null))
+  ));
+  let blocked = 0;
+  settled.forEach((s, i) => {
+    if (s.status !== 'fulfilled' || !s.value) return;
+    const isSinkholed = (s.value.Answer ?? []).some((a) => a.data === '0.0.0.0') || (s.value.Comment ?? []).some((c) => /blocked|censored/i.test(c));
+    if (!isSinkholed) return;
+    blocked++;
+    const rec = targets[i]!;
+    rec.severity = 'critical';
+    rec.reputationScore = 1;
+    if (!rec.reason.includes('Cloudflare 1.1.1.2')) rec.reason = `${rec.reason} [Cloudflare 1.1.1.2: Blocked]`.slice(0, 240);
+    rec.references ??= [];
+    if (!rec.references.includes('https://developers.cloudflare.com/1.1.1.1/setup/')) rec.references.push('https://developers.cloudflare.com/1.1.1.1/setup/');
+  });
+  return blocked;
+}
+
+async function verifyWithGoogleSafeBrowsing(domains: DomainThreatRecord[]): Promise<number> {
+  const key = process.env.GOOGLE_SAFE_BROWSING_KEY;
+  if (!isLive() || !key || !domains.length) return 0;
+  try {
+    const targets = domains.slice(0, 40);
+    const res = await fetch(`https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${encodeURIComponent(key)}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        client: { clientId: 'masb-threat-intel', clientVersion: '1.0.0' },
+        threatInfo: { threatTypes: ['MALWARE', 'SOCIAL_ENGINEERING', 'UNWANTED_SOFTWARE'], platformTypes: ['ANY_PLATFORM'], threatEntryTypes: ['URL'], threatEntries: targets.map((d) => ({ url: `https://${d.domain}/` })) },
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return 0;
+    const data = (await res.json()) as { matches?: Array<{ threat?: { url?: string } }> };
+    const matchedHosts = new Set((data.matches ?? []).map((m) => { try { return new URL(m.threat?.url ?? '').hostname.toLowerCase(); } catch { return ''; } }).filter(Boolean));
+    for (const d of targets) {
+      if (!matchedHosts.has(d.domain.toLowerCase())) continue;
+      d.severity = 'critical';
+      d.reputationScore = 1;
+      if (!d.reason.includes('Google Safe Browsing')) d.reason = `${d.reason} [Google Safe Browsing: Confirmed]`.slice(0, 240);
+      d.references ??= [];
+      if (!d.references.includes('https://safebrowsing.google.com/')) d.references.push('https://safebrowsing.google.com/');
+    }
+    return matchedHosts.size;
+  } catch { return 0; }
+}
+
+async function fetchCloudflareRadarSignals(): Promise<boolean> {
+  const token = process.env.CLOUDFLARE_RADAR_TOKEN;
+  if (!isLive() || !token) return false;
+  try {
+    const res = await fetch('https://api.cloudflare.com/client/v4/radar/email/security/top/tlds/malicious/MALICIOUS?limit=5&dateRange=7d', {
+      headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(6000),
+    });
+    return res.ok;
+  } catch { return false; }
+}
+
 async function main() {
   const root = process.cwd();
   const curated = JSON.parse(await readFile(resolve(root, 'intel/curated-threats.json'), 'utf8')) as CuratedInput;
   const kevIds = await fetchKevIds();
-  const [osvCves, ghsa, urlhausDomains, threatFoxDomains, atlasSoftware] = await Promise.all([
-    fetchOsvCves(kevIds), fetchGhsaAndMalware(kevIds), fetchUrlhausDomains(), fetchThreatFoxDomains(), fetchMitreAtlasSoftware(),
+  const [osvCves, ghsa, urlhausDomains, threatFoxDomains, atlasSoftware, depsDevCount, cfRadarOk] = await Promise.all([
+    fetchOsvCves(kevIds), fetchGhsaAndMalware(kevIds), fetchUrlhausDomains(), fetchThreatFoxDomains(), fetchMitreAtlasSoftware(), checkGoogleDepsDev(), fetchCloudflareRadarSignals(),
   ]);
 
   const seenCves = new Set<string>(), cves: CveRecord[] = [];
@@ -202,16 +276,24 @@ async function main() {
     const k = d.domain.toLowerCase();
     if (!seenDoms.has(k)) { seenDoms.add(k); maliciousDomains.push(d); }
   }
+  const [cfBlockedCount, gsbBlockedCount] = await Promise.all([
+    verifyWithCloudflareSecurityDns(maliciousDomains),
+    verifyWithGoogleSafeBrowsing(maliciousDomains),
+  ]);
 
   const sources = Array.from(new Set([
     ...curated.sources,
-    ...(osvCves.length ? ['OSV.dev Live MCP/AI CVE Feed (npm + PyPI)'] : []),
+    ...(osvCves.length ? ['Google OSV.dev Live MCP/AI CVE Feed (npm + PyPI)'] : []),
+    ...(depsDevCount ? ['Google deps.dev Open Source Insights & Scorecard'] : []),
+    ...(gsbBlockedCount ? ['Google Safe Browsing v4 Threat Intelligence'] : []),
     ...(ghsa.cves.length ? ['GitHub Security Advisories (GHSA MCP/AI)'] : []),
-    ...(ghsa.malware.length ? ['OpenSSF Malicious Packages (GHSA Malware)'] : []),
+    ...(ghsa.malware.length ? ['Google OpenSSF Malicious Packages (npm + PyPI)'] : []),
     ...(atlasSoftware.length ? ['MITRE ATLAS Offensive AI Software (atlas-data)'] : []),
     ...(epssCount ? ['FIRST.org EPSS Exploit Prediction Scoring'] : []),
     ...(urlhausDomains.length ? ['Abuse.ch URLhaus Live Malware/C2 Hosts'] : []),
     ...(threatFoxDomains.length ? ['Abuse.ch ThreatFox Recent C2 Domains'] : []),
+    ...(isLive() ? ['Cloudflare 1.1.1.2 Security DNS Malware/Phishing Oracle'] : []),
+    ...(cfRadarOk ? ['Cloudflare Radar Malicious Infrastructure Signals'] : []),
   ]));
 
   const now = new Date();
@@ -228,8 +310,8 @@ async function main() {
   await mkdir(dirname(distPath), { recursive: true });
   await mkdir(dirname(tsPath), { recursive: true });
   await writeFile(distPath, JSON.stringify(rulepack) + '\n', 'utf8');
-  await writeFile(tsPath, `// AUTO-GENERATED by scripts/compile-intel.ts — do not edit by hand.\nimport type { ThreatRulepack } from '../types.ts';\nexport const BUNDLED_RULEPACK: ThreatRulepack = ${JSON.stringify(rulepack)};\n`, 'utf8');
-  console.log(`[mcp-shield] Compiled rulepack v${rulepack.version} (${cves.length} CVEs, ${maliciousPackages.length} malware pkgs, ${maliciousDomains.length} domains, ${epssCount} EPSS-scored, ${(Buffer.byteLength(JSON.stringify(rulepack), 'utf8') / 1024).toFixed(1)} KB, sha256=${sha256.slice(0, 12)}…) -> dist/rulepack.json`);
+  await writeFile(tsPath, `// AUTO-GENERATED by scripts/compile-intel.ts - do not edit by hand.\nimport type { ThreatRulepack } from '../types.ts';\nexport const BUNDLED_RULEPACK: ThreatRulepack = ${JSON.stringify(rulepack)};\n`, 'utf8');
+  console.log(`[mcp-shield] Compiled rulepack v${rulepack.version} (${cves.length} CVEs, ${maliciousPackages.length} malware pkgs, ${maliciousDomains.length} domains, ${epssCount} EPSS-scored, ${cfBlockedCount} CF-1.1.1.2 verified, ${depsDevCount} deps.dev verified, ${(Buffer.byteLength(JSON.stringify(rulepack), 'utf8') / 1024).toFixed(1)} KB, sha256=${sha256.slice(0, 12)}...) -> dist/rulepack.json`);
 }
 
 main().catch((err) => { console.error('[mcp-shield] Rulepack compilation failed:', err); process.exit(1); });

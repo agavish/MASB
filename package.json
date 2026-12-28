@@ -1,6 +1,6 @@
 {
   "name": "masb-cli",
-  "version": "0.1.1",
+  "version": "0.1.3",
   "license": "MIT",
   "type": "module",
   "description": "MASB (MCP Access Security Broker): Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP on Cloudflare, Vercel & Docker.",
@@ -52,7 +52,7 @@
     "eval:owasp": "node --experimental-strip-types evals/owasp-llm.eval.ts",
     "eval:200": "node --experimental-strip-types evals/owasp-200-attacks.eval.ts",
     "typecheck": "tsc --noEmit",
-    "verify": "npm run typecheck && npm run intel:compile && npm test && npm run eval:owasp && npm run eval:200"
+    "verify": "npm run typecheck && npm run intel:compile && npm run build:cli && npm test && npm run eval:owasp && npm run eval:200"
   },
   "dependencies": {
     "hono": "^4.6.14"

@@ -275,7 +275,7 @@ testAttackResult: null,
 configAuditResult: null,
 configAuditInput: '',
 setupClient: 'claude',
-setupDismissed: sessionStorage.getItem('gwm_setup_dismissed') === '1',
+setupDismissed: sessionStorage.getItem('masb_setup_dismissed') === '1',
 auditFilter: 'all',
 auditAgent: 'all',
 auditSearch: '',
@@ -1292,7 +1292,7 @@ openEventDrawer(btn.dataset.eventId);
 openPinDiffDrawer(btn.dataset.id);
 } else if (action === 'dismiss-setup') {
 state.setupDismissed = true;
-sessionStorage.setItem('gwm_setup_dismissed', '1');
+sessionStorage.setItem('masb_setup_dismissed', '1');
 renderOverview();
 } else if (action === 'pick-client') {
 state.setupClient = btn.dataset.client;

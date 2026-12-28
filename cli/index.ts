@@ -5,26 +5,34 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { runAuthWizard } from './auth.ts';
 import { runRedTeam } from './redteam.ts';
-import { scanTargets } from './scan.ts';
+import { DEFAULT_MCP_CONFIG_PATHS, scanTargets } from './scan.ts';
 import { runStdioShim } from './stdio.ts';
 import { discoverAndRankLocalMcps, syncToFirewall } from './sync.ts';
 import { wrapMcpConfigFile } from './wrap.ts';
 
 const PKG_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const CLI_VERSION = (() => {
+  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.1.3'; }
+  catch { return '0.1.3'; }
+})();
 
 const printHelp = () => console.log(`
-  MASB: MCP Access Security Broker (Trust No Tool)
+  MASB v${CLI_VERSION}: MCP Access Security Broker (Trust No Tool)
 
   Usage:
-    masb deploy cloudflare [--domain masb.yourdomain.ai]   Deploy to Cloudflare Workers (auto-login, KV, secrets)
-    masb deploy vercel [--temporary]                       Deploy to Vercel Edge
+    masb deploy --cf [masb.yourdomain.ai] [--auth <prov>]  Deploy to Cloudflare Workers (interactive auth + KV + secrets)
+    masb deploy --vercel [--temporary] [--auth <prov>]     Deploy to Vercel Edge (interactive auth + secrets)
+    masb auth [--cf|--vercel|--print] [--domain <host>]    Interactive SSO setup (GitHub, Google, CF Access, Okta, Entra, OIDC)
     masb scan [--path <dir|file>] [--json]                 Audit local mcp.json & SKILL.md files
     masb redteam [--url <https://...>] [--key <KEY>]       Run 10/10 OWASP LLM Top 10 red-team scorecard
     masb sync [--url <https://...>] [--token <TOKEN>]      Auto-discover, risk-rank & sync local MCPs
-    masb wrap <mcp.json> --url <https://...> --key <KEY>   Wrap remote MCPs with MASB (creates .masb.bak)
+    masb wrap [mcp.json] --proxy <URL> [--key <KEY>]       Wrap remote MCPs with MASB (creates .masb.bak)
     masb stdio [--dry-run] -- <cmd> [args...]              Run a local stdio MCP behind the MASB airlock
-    masb --help                                            Show this help
+    masb --version | --help                                Show version or help
 `);
 
 const run = (cmd: string, args: string[], cwd: string, capture = false, input?: string) =>
@@ -51,8 +59,9 @@ async function smokeTest(baseUrl: string, rawProxyKey: string) {
   } catch { console.log('  Custom domain DNS/TLS still propagating; open /admin in ~15 seconds.'); }
 }
 
-async function deployCloudflare(domain?: string) {
+async function deployCloudflare(domain?: string, authProvider?: string, nonInteractive = false) {
   console.log('\n  MASB: Zero-Clone Cloudflare Workers Deploy\n  ------------------------------------------');
+  const auth = await runAuthWizard({ domain, provider: authProvider, nonInteractive });
   const stage = stagePackageDir();
   try {
     if (run('npx', ['wrangler', 'whoami'], stage, true).status !== 0) { console.log('-> Opening Cloudflare OAuth login...'); run('npx', ['wrangler', 'login'], stage); }
@@ -69,33 +78,72 @@ async function deployCloudflare(domain?: string) {
     const dep = run('npx', ['wrangler', 'deploy'], stage);
     if (dep.status !== 0) process.exit(dep.status ?? 1);
 
-    const adminSecret = process.env.ADMIN_TOKEN ?? `gwm_adm_${randomBytes(20).toString('hex')}`;
-    const rawProxyKey = `gwm_prx_${randomBytes(20).toString('hex')}`;
-    run('npx', ['wrangler', 'secret', 'put', 'ADMIN_TOKEN'], stage, true, adminSecret);
-    run('npx', ['wrangler', 'secret', 'put', 'PROXY_API_KEY'], stage, true, process.env.PROXY_API_KEY ?? `dev:${rawProxyKey}`);
+    const adminSecret = process.env.ADMIN_TOKEN ?? `masb_adm_${randomBytes(20).toString('hex')}`;
+    const rawProxyKey = `masb_prx_${randomBytes(20).toString('hex')}`;
+    const allSecrets: Record<string, string> = {
+      ADMIN_TOKEN: adminSecret,
+      PROXY_API_KEY: process.env.PROXY_API_KEY ?? `dev:${rawProxyKey}`,
+      ...auth.secrets,
+    };
+    console.log(`-> Uploading ${Object.keys(allSecrets).length} encrypted Worker secret(s)...`);
+    for (const [k, v] of Object.entries(allSecrets)) {
+      run('npx', ['wrangler', 'secret', 'put', k], stage, true, v);
+    }
     if (domain) await smokeTest(`https://${domain}`, rawProxyKey);
-    console.log(`\n  MASB IS LIVE\n  ${domain ? `Admin Panel:   https://${domain}/admin\n  ` : ''}ADMIN_TOKEN:   ${adminSecret}\n  PROXY_API_KEY: ${rawProxyKey}\n`);
+    console.log(`\n  MASB IS LIVE\n  ${domain ? `Admin Panel:   https://${domain}/admin\n  ` : ''}Auth Method:   ${auth.summary}\n  ADMIN_TOKEN:   ${adminSecret}\n  PROXY_API_KEY: ${rawProxyKey}\n`);
   } finally { rmSync(stage, { recursive: true, force: true }); }
 }
 
-async function deployVercel(temporary: boolean) {
+async function deployVercel(temporary: boolean, authProvider?: string, nonInteractive = false) {
   console.log('\n  MASB: Zero-Clone Vercel Edge Deploy\n  -----------------------------------');
+  const auth = await runAuthWizard({ provider: authProvider, nonInteractive });
   const stage = stagePackageDir();
   try {
     if (!temporary && run('npx', ['vercel', 'whoami'], stage, true).status !== 0) { console.log('-> Opening Vercel login...'); run('npx', ['vercel', 'login'], stage); }
-    const adminSecret = process.env.ADMIN_TOKEN ?? `gwm_adm_${randomBytes(20).toString('hex')}`;
-    const rawProxyKey = `gwm_prx_${randomBytes(20).toString('hex')}`;
-    const cronTok = process.env.CRON_SECRET ?? `gwm_crn_${randomBytes(16).toString('hex')}`;
-    const args = [...(temporary ? ['vercel', 'deploy', '--temporary', '--yes'] : ['vercel', '--prod', '--yes']), '-e', `ADMIN_TOKEN=${adminSecret}`, '-e', `PROXY_API_KEY=${process.env.PROXY_API_KEY ?? `dev:${rawProxyKey}`}`, '-e', `CRON_SECRET=${cronTok}`];
+    const adminSecret = process.env.ADMIN_TOKEN ?? `masb_adm_${randomBytes(20).toString('hex')}`;
+    const rawProxyKey = `masb_prx_${randomBytes(20).toString('hex')}`;
+    const cronTok = process.env.CRON_SECRET ?? `masb_crn_${randomBytes(16).toString('hex')}`;
+    const envFlags: string[] = [
+      '-e', `ADMIN_TOKEN=${adminSecret}`,
+      '-e', `PROXY_API_KEY=${process.env.PROXY_API_KEY ?? `dev:${rawProxyKey}`}`,
+      '-e', `CRON_SECRET=${cronTok}`,
+      ...Object.entries(auth.secrets).flatMap(([k, v]) => ['-e', `${k}=${v}`]),
+    ];
+    const args = [...(temporary ? ['vercel', 'deploy', '--temporary', '--yes'] : ['vercel', '--prod', '--yes']), ...envFlags];
     const dep = run('npx', args, stage);
     if (dep.status !== 0) process.exit(dep.status ?? 1);
-    console.log(`\n  MASB IS LIVE ON VERCEL EDGE\n  ADMIN_TOKEN:   ${adminSecret}\n  PROXY_API_KEY: ${rawProxyKey}\n`);
+    console.log(`\n  MASB IS LIVE ON VERCEL EDGE\n  Auth Method:   ${auth.summary}\n  ADMIN_TOKEN:   ${adminSecret}\n  PROXY_API_KEY: ${rawProxyKey}\n`);
   } finally { rmSync(stage, { recursive: true, force: true }); }
+}
+
+async function configureAuth(opts: { target: 'cf' | 'vercel' | 'print'; domain?: string; provider?: string; nonInteractive?: boolean; dryRun?: boolean }) {
+  const auth = await runAuthWizard({ domain: opts.domain, provider: opts.provider, nonInteractive: opts.nonInteractive, dryRun: opts.dryRun });
+  if (opts.dryRun) { console.log(`  ${auth.summary} (target: ${opts.target})`); return; }
+  const entries = Object.entries(auth.secrets);
+  if (!entries.length) { console.log(`  ${auth.summary}`); return; }
+  if (opts.target === 'cf') {
+    const stage = stagePackageDir();
+    try {
+      if (run('npx', ['wrangler', 'whoami'], stage, true).status !== 0) run('npx', ['wrangler', 'login'], stage);
+      console.log(`-> Uploading ${entries.length} auth secret(s) to Cloudflare Worker "masb"...`);
+      for (const [k, v] of entries) run('npx', ['wrangler', 'secret', 'put', k], stage, true, v);
+      console.log(`  OK: ${auth.summary}. Open ${opts.domain ? `https://${opts.domain}/admin` : 'your MASB /admin URL'} to sign in.\n`);
+    } finally { rmSync(stage, { recursive: true, force: true }); }
+  } else if (opts.target === 'vercel') {
+    console.log('-> Add these secrets to your Vercel project (Production):');
+    for (const [k, v] of entries) console.log(`  printf %s '${v.replace(/'/g, "'\\''")}' | npx vercel env add ${k} production`);
+    console.log('');
+  } else {
+    console.log('# MASB Auth Environment Variables (Docker / Node / Self-Hosted):');
+    for (const [k, v] of entries) console.log(`export ${k}='${v.replace(/'/g, "'\\''")}'`);
+    console.log('');
+  }
 }
 
 async function main() {
   const args = process.argv.slice(2), cmd = args[0];
   const opt = (flag: string) => { const i = args.indexOf(flag); return i > -1 ? args[i + 1] : undefined; };
+  if (cmd === '--version' || cmd === '-v') { console.log(CLI_VERSION); return; }
   if (!cmd || cmd === '--help' || cmd === '-h') { printHelp(); return; }
 
   if (cmd === 'scan') {
@@ -142,10 +190,17 @@ async function main() {
   }
 
   if (cmd === 'wrap') {
-    const file = args[1], url = opt('--url'), key = opt('--key');
-    if (!file || !url || !key) { console.error('Usage: masb wrap <mcp.json> --url https://masb.yourdomain.ai --key <PROXY_API_KEY> [--dry-run]'); process.exit(1); }
-    const res = wrapMcpConfigFile(file, url, key, args.includes('--dry-run'));
-    console.log(`  Wrapped ${res.wrappedCount} MCP server(s) in ${res.filePath}${res.backupPath ? ` (backup: ${res.backupPath})` : ' (dry-run)'}`);
+    const explicitFile = args[1] && !args[1].startsWith('-') ? args[1] : undefined;
+    const url = opt('--url') ?? opt('--proxy');
+    const key = opt('--key') ?? process.env.PROXY_API_KEY ?? '<YOUR_PROXY_API_KEY>';
+    const dryRun = args.includes('--dry-run');
+    if (!url) { console.error('Usage: masb wrap [mcp.json] --proxy https://masb.yourdomain.ai [--key <PROXY_API_KEY>] [--dry-run]'); process.exit(1); }
+    const targets = explicitFile ? [explicitFile] : DEFAULT_MCP_CONFIG_PATHS(homedir(), process.cwd()).filter((p) => existsSync(p));
+    if (!targets.length) { console.log('  No local mcp.json found. Pass an explicit file path: masb wrap ./mcp.json --proxy ' + url); return; }
+    for (const file of targets) {
+      const res = wrapMcpConfigFile(file, url, key, dryRun);
+      console.log(`  Wrapped ${res.wrappedCount} MCP server(s) in ${res.filePath}${res.backupPath ? ` (backup: ${res.backupPath})` : ' (dry-run)'}`);
+    }
     return;
   }
 
@@ -156,15 +211,27 @@ async function main() {
     return;
   }
 
+  if (cmd === 'auth') {
+    const target: 'cf' | 'vercel' | 'print' = args.includes('--vercel') || args.includes('vercel') ? 'vercel' : args.includes('--print') ? 'print' : 'cf';
+    const domain = opt('--domain') ?? args.slice(1).find((a) => !a.startsWith('-') && a !== 'cloudflare' && a !== 'cf' && a !== 'vercel' && a.includes('.'));
+    const provider = opt('--provider') ?? opt('--auth');
+    await configureAuth({ target, domain, provider, nonInteractive: args.includes('--non-interactive'), dryRun: args.includes('--dry-run') });
+    return;
+  }
+
   if (cmd === 'deploy') {
     const target = args[1];
+    const authProvider = opt('--auth') ?? opt('--provider');
+    const nonInteractive = args.includes('--non-interactive') || args.includes('--yes');
     if (target === 'cloudflare' || target === 'cf' || target === '--cf') {
-      const domain = opt('--domain') ?? (target === '--cf' && args[2] && !args[2].startsWith('-') ? args[2] : undefined);
-      await deployCloudflare(domain);
+      const domain = opt('--domain') ?? (args[2] && !args[2].startsWith('-') ? args[2] : undefined);
+      if (args.includes('--dry-run')) { console.log(`  [dry-run] Would deploy MASB to Cloudflare Workers${domain ? ` (custom domain: ${domain})` : ''}${authProvider ? ` (auth: ${authProvider})` : ''}`); return; }
+      await deployCloudflare(domain, authProvider, nonInteractive);
       return;
     }
     if (target === 'vercel' || target === '--vercel') {
-      await deployVercel(args.includes('--temporary'));
+      if (args.includes('--dry-run')) { console.log(`  [dry-run] Would deploy MASB to Vercel Edge${args.includes('--temporary') ? ' (temporary)' : ' (prod)'}${authProvider ? ` (auth: ${authProvider})` : ''}`); return; }
+      await deployVercel(args.includes('--temporary'), authProvider, nonInteractive);
       return;
     }
   }

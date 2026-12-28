@@ -12,9 +12,9 @@ if ! npx vercel whoami >/dev/null 2>&1; then
 fi
 
 # 2. Generate fail-closed secrets
-ADMIN_SECRET="${ADMIN_TOKEN:-$(node -e "console.log('gwm_adm_' + require('crypto').randomBytes(20).toString('hex'))")}"
-PROXY_SECRET="${PROXY_API_KEY:-dev:$(node -e "console.log('gwm_prx_' + require('crypto').randomBytes(20).toString('hex'))")}"
-CRON_TOK="${CRON_SECRET:-$(node -e "console.log('gwm_crn_' + require('crypto').randomBytes(16).toString('hex'))")}"
+ADMIN_SECRET="${ADMIN_TOKEN:-$(node -e "console.log('masb_adm_' + require('crypto').randomBytes(20).toString('hex'))")}"
+PROXY_SECRET="${PROXY_API_KEY:-dev:$(node -e "console.log('masb_prx_' + require('crypto').randomBytes(20).toString('hex'))")}"
+CRON_TOK="${CRON_SECRET:-$(node -e "console.log('masb_crn_' + require('crypto').randomBytes(16).toString('hex'))")}"
 RAW_PROXY_KEY="${PROXY_SECRET#*:}"
 
 echo "→ Linking & deploying to Vercel Edge..."

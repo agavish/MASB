@@ -22,8 +22,11 @@ export function renderLoginHtml(opts: LoginHtmlOptions): string {
     opts.googleEnabled && btn('/auth/google', '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F4F4F0" d="M21.35 11.1H12v2.92h5.35c-.23 1.5-1.74 4.4-5.35 4.4-3.22 0-5.85-2.67-5.85-5.92s2.63-5.92 5.85-5.92c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 4.03 14.55 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c5.2 0 8.65-3.65 8.65-8.8 0-.59-.06-1.04-.15-1.1Z"/></svg>', 'Continue with Google'),
   ].filter(Boolean).join('');
 
+  const ssoTip = !buttons && !opts.ssoOnly
+    ? '<div class="note" style="margin-top:14px;font-size:11.5px;">Want <strong>GitHub, Google, Okta, Microsoft, or Cloudflare Access</strong> sign-in? Run <code>npx masb-cli auth</code> to configure SSO in 60 seconds.</div>'
+    : '';
   const tokenForm = opts.tokenLoginEnabled && !opts.ssoOnly
-    ? `${buttons ? '<div class="divider"><span>OR BOOTSTRAP ADMIN KEY</span></div>' : ''}<form method="POST" action="/auth/login" autocomplete="off"><label for="token">Admin Bootstrap Key</label><input id="token" name="token" type="password" required autocomplete="current-password" placeholder="Enter ADMIN_TOKEN to start an HttpOnly session" autofocus /><button type="submit" class="primary-btn">Sign In to MASB Control Plane</button></form>`
+    ? `${buttons ? '<div class="divider"><span>OR BOOTSTRAP ADMIN KEY</span></div>' : ''}<form method="POST" action="/auth/login" autocomplete="off"><label for="token">Admin Bootstrap Key</label><input id="token" name="token" type="password" required autocomplete="current-password" placeholder="Enter ADMIN_TOKEN to start an HttpOnly session" autofocus /><button type="submit" class="primary-btn">Sign In to MASB Control Plane</button></form>${ssoTip}`
     : !buttons ? '<div class="note">SSO-only mode is enabled. Authenticate through your configured Okta, Microsoft Entra ID, OIDC, or Cloudflare Access provider.</div>' : '';
 
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Sign In | MASB</title>

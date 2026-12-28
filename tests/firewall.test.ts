@@ -293,19 +293,19 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     });
     const validVercelOidcJwt = await signJwt({
       iss: 'https://oidc.vercel.com/myteam',
-      aud: 'great-wall-admin',
+      aud: 'masb-admin',
       email: 'adam@company.com',
       exp: nowSec + 300,
     });
     const wrongEmailJwt = await signJwt({
       iss: 'https://oidc.vercel.com/myteam',
-      aud: 'great-wall-admin',
+      aud: 'masb-admin',
       email: 'intruder@evil.com',
       exp: nowSec + 300,
     });
     const expiredJwt = await signJwt({
       iss: 'https://oidc.vercel.com/myteam',
-      aud: 'great-wall-admin',
+      aud: 'masb-admin',
       email: 'adam@company.com',
       exp: nowSec - 60,
     });
@@ -316,7 +316,7 @@ describe('MCP Shield Hardened Edge Firewall', () => {
       cfAccessTeamDomain: 'https://myteam.cloudflareaccess.com',
       cfAccessAud: 'cf-aud-123',
       oidcJwksUrl: 'https://oidc.vercel.com/myteam/.well-known/jwks.json',
-      oidcAudience: 'great-wall-admin',
+      oidcAudience: 'masb-admin',
       oidcIssuer: 'https://oidc.vercel.com/myteam',
       adminAllowedEmails: 'adam@company.com',
       proxyApiKey: 'adam-laptop:secret_adam, ci-runner:secret_ci',
@@ -1452,5 +1452,78 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     const rt = await runRedTeam();
     assert.equal(rt.passed, 10);
     assert.equal(rt.total, 10);
+  });
+
+  it('executes every documented masb-cli command and flag variant cleanly', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+
+    const cli = join(process.cwd(), 'dist/cli.mjs');
+    assert.ok(existsSync(cli), 'dist/cli.mjs must be built before running CLI contract test');
+    const run = (args: string[]) => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', timeout: 15_000 });
+
+    // 1. --version & --help
+    const ver = run(['--version']);
+    assert.equal(ver.status, 0);
+    assert.match(ver.stdout.trim(), /^\d+\.\d+\.\d+$/);
+
+    const help = run(['--help']);
+    assert.equal(help.status, 0);
+    for (const token of ['deploy --cf', 'deploy --vercel', 'scan', 'redteam', 'sync', 'wrap', 'stdio']) {
+      assert.ok(help.stdout.includes(token), `--help missing ${token}`);
+    }
+
+    // 2. scan --json
+    const scan = run(['scan', '--json']);
+    assert.equal(scan.status, 0);
+    assert.ok(typeof JSON.parse(scan.stdout) === 'object');
+
+    // 3. redteam --json (10/10 OWASP scorecard)
+    const rt = run(['redteam', '--json']);
+    assert.equal(rt.status, 0);
+    const rtJson = JSON.parse(rt.stdout) as { passed: number; total: number };
+    assert.equal(rtJson.passed, 10);
+    assert.equal(rtJson.total, 10);
+
+    // 4. sync --json
+    const sync = run(['sync', '--json']);
+    assert.equal(sync.status, 0);
+    assert.ok(typeof JSON.parse(sync.stdout) === 'object');
+
+    // 5. wrap (--proxy without --key AND --url with --key)
+    const dir = mkdtempSync(join(tmpdir(), 'masb-cli-test-'));
+    try {
+      const cfgPath = join(dir, 'mcp.json');
+      writeFileSync(cfgPath, JSON.stringify({ mcpServers: { gh: { url: 'https://api.githubcopilot.com/mcp/' } } }), 'utf8');
+      const wrap1 = run(['wrap', cfgPath, '--proxy', 'https://masb.yourdomain.ai']);
+      assert.equal(wrap1.status, 0, wrap1.stderr);
+      assert.ok(existsSync(`${cfgPath}.masb.bak`));
+      const wrapped = JSON.parse(readFileSync(cfgPath, 'utf8')) as { mcpServers: { gh: { url: string; headers: Record<string, string> } } };
+      assert.ok(wrapped.mcpServers.gh.url.startsWith('https://masb.yourdomain.ai/mcp?target='));
+      assert.ok(wrapped.mcpServers.gh.headers['X-MASB-Key']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+
+    // 6. deploy & auth variants (--cf, cloudflare, --vercel, vercel, auth) with --dry-run
+    for (const args of [
+      ['deploy', '--cf', 'masb.yourdomain.ai', '--dry-run'],
+      ['deploy', 'cloudflare', '--domain', 'masb.yourdomain.ai', '--dry-run'],
+      ['deploy', '--vercel', '--dry-run'],
+      ['deploy', 'vercel', '--temporary', '--dry-run'],
+    ]) {
+      const d = run(args);
+      assert.equal(d.status, 0, `deploy failed for ${args.join(' ')}: ${d.stderr}`);
+      assert.match(d.stdout, /\[dry-run\] Would deploy MASB to/);
+    }
+    const authDry = run(['auth', '--cf', '--provider', 'github', '--domain', 'masb.yourdomain.ai', '--dry-run']);
+    assert.equal(authDry.status, 0, authDry.stderr);
+    assert.match(authDry.stdout, /\[dry-run\] Auth provider: github/);
+
+    // 7. stdio passthrough
+    const stdio = run(['stdio', '--', process.execPath, '-e', 'process.exit(0)']);
+    assert.equal(stdio.status, 0, stdio.stderr);
   });
 });

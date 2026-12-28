@@ -38,6 +38,7 @@
 ```bash
 # npm
 npx masb-cli scan                                    # Scans local mcp.json & SKILL.md for CVEs, secrets & poisoning
+npx masb-cli redteam                                 # Runs 10/10 OWASP LLM Top 10 local red-team scorecard
 npx masb-cli wrap --proxy https://masb.yourdomain.ai # Rewrites configs to route through MASB (auto-backup)
 npx masb-cli stdio -- npx @modelcontextprotocol/server-filesystem .  # Inspect local stdio MCPs inline
 
@@ -47,15 +48,15 @@ brew tap agavish/masb https://github.com/agavish/MASB && brew install masb
 
 ### 2. Deploy the edge proxy (Cloudflare, Vercel, or Docker)
 
-* **Cloudflare Workers (1 command):**
+* **Cloudflare Workers (1 command, interactive SSO setup):**
   ```bash
-  npx masb-cli deploy --cf masb.yourdomain.ai        # Omit domain for *.workers.dev
+  npx masb-cli deploy --cf masb.yourdomain.ai        # Prompts for GitHub/Google/CF Access/Okta/Entra SSO + provisions KV & secrets
+  npx masb-cli auth --cf masb.yourdomain.ai          # Configure or switch Control Plane SSO anytime after deploy
   ```
-  Binds `SHIELD_KV`, provisions fail-closed secrets, discovers and risk-ranks local MCPs, and runs a live smoke test.
 
 * **Vercel Edge:**
   ```bash
-  npx masb-cli deploy --vercel                       # Pair with Upstash Redis / Vercel KV for multi-region state
+  npx masb-cli deploy --vercel                       # Interactive SSO setup; pair with Upstash Redis / Vercel KV for multi-region state
   ```
 
 * **Docker / GitHub Container Registry (AWS, GCP, Azure, Kubernetes):**
@@ -117,9 +118,9 @@ Mapped to the [**OWASP Top 10 for LLM Applications (2026)**](https://genai.owasp
   <img src="brand/how-it-works.svg" alt="MASB Architecture" width="100%" />
 </p>
 
-* **Live threat-intel pipeline (every 30 minutes):** Compiled out-of-band by GitHub Actions from [**OSV.dev**](https://osv.dev) (npm &amp; PyPI CVEs), [**GitHub Security Advisories (GHSA)**](https://github.com/advisories), **OpenSSF Malicious Packages (`MAL-*`)**, [**CISA KEV**](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), [**FIRST.org EPSS**](https://www.first.org/epss/) (auto-escalating high-probability CVEs), and [**Abuse.ch URLhaus**](https://urlhaus.abuse.ch/). Every indicator links directly to its primary advisory.
+* **Live threat-intel pipeline (every 30 minutes):** Compiled out-of-band by GitHub Actions from **Google** ([**OSV.dev**](https://osv.dev) npm &amp; PyPI CVEs, [**OpenSSF Malicious Packages**](https://github.com/ossf/malicious-packages) npm + PyPI `MAL-*`, [**deps.dev**](https://deps.dev) Scorecard, optional **Google Safe Browsing**), **Cloudflare** ([**1.1.1.2 Security DNS**](https://developers.cloudflare.com/1.1.1.1/setup/) malware/phishing oracle, optional **Cloudflare Radar**), [**GitHub Security Advisories (GHSA)**](https://github.com/advisories), [**MITRE ATLAS Software**](https://atlas.mitre.org/software), [**CISA KEV**](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), [**FIRST.org EPSS**](https://www.first.org/epss/), and [**Abuse.ch URLhaus &amp; ThreatFox**](https://urlhaus.abuse.ch/). Every indicator links directly to its primary advisory.
 * **Cryptographically verified:** Every rulepack is checked with **SHA-256 + optional Ed25519 signature**, monotonic anti-rollback, and static ReDoS validation before entering RAM. Audit logs are **SHA-256 hash-chained** (`seq`, `prevHash`, `eventHash`).
-* **Why enforcement stays ~0.02ms:** The ~53 KB rulepack (66+ CVEs, 33+ malware packages, C2 hosts, DLP, and poisoning rules) compiles once per Edge isolate into **O(1) RAM Maps** and linear-time regexes. Zero external API calls run on live agent traffic; logs and SIEM webhooks ship asynchronously via `waitUntil()`.
+* **Why enforcement stays ~0.02ms:** The ~58 KB rulepack (66+ CVEs, 48+ malware packages, C2 hosts, DLP, and poisoning rules) compiles once per Edge isolate into **O(1) RAM Maps** and linear-time regexes. Zero external API calls run on live agent traffic; logs and SIEM webhooks ship asynchronously via `waitUntil()`.
 
 ---
 
@@ -200,8 +201,8 @@ Embed on your site or README:
 ## Documentation and Verification
 
 ```bash
-npm run verify                                     # Typecheck + Rulepack SHA-256 + 19 security/auth/latency tests
-npm run intel:compile -- --live                    # Pull live OSV.dev + GHSA + OpenSSF MAL + CISA KEV + EPSS + URLhaus
+npm run verify                                     # Typecheck + CLI build + Rulepack + 23 tests + 40 OWASP evals + 200-attack suite
+npm run intel:compile -- --live                    # Pull live Google (OSV/OpenSSF/deps.dev) + Cloudflare 1.1.1.2 + GHSA + MITRE ATLAS + CISA KEV + EPSS + Abuse.ch
 curl https://masb.yourdomain.ai/api/health         # Live edge health & Threat-Intel freshness
 ```
 

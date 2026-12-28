@@ -61,8 +61,8 @@ fi
 
 # 5. Generate & upload fail-closed secrets
 echo "→ Configuring fail-closed secrets..."
-ADMIN_SECRET="${ADMIN_TOKEN:-$(node -e "console.log('gwm_adm_' + require('crypto').randomBytes(20).toString('hex'))")}"
-PROXY_SECRET="${PROXY_API_KEY:-dev:$(node -e "console.log('gwm_prx_' + require('crypto').randomBytes(20).toString('hex'))")}"
+ADMIN_SECRET="${ADMIN_TOKEN:-$(node -e "console.log('masb_adm_' + require('crypto').randomBytes(20).toString('hex'))")}"
+PROXY_SECRET="${PROXY_API_KEY:-dev:$(node -e "console.log('masb_prx_' + require('crypto').randomBytes(20).toString('hex'))")}"
 RAW_PROXY_KEY="${PROXY_SECRET#*:}"
 
 printf '%s' "$ADMIN_SECRET" | npx wrangler secret put ADMIN_TOKEN >/dev/null
