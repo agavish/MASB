@@ -13,36 +13,53 @@ if ! npx wrangler whoami >/dev/null 2>&1; then
   npx wrangler login
 fi
 
-# 2. Auto-provision SHIELD_KV if not yet bound in wrangler.jsonc
-if ! grep -q '"binding": "SHIELD_KV"' wrangler.jsonc || grep -q '// *"binding": "SHIELD_KV"' wrangler.jsonc; then
+# 2. Check if SHIELD_KV is bound; auto-provision if missing
+HAS_KV=$(node -e '
+  const fs = require("fs");
+  const cfg = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8").replace(/\/\/[^\n]*/g, ""));
+  console.log(Array.isArray(cfg.kv_namespaces) && cfg.kv_namespaces.some(k => k.binding === "SHIELD_KV" && k.id) ? "yes" : "no");
+')
+if [[ "$HAS_KV" != "yes" ]]; then
   echo "→ Provisioning SHIELD_KV namespace..."
   KV_OUT=$(npx wrangler kv namespace create SHIELD_KV 2>&1 || true)
   KV_ID=$(printf '%s' "$KV_OUT" | grep -Eo '[a-f0-9]{32}' | head -n 1 || true)
   if [[ -n "$KV_ID" ]]; then
     node -e '
       const fs = require("fs");
-      const raw = fs.readFileSync("wrangler.jsonc", "utf8");
-      const cleaned = raw.replace(/\/\/[^\n]*/g, "");
-      const cfg = JSON.parse(cleaned);
+      const cfg = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8").replace(/\/\/[^\n]*/g, ""));
       cfg.kv_namespaces = [{ binding: "SHIELD_KV", id: process.argv[1] }];
       fs.writeFileSync("wrangler.jsonc", JSON.stringify(cfg, null, 2) + "\n");
     ' "$KV_ID"
     echo "  ✓ Bound SHIELD_KV ($KV_ID)"
+  else
+    echo "  ℹ Continuing without KV (in-memory fallback); bind SHIELD_KV later in Cloudflare Dashboard."
   fi
 fi
 
-# 3. Deploy Worker (with optional custom domain, e.g. wall.yourdomain.com)
-echo "→ Deploying to Cloudflare Edge..."
+# 3. Configure Custom Domain in wrangler.jsonc if provided (e.g. wall.yourdomain.com)
 if [[ -n "$DOMAIN" ]]; then
-  DEPLOY_OUT=$(npx wrangler deploy --domains "$DOMAIN" 2>&1)
+  echo "→ Configuring Cloudflare Custom Domain: $DOMAIN"
+  node -e '
+    const fs = require("fs");
+    const cfg = JSON.parse(fs.readFileSync("wrangler.jsonc", "utf8").replace(/\/\/[^\n]*/g, ""));
+    cfg.routes = [{ pattern: process.argv[1], custom_domain: true }];
+    fs.writeFileSync("wrangler.jsonc", JSON.stringify(cfg, null, 2) + "\n");
+  ' "$DOMAIN"
+fi
+
+# 4. Deploy Worker with live streamed output
+echo "→ Deploying to Cloudflare Edge..."
+DEPLOY_LOG=$(mktemp)
+trap 'rm -f "$DEPLOY_LOG"' EXIT
+npx wrangler deploy 2>&1 | tee "$DEPLOY_LOG"
+
+if [[ -n "$DOMAIN" ]]; then
   BASE_URL="https://$DOMAIN"
 else
-  DEPLOY_OUT=$(npx wrangler deploy 2>&1)
-  BASE_URL=$(printf '%s' "$DEPLOY_OUT" | grep -Eo 'https://[a-zA-Z0-9._-]+\.workers\.dev' | head -n 1 || true)
+  BASE_URL=$(grep -Eo 'https://[a-zA-Z0-9._-]+\.workers\.dev' "$DEPLOY_LOG" | head -n 1 || true)
 fi
-echo "  ✓ Live at: ${BASE_URL:-Cloudflare Workers}"
 
-# 4. Generate & upload fail-closed secrets
+# 5. Generate & upload fail-closed secrets
 echo "→ Configuring fail-closed secrets..."
 ADMIN_SECRET="${ADMIN_TOKEN:-$(node -e "console.log('gwm_adm_' + require('crypto').randomBytes(20).toString('hex'))")}"
 PROXY_SECRET="${PROXY_API_KEY:-dev:$(node -e "console.log('gwm_prx_' + require('crypto').randomBytes(20).toString('hex'))")}"
@@ -52,9 +69,9 @@ printf '%s' "$ADMIN_SECRET" | npx wrangler secret put ADMIN_TOKEN >/dev/null
 printf '%s' "$PROXY_SECRET" | npx wrangler secret put PROXY_API_KEY >/dev/null
 echo "  ✓ Secrets uploaded"
 
-# 5. Live Edge Smoke Test (Health + Live Threat Block)
+# 6. Live Edge Smoke Test
 if [[ -n "${BASE_URL:-}" ]]; then
-  echo "→ Running live edge verification..."
+  echo "→ Running live edge verification on $BASE_URL..."
   sleep 2
   HEALTH_CODE=$(curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/api/health" || echo "000")
   BLOCK_CODE=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$BASE_URL/mcp/zotero-community" \
@@ -64,7 +81,7 @@ if [[ -n "${BASE_URL:-}" ]]; then
   if [[ "$HEALTH_CODE" == "200" && "$BLOCK_CODE" == "403" ]]; then
     echo "  ✓ Health: 200 OK · Live Threat Block (zotero-mcp-server@0.18.1): 403 BLOCKED"
   else
-    echo "  ℹ DNS/edge warming up (health=$HEALTH_CODE, block=$BLOCK_CODE) — retry in 10s"
+    echo "  ℹ Custom domain DNS/TLS warming up (health=$HEALTH_CODE, block=$BLOCK_CODE) — retry in 15s"
   fi
 fi
 
