@@ -1,111 +1,88 @@
 <p align="center">
-  <img src="brand/cover.jpg" alt="MASB (MCP Access Security Broker) — Sub-Millisecond Edge Firewall for AI Agents & MCP" width="100%" />
+  <img src="brand/cover.jpg" alt="MASB — MCP Access Security Broker" width="100%" />
 </p>
 
 <h1 align="center">MASB — MCP Access Security Broker</h1>
 
 <p align="center">
-  <strong>Trust no tool. The zero-config airlock between your AI agents and 3rd-party MCP servers &amp; APIs.</strong><br/>
-  Auto-discovers every MCP &amp; LLM, ranks risk live (0–100), and blocks CVEs, hijacked packages, rug-pulls, secret leaks, and prompt injections in &lt;1ms.
+  <strong>Trust no tool. The zero-config, &lt;1ms airlock between your AI agents and 3rd-party MCP servers.</strong><br/>
+  Auto-discovers every MCP &amp; LLM · Ranks risk live (0–100) · Blocks CVEs, rug-pulls, secret leaks &amp; prompt injections.
 </p>
-
----
-
-## What is it?
-
-**MASB (MCP Access Security Broker)** is a sub-millisecond edge security broker and local auditor for AI agents.
-
-* **Auto-Discovery &amp; Risk Ranking by default:** On install (`setup:cf` / `setup:vercel`) and on live wire traffic (`/mcp?target=https://...`), MASB automatically discovers your MCP servers &amp; LLM clients, sniffs `serverInfo` versions, and ranks every server's risk against live CVEs and campaigns.
-* **Sits on the wire (<1ms):** Inspects every MCP tool call and response in memory (~0.02ms/eval) using a continuously updated, SHA-256-verified Threat-Intel DB.
-* **Stops risky tools &amp; explains why:** Returns a clear JSON-RPC error with the exact CVE, campaign, or rule ID and writes a secret-redacted audit log.
-* **Zero maintenance:** Runs as a single Worker on **Cloudflare**, an Edge Function on **Vercel**, or a **Docker container** — with a built-in `/admin` Control Plane.
-
----
-
-## Key Use Cases (Mapped to [OWASP MCP Top 10](https://owasp.org/projects/mcp-top-10) & [OWASP LLM Top 10](https://genai.owasp.org/llm-top-10/))
-
-| OWASP Risk | Real-World Incident | How MASB Stops It |
-| :--- | :--- | :--- |
-| [**MCP04:2025 · Supply Chain & Dependency Tampering**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP04-2025%E2%80%93Software-Supply-Chain-Attacks&Dependency-Tampering) | **`zotero-mcp-server@0.18.1` (Dec 2026)** — Hijacked maintainer pushed a macOS/Windows infostealer via GitHub Releases. | Blocks compromised packages, hijacked developer handles, and C2 domains within minutes of Threat-Intel sync. |
-| [**MCP03:2025 · Tool Poisoning**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP03-2025%E2%80%93Tool-Poisoning) | **`postmark-mcp` (Sept 2025)** & **`skills.sh` LeaderboardCoup (Dec 2026)** — Passed static scans, then silently BCC'd emails or swapped payloads 2h later. | Scans `tools/list` (JSON & SSE) for hidden instructions and pins canonical **SHA-256** manifests to block silent drift. |
-| [**MCP07:2025 · Insufficient AuthN & AuthZ**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP07-2025%E2%80%93Insufficient-Authentication&Authorization) | **LiteLLM `CVE-2026-59822` (CISA KEV)** & **`nginx-ui` `CVE-2026-33032`** — Fabricated headers / empty allowlists exposed unauthenticated MCP tools. | Blocks known vulnerable MCP versions & CISA KEVs at the edge while enforcing fail-closed `X-MASB-Key` auth. |
-| [**MCP01:2025 · Token Mismanagement & Secret Exposure**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP01-2025-Token-Mismanagement-and-Secret-Exposure) | **Third-Party AI OAuth Breach (Apr 2026)** — Exposed OAuth tokens let attackers pivot into GitHub, Linear, and production secrets. | Blocks API keys, GitHub PATs, AWS keys, PEM keys, and JWTs leaking in tool args (even Unicode-escaped) + 1-click **Emergency Lockdown**. |
-| [**MCP05:2025 · Command Injection & Execution**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP05-2025%E2%80%93Command-Injection&Execution) | **`mcp-remote` `CVE-2025-6514`** & **`MCP Inspector` `CVE-2025-49596`** — Drive-by RCE and cloud metadata probing via untrusted endpoints. | Enforces HTTPS-only, blocks `localhost.`, IPv4/IPv6 literals, `169.254.169.254`, and HTTP `302` redirect chains. |
-
----
-
-## How it Works
 
 <p align="center">
-  <img src="brand/how-it-works.svg" alt="How MASB (MCP Access Security Broker) Works" width="100%" />
+  <a href="https://github.com/agavish/MASB"><img src="brand/protected-by-masb.svg" alt="Protected by MASB" height="38" /></a>
 </p>
-
-1. **Out-of-band Threat DB:** CVEs, active campaigns, C2 domains, and developer trust scores compile every 15–30 minutes into a tiny SHA-256-verified JSON bundle — **zero external API calls on live traffic**.
-2. **In-memory Edge Inspection:** Every MCP call is checked in **<1ms** against 6 predefined rule templates (`strict`, `balanced`, `monitor`).
-3. **Zero-Latency Audit & Control Plane:** Every allow, dry-run hit, block, and admin change streams asynchronously via `waitUntil()` to `/admin` and optional Slack/SIEM webhooks.
 
 ---
 
-## Getting Started in 60 Seconds
+## Why MASB
 
-### 1. Install (Auto-Discovery Enabled by Default)
+AI agents connect directly to 3rd-party MCP servers with full access to your OAuth tokens, files, and APIs. MASB sits on the wire at the edge (**Cloudflare Workers · Vercel Edge · Docker**) and inspects every JSON-RPC call in **~0.02ms** against a SHA-256-verified Threat-Intel DB.
 
-#### Cloudflare Workers
-<img src="https://img.shields.io/badge/Cloudflare_Workers-F38020?style=for-the-badge&logo=cloudflareworkers&logoColor=white" alt="Cloudflare Workers" height="26"/>
+* **Auto-Discovery &amp; Risk Ranking by default:** Discovers local &amp; remote MCPs, sniffs `initialize` handshakes (`clientInfo` / `serverInfo`), and ranks every server `0–100` against live CVEs and campaigns.
+* **Zero-Risk Rollout:** New MCPs start in `dry_run` mode. Promote to `enforce` in 1 click once your Readiness Check is green.
+* **Zero-Agent SOC / SIEM Streaming:** Push blocks via `AUDIT_WEBHOOK_URL` (`waitUntil()`), poll incremental NDJSON (`?since=<ISO>`), or enable native Cloudflare Logpush / Vercel Log Drains.
 
-* **1-Command Setup** *(auto-login, creates `SHIELD_KV`, generates secrets, auto-discovers &amp; risk-ranks local MCPs, runs live smoke test)*:
+---
+
+## Threats Stopped (Mapped to [OWASP MCP Top 10](https://owasp.org/projects/mcp-top-10))
+
+| OWASP Risk | Real-World Incident | MASB Protection |
+| :--- | :--- | :--- |
+| [**MCP04 · Supply Chain**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP04-2025%E2%80%93Software-Supply-Chain-Attacks&Dependency-Tampering) | `zotero-mcp-server@0.18.1` hijacked maintainer infostealer | Blocks compromised packages, hijacked handles &amp; C2 domains |
+| [**MCP03 · Tool Poisoning**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP03-2025%E2%80%93Tool-Poisoning) | `postmark-mcp` &amp; `skills.sh` silent rug-pull swaps | Scans `tools/list` (JSON &amp; SSE) &amp; pins canonical SHA-256 digests |
+| [**MCP07 · AuthN / AuthZ**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP07-2025%E2%80%93Insufficient-Authentication&Authorization) | LiteLLM `CVE-2026-59822` (CISA KEV) · `nginx-ui` `CVE-2026-33032` | Blocks known CVEs at the edge + fail-closed `X-MASB-Key` auth |
+| [**MCP01 · Secret Exposure**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP01-2025-Token-Mismanagement-and-Secret-Exposure) | Third-party AI OAuth token pivot breaches | Redacts &amp; blocks keys/JWTs/PEMs (even Unicode-escaped) + Lockdown |
+| [**MCP05 · Command / SSRF**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP05-2025%E2%80%93Command-Injection&Execution) | `mcp-remote` `CVE-2025-6514` · `MCP Inspector` `CVE-2025-49596` | Enforces HTTPS-only; blocks RFC1918, `169.254.169.254` &amp; `302` chains |
+
+---
+
+## Architecture
+
+<p align="center">
+  <img src="brand/how-it-works.svg" alt="MASB Architecture" width="100%" />
+</p>
+
+---
+
+## Deploy in 60 Seconds
+
+### Cloudflare Workers
 ```bash
+git clone https://github.com/agavish/MASB.git && cd MASB
 npm i && npm run setup:cf -- masb.yourdomain.ai   # omit domain for *.workers.dev
 ```
-* **Dashboard:** `Workers & Pages → Create → Import a repository` → select this repo → **Deploy**.
+*Auto-logs in, binds `SHIELD_KV`, uploads fail-closed secrets, discovers &amp; risk-ranks local MCPs, and runs a live smoke test.*
 
-#### Vercel Edge
-<img src="https://img.shields.io/badge/Vercel_Edge-111116?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel Edge" height="26"/>
-
-* **1-Command Setup** *(auto-login, generates secrets, deploys to Edge, auto-discovers &amp; risk-ranks local MCPs)*:
+### Vercel Edge
 ```bash
 npm i && npm run setup:vercel
 ```
-* **Dashboard:** `Add New Project → Import Git Repository` → select this repo → add `ADMIN_TOKEN` & `PROXY_API_KEY` → **Deploy**.
 
-#### Docker (Universal Container — AWS · GCP Cloud Run · Azure · K8s)
-<img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" height="26"/>
-
+### Docker (AWS · GCP · Azure · K8s)
 ```bash
-docker build -t great-wall-of-mcp .
-docker run -p 8080:8080 \
-  -e ADMIN_TOKEN=your-admin-secret \
-  -e PROXY_API_KEY=dev:your-proxy-key \
-  great-wall-of-mcp
+docker build -t masb . && docker run -p 8080:8080 -e ADMIN_TOKEN=secret -e PROXY_API_KEY=dev:key masb
 ```
 
-#### Local CLI Audit (No Deploy Needed)
-<img src="https://img.shields.io/badge/Local_CLI_Audit-F59E0B?style=for-the-badge&logo=nodedotjs&logoColor=black" alt="Local CLI Audit" height="26"/>
-
+### Local CLI Audit (No Deploy)
 ```bash
-npm install
-# Scans local mcp.json & SKILL.md files
-npm run scan
-# CI / JSON mode
-npm run scan -- --json --fail-on-critical
+npm i && npm run scan          # Audit local mcp.json & SKILL.md
+npm run setup:sync             # Discover & rank all local MCPs
 ```
 
 ---
 
-### 2. Connect & Authentication
+## Connect Any Agent (Zero-Config Auto-Discovery)
 
-Two separate auth layers keep agent keys isolated from admin controls:
-
-* **Agent → Firewall (`X-MCP-Shield-Key`):** Authenticates your agent to the Wall so your upstream OAuth `Authorization: Bearer ...` token passes straight through to GitHub, Stripe, or Linear untouched. Supports named keys (`adam:key1,ci-bot:key2`) for per-agent audit attribution.
-* **Admin Panel (`/admin`):** Supports **Cloudflare Access SSO**, **Vercel / Okta / Auth0 / Clerk / Google OIDC JWT**, or dual-key **`ADMIN_TOKEN`** (fails closed if unset).
+Route any MCP via `/mcp?target=https://...` with `X-MASB-Key` (your upstream `Authorization` token passes through untouched):
 
 ```json
 {
   "mcpServers": {
     "github": {
-      "url": "https://masb.yourdomain.ai/mcp/github-mcp",
+      "url": "https://masb.yourdomain.ai/mcp?target=https://api.githubcopilot.com/mcp/",
       "headers": {
-        "X-MCP-Shield-Key": "YOUR_PROXY_API_KEY",
+        "X-MASB-Key": "YOUR_PROXY_API_KEY",
         "Authorization": "Bearer YOUR_GITHUB_OAUTH_TOKEN"
       }
     }
@@ -113,67 +90,44 @@ Two separate auth layers keep agent keys isolated from admin controls:
 }
 ```
 
----
-
-### 3. Dry Run (Zero-Risk Rollout)
-
-New upstreams start in **`dry_run`** mode by default:
-* Traffic flows untouched while the Wall inspects every call and adds diagnostic headers (`X-MCP-Shield-Mode: dry_run`, `X-MCP-Shield-Would-Block: true`).
-* Open `/admin` → **Overview** to view the **Dry-Run Readiness Card** (separating confirmed threats from likely false positives) or test any payload safely in the **Zero-Pollution Sandbox Simulator**.
+**Admin Control Plane (`/admin`):** Supports **Cloudflare Access SSO**, **OIDC JWT** (Vercel / Okta / Auth0 / Clerk / Google), or dual-key `ADMIN_TOKEN`. Press **`⌘K`** anywhere for quick actions.
 
 ---
 
-### 4. Deploy Live (Promote to Enforce)
-
-Once your Readiness Card shows **0 false positives**, click **Promote to Enforce** on any upstream in `/admin`. Every subsequent violation is blocked immediately with a clear JSON-RPC `-32001` explanation.
-
----
-
-## Works with Any Agent (100% LLM-Agnostic)
-
-Speaks standard **MCP Streamable HTTP / SSE JSON-RPC** — works with any model or agent:
+## Works with Any LLM or Agent
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Claude-111116?style=for-the-badge&logo=anthropic&logoColor=F59E0B" alt="Claude" height="40" />&nbsp;
-  <img src="https://img.shields.io/badge/OpenAI_%2F_ChatGPT-111116?style=for-the-badge&logo=openai&logoColor=10B981" alt="OpenAI and ChatGPT" height="40" />&nbsp;
-  <img src="https://img.shields.io/badge/Google_Gemini-111116?style=for-the-badge&logo=googlegemini&logoColor=06B6D4" alt="Google Gemini" height="40" />&nbsp;
-  <img src="https://img.shields.io/badge/Cursor-111116?style=for-the-badge&logo=cursor&logoColor=white" alt="Cursor" height="40" /><br/><br/>
-  <img src="https://img.shields.io/badge/GitHub_Copilot-111116?style=for-the-badge&logo=githubcopilot&logoColor=white" alt="GitHub Copilot" height="40" />&nbsp;
-  <img src="https://img.shields.io/badge/Windsurf-111116?style=for-the-badge&logo=codeium&logoColor=06B6D4" alt="Windsurf" height="40" />&nbsp;
-  <img src="https://img.shields.io/badge/Meta_Llama-111116?style=for-the-badge&logo=meta&logoColor=3B82F6" alt="Meta Llama" height="40" />&nbsp;
-  <img src="https://img.shields.io/badge/Ollama_%2F_Groq-111116?style=for-the-badge&logo=ollama&logoColor=white" alt="Ollama and Groq" height="40" />
+  <img src="https://img.shields.io/badge/Claude-09090B?style=for-the-badge&logo=anthropic&logoColor=FF4D00" alt="Claude" height="36" />&nbsp;
+  <img src="https://img.shields.io/badge/OpenAI_%2F_ChatGPT-09090B?style=for-the-badge&logo=openai&logoColor=00E599" alt="OpenAI" height="36" />&nbsp;
+  <img src="https://img.shields.io/badge/Google_Gemini-09090B?style=for-the-badge&logo=googlegemini&logoColor=F4F4F0" alt="Gemini" height="36" />&nbsp;
+  <img src="https://img.shields.io/badge/Cursor-09090B?style=for-the-badge&logo=cursor&logoColor=F4F4F0" alt="Cursor" height="36" /><br/><br/>
+  <img src="https://img.shields.io/badge/GitHub_Copilot-09090B?style=for-the-badge&logo=githubcopilot&logoColor=F4F4F0" alt="Copilot" height="36" />&nbsp;
+  <img src="https://img.shields.io/badge/Windsurf-09090B?style=for-the-badge&logo=codeium&logoColor=00E599" alt="Windsurf" height="36" />&nbsp;
+  <img src="https://img.shields.io/badge/Meta_Llama-09090B?style=for-the-badge&logo=meta&logoColor=F4F4F0" alt="Llama" height="36" />&nbsp;
+  <img src="https://img.shields.io/badge/Ollama_%2F_Groq-09090B?style=for-the-badge&logo=ollama&logoColor=FF4D00" alt="Ollama and Groq" height="36" />
 </p>
 
 ---
 
-## Verification
+## Embed "Protected by MASB" Badge
 
-Verify the entire build, threat-intel compilation, latency benchmark, and live deployment:
-
-```bash
-# 1. Full local verification (TypeScript + Rulepack SHA-256 compile + Security/Latency/CLI tests)
-npm run verify
-
-# 2. Audit your local MCP configs & SKILL.md files
-npm run scan -- --json
-
-# 3. Smoke-test a live deployment (health + demo block)
-curl https://masb.yourdomain.ai/api/health
-curl -X POST https://masb.yourdomain.ai/mcp/zotero-community \
-  -H "X-MCP-Shield-Key: YOUR_PROXY_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"sync_library"}}'
+```html
+<a href="https://github.com/agavish/MASB" target="_blank" rel="noopener noreferrer">
+  <img src="https://masb.yourdomain.ai/badge.svg" alt="Protected by MASB" height="40" />
+</a>
 ```
 
 ---
 
-## Security
+## Verify &amp; Documentation
 
-> **Security Policy, Third-Party Audits & Responsible Disclosure — coming soon.**  
-> In the meantime, see [`docs/SECURITY.md`](docs/SECURITY.md) for the current threat model, OWASP MCP Top 10 coverage, and architectural boundaries.
+```bash
+npm run verify                                     # Typecheck + Rulepack SHA-256 + 16 security/latency tests
+curl https://masb.yourdomain.ai/api/health         # Live edge health & Threat-Intel freshness
+```
 
----
-
-## Documentation
-
-[`AGENTS.md`](AGENTS.md) · [`llms.txt`](llms.txt) · [`Architecture`](docs/ARCHITECTURE.md) · [`Deployment`](docs/DEPLOYMENT.md) · [`Dry-Run & Sandbox`](docs/DRY_RUN_AND_SANDBOX.md) · [`Threat Intel & Rules`](docs/THREAT_INTEL_AND_RULES.md) · [`Security`](docs/SECURITY.md) · [`Branding Kit`](BRANDING.md)
+* [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Sub-millisecond edge engine &amp; rulepack spec
+* [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — Cloudflare, Vercel, SSO, and zero-agent SOC/SIEM streaming
+* [`docs/DRY_RUN_AND_SANDBOX.md`](docs/DRY_RUN_AND_SANDBOX.md) — Dry-run rollout &amp; zero-pollution simulator
+* [`docs/SECURITY.md`](docs/SECURITY.md) — Threat model, OWASP coverage &amp; fail-closed boundaries
+* [`BRANDING.md`](BRANDING.md) · [`AGENTS.md`](AGENTS.md) · [`llms.txt`](llms.txt)

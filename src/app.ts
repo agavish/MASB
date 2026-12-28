@@ -555,6 +555,16 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     );
   });
 
+  // Embeddable "Protected by MASB" SVG badge
+  app.get('/badge.svg', (c) => {
+    c.header('Cache-Control', 'public, max-age=86400');
+    return c.body(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="212" height="44" viewBox="0 0 212 44" fill="none" role="img" aria-label="Protected by MASB"><defs><pattern id="g" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M 16 0 L 0 0 0 16" fill="none" stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="1"/></pattern></defs><rect width="212" height="44" rx="6" fill="#09090B"/><rect width="212" height="44" rx="6" fill="url(#g)"/><rect x="0.75" y="0.75" width="210.5" height="42.5" rx="5.25" stroke="#27272A" stroke-width="1.5"/><rect x="0.75" y="0.75" width="3.5" height="42.5" rx="1.5" fill="#FF4D00"/><g transform="translate(13, 6) scale(0.5)"><polygon points="32,8 52,18 52,36 44,48 32,56 20,48 12,36 12,18" stroke="#F4F4F0" stroke-width="3" stroke-linejoin="miter"/><line x1="12" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.4"/><line x1="52" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.4"/><line x1="12" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.4"/><line x1="52" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.4"/><line x1="20" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.4"/><line x1="44" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.4"/><circle cx="12" cy="18" r="4.2" fill="#F4F4F0"/><circle cx="52" cy="18" r="4.2" fill="#F4F4F0"/><circle cx="12" cy="36" r="4.2" fill="#F4F4F0"/><circle cx="52" cy="36" r="4.2" fill="#F4F4F0"/><circle cx="20" cy="48" r="4.2" fill="#F4F4F0"/><circle cx="44" cy="48" r="4.2" fill="#F4F4F0"/><circle cx="32" cy="32" r="6" fill="#FF4D00"/></g><line x1="52" y1="10" x2="52" y2="34" stroke="#27272A" stroke-width="1"/><text x="62" y="17.5" fill="#8C8C96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.5" font-weight="600" letter-spacing="0.14em">PROTECTED BY</text><text x="62" y="34" fill="#F4F4F0" font-family="-apple-system, BlinkMacSystemFont, Inter, Helvetica Neue, sans-serif" font-size="16" font-weight="900" letter-spacing="-0.02em">MASB<tspan fill="#FF4D00">.</tspan></text><circle cx="194" cy="22" r="3.5" fill="#00E599"/><circle cx="194" cy="22" r="6.5" stroke="#00E599" stroke-opacity="0.3" stroke-width="1"/></svg>`,
+      200,
+      { 'content-type': 'image/svg+xml; charset=utf-8' }
+    );
+  });
+
   // Agent-friendly /llms.txt manifest
   app.get('/llms.txt', async (c) => {
     const idx = await getIndex();
@@ -825,10 +835,16 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   app.get('/api/admin/audit/export', async (c) => {
     const format = (c.req.query('format') ?? 'ndjson').toLowerCase();
     const verdictFilter = c.req.query('verdict') ?? 'all';
+    const sinceParam = c.req.query('since');
+    const sinceMs = sinceParam ? Date.parse(sinceParam) : NaN;
     const rawLimit = Number(c.req.query('limit') ?? '500');
     const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.floor(rawLimit)), 500) : 500;
     const all = (await store.listAuditEvents(limit)).filter((e) => !e.synthetic);
-    const events = verdictFilter === 'all' ? all : all.filter((e) => e.verdict === verdictFilter);
+    const events = all.filter((e) => {
+      if (verdictFilter !== 'all' && e.verdict !== verdictFilter) return false;
+      if (Number.isFinite(sinceMs) && Date.parse(e.ts) <= sinceMs) return false;
+      return true;
+    });
 
     if (format === 'csv') {
       const header = ['ts', 'verdict', 'clientId', 'upstreamId', 'mcpMethod', 'toolName', 'latencyMs', 'ruleIds', 'detail'];

@@ -3,8 +3,8 @@ import type { ThreatRulepack } from '../types.ts';
 
 export const BUNDLED_RULEPACK: ThreatRulepack = {
   "schemaVersion": "1.0",
-  "version": "2026.12.28-0811",
-  "generatedAt": "2026-12-28T08:11:54.933Z",
+  "version": "2026.12.28-0818",
+  "generatedAt": "2026-12-28T08:18:36.279Z",
   "sources": [
     "OSV.dev (Open Source Vulnerabilities)",
     "CISA KEV (Known Exploited Vulnerabilities)",
@@ -474,5 +474,5 @@ export const BUNDLED_RULEPACK: ThreatRulepack = {
       "reason": "Signed JWT / OAuth bearer token detected in outbound MCP tool arguments."
     }
   ],
-  "sha256": "fc806bbbd477392d67986a3174ea50f9fbfd82c6ebea40649b1ad61b8a6092ac"
+  "sha256": "481f4bb6fed4d8c93dc16e9b55f87881f57bbc5e482d02dbb8c3ed83d2ae3151"
 };

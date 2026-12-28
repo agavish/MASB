@@ -148,25 +148,86 @@ export function renderAdminHtml(): string {
       margin-right: 6px;
     }
 
-    /* ---- SIDEBAR ---- */
+    /* ---- SIDEBAR (FIXED, NON-SCROLLABLE, COLLAPSIBLE) ---- */
     aside {
       width: 256px;
+      height: 100vh;
+      position: sticky;
+      top: 0;
+      overflow: hidden;
       border-right: 1px solid var(--border);
       background: #0c0c0f;
-      padding: 20px 14px;
+      padding: 18px 14px;
       display: flex;
       flex-direction: column;
       gap: 6px;
       flex-shrink: 0;
+      transition: width 220ms var(--ease-spring), padding 220ms var(--ease-spring);
     }
+    aside.collapsed {
+      width: 68px;
+      padding: 18px 10px;
+    }
+    aside.collapsed .nav-label,
+    aside.collapsed .nav-btn .pill,
+    aside.collapsed .brand-text,
+    aside.collapsed #cmdk-trigger span:first-child,
+    aside.collapsed .sidebar-footer .mono,
+    aside.collapsed .sidebar-footer .btn-label {
+      display: none;
+    }
+    aside.collapsed .brand {
+      justify-content: center;
+      padding: 4px 0 14px;
+    }
+    aside.collapsed .nav-btn {
+      justify-content: center;
+      padding: 9px 0;
+    }
+    aside.collapsed #cmdk-trigger {
+      justify-content: center;
+      padding: 6px 0;
+    }
+    aside.collapsed .lockdown-btn,
+    aside.collapsed #auth-btn {
+      padding: 8px 0;
+      font-size: 11px;
+    }
+    .nav-short {
+      display: none;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    aside.collapsed .nav-short { display: inline; }
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 4px 10px 16px;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 6px 14px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
+    .brand-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .nav-collapse-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 12px;
+      flex-shrink: 0;
+      transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+    }
+    .nav-collapse-btn:hover { color: var(--text); border-color: var(--border-hi); background: var(--surface-2); }
     .brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.015em; }
     .brand-sub { font-size: 11px; color: var(--muted); }
     .nav-btn {
@@ -584,43 +645,46 @@ export function renderAdminHtml(): string {
   </style>
 </head>
 <body>
-  <aside>
+  <aside id="sidebar">
     <div class="brand">
-      <svg width="36" height="36" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-        <rect width="64" height="64" rx="10" fill="#09090B" stroke="#27272A" stroke-width="2"/>
-        <polygon points="32,8 52,18 52,36 44,48 32,56 20,48 12,36 12,18" stroke="#F4F4F0" stroke-width="2.6" stroke-linejoin="miter"/>
-        <line x1="12" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
-        <line x1="52" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
-        <line x1="12" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
-        <line x1="52" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
-        <line x1="20" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
-        <line x1="44" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
-        <circle cx="12" cy="18" r="4" fill="#F4F4F0"/><circle cx="52" cy="18" r="4" fill="#F4F4F0"/>
-        <circle cx="12" cy="36" r="4" fill="#F4F4F0"/><circle cx="52" cy="36" r="4" fill="#F4F4F0"/>
-        <circle cx="20" cy="48" r="4" fill="#F4F4F0"/><circle cx="44" cy="48" r="4" fill="#F4F4F0"/>
-        <circle cx="32" cy="32" r="5.5" fill="#FF4D00"/>
-      </svg>
-      <div>
-        <div class="brand-title" style="font-weight:900;font-size:17px;letter-spacing:-0.02em;">MASB<span style="color:var(--accent);">.</span></div>
-        <div class="brand-sub" style="font-family:var(--mono);font-size:10px;letter-spacing:0.08em;text-transform:uppercase;">Trust No Tool // Airlock</div>
+      <div class="brand-left">
+        <svg width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true" style="flex-shrink:0;">
+          <rect width="64" height="64" rx="10" fill="#09090B" stroke="#27272A" stroke-width="2"/>
+          <polygon points="32,8 52,18 52,36 44,48 32,56 20,48 12,36 12,18" stroke="#F4F4F0" stroke-width="2.6" stroke-linejoin="miter"/>
+          <line x1="12" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
+          <line x1="52" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
+          <line x1="12" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
+          <line x1="52" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
+          <line x1="20" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
+          <line x1="44" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
+          <circle cx="12" cy="18" r="4" fill="#F4F4F0"/><circle cx="52" cy="18" r="4" fill="#F4F4F0"/>
+          <circle cx="12" cy="36" r="4" fill="#F4F4F0"/><circle cx="52" cy="36" r="4" fill="#F4F4F0"/>
+          <circle cx="20" cy="48" r="4" fill="#F4F4F0"/><circle cx="44" cy="48" r="4" fill="#F4F4F0"/>
+          <circle cx="32" cy="32" r="5.5" fill="#FF4D00"/>
+        </svg>
+        <div class="brand-text">
+          <div class="brand-title" style="font-weight:900;font-size:17px;letter-spacing:-0.02em;">MASB<span style="color:var(--accent);">.</span></div>
+          <div class="brand-sub" style="font-family:var(--mono);font-size:9.5px;letter-spacing:0.08em;text-transform:uppercase;">Trust No Tool</div>
+        </div>
       </div>
+      <button class="nav-collapse-btn" id="nav-collapse-btn" title="Collapse / expand sidebar" aria-label="Toggle sidebar">«</button>
     </div>
-    <button class="btn sm" id="cmdk-trigger" style="width:100%;justify-content:space-between;margin-bottom:8px;color:var(--muted);">
+    <button class="btn sm" id="cmdk-trigger" title="Command Palette (⌘K)" style="width:100%;justify-content:space-between;margin-bottom:8px;color:var(--muted);">
       <span>Quick Actions…</span><span class="kbd">⌘K</span>
     </button>
     <div role="tablist" aria-label="Control Plane Sections" style="display:flex;flex-direction:column;gap:4px;">
-      <a class="nav-btn active" href="/admin/overview" role="tab" aria-selected="true" data-tab="overview">Overview <span class="pill green" id="nav-status"><span class="status-dot"></span>LIVE</span></a>
-      <a class="nav-btn" href="/admin/mcps" role="tab" aria-selected="false" data-tab="upstreams">MCP Servers <span class="pill" id="nav-upstreams">0</span></a>
-      <a class="nav-btn" href="/admin/rules" role="tab" aria-selected="false" data-tab="rules">Protection Rules <span class="pill blue" id="nav-preset">balanced</span></a>
-      <a class="nav-btn" href="/admin/intel" role="tab" aria-selected="false" data-tab="intel">Threat Intel DB <span class="pill" id="nav-intel">0</span></a>
-      <a class="nav-btn" href="/admin/audit" role="tab" aria-selected="false" data-tab="audit">Audit Log <span class="pill" id="nav-audit">0</span></a>
+      <a class="nav-btn active" href="/admin/overview" title="Overview" role="tab" aria-selected="true" data-tab="overview"><span class="nav-label">Overview</span><span class="nav-short">OVW</span> <span class="pill green" id="nav-status"><span class="status-dot"></span>LIVE</span></a>
+      <a class="nav-btn" href="/admin/mcps" title="MCP Servers" role="tab" aria-selected="false" data-tab="upstreams"><span class="nav-label">MCP Servers</span><span class="nav-short">MCP</span> <span class="pill" id="nav-upstreams">0</span></a>
+      <a class="nav-btn" href="/admin/rules" title="Protection Rules" role="tab" aria-selected="false" data-tab="rules"><span class="nav-label">Protection Rules</span><span class="nav-short">RUL</span> <span class="pill blue" id="nav-preset">balanced</span></a>
+      <a class="nav-btn" href="/admin/intel" title="Threat Intel Center" role="tab" aria-selected="false" data-tab="intel"><span class="nav-label">Threat Intel DB</span><span class="nav-short">INT</span> <span class="pill" id="nav-intel">0</span></a>
+      <a class="nav-btn" href="/admin/audit" title="Audit Log" role="tab" aria-selected="false" data-tab="audit"><span class="nav-label">Audit Log</span><span class="nav-short">LOG</span> <span class="pill" id="nav-audit">0</span></a>
     </div>
 
     <div class="sidebar-footer">
-      <div class="mono" style="color:var(--cyan);font-size:11px;" id="identity-meta">Auth: checking…</div>
+      <div class="mono" style="color:var(--accent);font-size:11px;" id="identity-meta">Auth: checking…</div>
       <div class="mono" style="color:var(--muted);font-size:11px;" id="feed-meta">Intel: loading…</div>
-      <button class="lockdown-btn" id="lockdown-btn">Emergency Lockdown: OFF</button>
-      <button class="btn sm" id="auth-btn" style="width:100%;">Admin Token / JWT</button>
+      <button class="lockdown-btn" id="lockdown-btn" title="Toggle Emergency Lockdown"><span class="btn-label">Emergency Lockdown: OFF</span><span class="nav-short">LOCK</span></button>
+      <button class="btn sm" id="auth-btn" title="Admin Token / JWT" style="width:100%;"><span class="btn-label">Admin Token / JWT</span><span class="nav-short">KEY</span></button>
     </div>
   </aside>
 
@@ -716,7 +780,11 @@ export function renderAdminHtml(): string {
       auditAgent: 'all',
       auditSearch: '',
       auditSelectedIdx: -1,
+      mcpSourceFilter: 'all',
       intelSearch: '',
+      intelCategory: 'all',
+      intelSev: 'all',
+      intelOnlyImpacted: false,
       confirmAction: null,
     };
 
@@ -1462,16 +1530,37 @@ export function renderAdminHtml(): string {
       \`;
     }
 
+    function getUpstreamSource(u) {
+      if (u.autoDiscovered) {
+        const via = (u.discoveredClients && u.discoveredClients.length) || u.discoveredServerName ? 'via HTTP traffic' : 'via local sync';
+        return { key: 'auto', label: 'AUTO-DISCOVERED', via, pillClass: 'blue' };
+      }
+      if (u.id === 'github-mcp' || u.id === 'stripe-mcp' || u.id === 'zotero-community') {
+        return { key: 'builtin', label: 'BUILT-IN', via: 'starter preset', pillClass: '' };
+      }
+      return { key: 'manual', label: 'MANUAL', via: 'added in UI/API', pillClass: 'green' };
+    }
+
     function renderUpstreams() {
       const p = state.policy;
       const o = state.overview;
       if (!p) return;
       const rankById = new Map(((o && o.rankedUpstreams) || []).map(r => [r.upstreamId, r]));
-      const sortedUpstreams = [...p.upstreams].sort((a, b) => {
+      const allSorted = [...p.upstreams].sort((a, b) => {
         const ra = rankById.get(a.id)?.riskScore ?? 0;
         const rb = rankById.get(b.id)?.riskScore ?? 0;
         return rb - ra || a.name.localeCompare(b.name);
       });
+      const counts = {
+        all: allSorted.length,
+        auto: allSorted.filter(u => getUpstreamSource(u).key === 'auto').length,
+        manual: allSorted.filter(u => getUpstreamSource(u).key === 'manual').length,
+        builtin: allSorted.filter(u => getUpstreamSource(u).key === 'builtin').length,
+      };
+      const sortedUpstreams = state.mcpSourceFilter === 'all'
+        ? allSorted
+        : allSorted.filter(u => getUpstreamSource(u).key === state.mcpSourceFilter);
+
       document.getElementById('view-upstreams').innerHTML = \`
         <div class="card highlight-green" style="padding:12px 16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -1484,12 +1573,25 @@ export function renderAdminHtml(): string {
         </div>
 
         <div class="card">
-          <div class="section-title">Configured &amp; Auto-Discovered MCP Servers (\${esc(sortedUpstreams.length)}) <span class="sub">Sorted highest risk first</span></div>
+          <div class="section-title">
+            <span>MCP Servers (\${esc(sortedUpstreams.length)})</span>
+            <div class="chip-bar">
+              \${[
+                ['all', 'All (' + counts.all + ')'],
+                ['auto', 'Auto-Discovered (' + counts.auto + ')'],
+                ['manual', 'Manual (' + counts.manual + ')'],
+                ['builtin', 'Built-in (' + counts.builtin + ')'],
+              ].map(([k, lbl]) => \`
+                <button class="chip \${state.mcpSourceFilter === k ? 'active' : ''}" data-action="mcp-source-filter" data-val="\${k}">\${lbl}</button>
+              \`).join('')}
+            </div>
+          </div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Risk Rank</th><th>MCP Server</th><th>Status</th><th>Endpoint, Package &amp; Discovered Info</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Risk Rank</th><th>MCP Server</th><th>Source</th><th>Status</th><th>Endpoint &amp; Discovered Info</th><th>Actions</th></tr></thead>
             <tbody>
-              \${sortedUpstreams.map(u => {
+              \${sortedUpstreams.length === 0 ? '<tr><td colspan="6" class="sub">No MCP servers match this source filter.</td></tr>' : sortedUpstreams.map(u => {
                 const rank = rankById.get(u.id);
+                const src = getUpstreamSource(u);
                 const pkgLabel = (u.packageName || u.discoveredServerName)
                   ? (esc(u.packageName || u.discoveredServerName) + '@' + esc(u.packageVersion || u.discoveredServerVersion || '*') + ' · dev: ' + esc(u.developer || 'unknown'))
                   : ('Remote HTTP MCP · ' + (u.developer ? ('dev: ' + esc(u.developer)) : 'awaiting handshake'));
@@ -1497,8 +1599,12 @@ export function renderAdminHtml(): string {
                   <tr>
                     <td>\${rank ? pillForRisk(rank.riskLevel, rank.riskScore) : '<span class="pill">—</span>'}</td>
                     <td>
-                      <strong>\${esc(u.name)}</strong> \${u.autoDiscovered ? '<span class="pill blue" style="font-size:10px;">AUTO</span>' : ''}
+                      <strong>\${esc(u.name)}</strong>
                       <div class="mono" style="color:var(--muted);">/mcp/\${esc(u.id)}</div>
+                    </td>
+                    <td>
+                      <span class="pill \${src.pillClass}">\${esc(src.label)}</span>
+                      <div class="mono" style="color:var(--muted);font-size:10.5px;margin-top:3px;">\${esc(src.via)}</div>
                     </td>
                     <td>\${u.mode === 'enforce' ? '<span class="pill green">ENFORCED</span>' : '<span class="pill amber">DRY-RUN</span>'}</td>
                     <td class="mono">
@@ -1597,163 +1703,207 @@ export function renderAdminHtml(): string {
     function renderIntel() {
       const i = state.intel;
       if (!i) return;
+      const p = state.policy;
+      const o = state.overview;
       const q = state.intelSearch.toLowerCase();
-      const cves = i.cves.filter(c => !q || (c.id + ' ' + c.package + ' ' + c.summary).toLowerCase().includes(q));
-      const pkgs = i.maliciousPackages.filter(m => !q || (m.name + ' ' + m.summary).toLowerCase().includes(q));
-      const doms = i.maliciousDomains.filter(d => !q || (d.domain + ' ' + d.reason).toLowerCase().includes(q));
-      const devs = i.riskyDevelopers.filter(d => !q || (d.handle + ' ' + d.reason).toLowerCase().includes(q));
-      const camps = (i.campaigns || []).filter(c => !q || (c.name + ' ' + c.actor + ' ' + c.summary).toLowerCase().includes(q));
+      const cat = state.intelCategory || 'all';
+      const sevFilter = state.intelSev || 'all';
+      const onlyImpacted = !!state.intelOnlyImpacted;
+
+      // Cross-reference against your active MCPs (Wiz-style "Affects Your Environment")
+      const myUpstreams = (p && p.upstreams) || [];
+      const myPkgs = new Set(myUpstreams.flatMap(u => [u.packageName, u.discoveredServerName].filter(Boolean).map(s => String(s).toLowerCase())));
+      const myDevs = new Set(myUpstreams.map(u => (u.developer || '').toLowerCase()).filter(Boolean));
+      const myHosts = new Set(myUpstreams.map(u => { try { return new URL(u.url).hostname.toLowerCase(); } catch { return ''; } }).filter(Boolean));
+      const impactedRuleIds = new Set(((o && o.impactedUpstreams) || []).flatMap(x => x.matchedRules || []));
+
+      const feed = [];
+      for (const c of (i.cves || [])) {
+        const impacts = myPkgs.has(String(c.package || '').toLowerCase()) || impactedRuleIds.has(c.id);
+        const refs = (c.references && c.references.length > 0)
+          ? c.references
+          : ['https://nvd.nist.gov/vuln/detail/' + encodeURIComponent(c.id), 'https://osv.dev/list?q=' + encodeURIComponent(c.id)];
+        feed.push({
+          type: 'cve', typeLabel: 'CVE', id: c.id, title: c.id,
+          target: c.package + ' · fix: ' + (c.fixedVersion || 'none'),
+          severity: c.severity || 'high', summary: c.summary, remediation: c.remediation,
+          cisaKev: !!c.cisaKev, impacts, refs,
+          searchText: (c.id + ' ' + c.package + ' ' + c.summary + ' ' + (c.remediation || '')).toLowerCase(),
+        });
+      }
+      for (const m of (i.maliciousPackages || [])) {
+        const impacts = myPkgs.has(String(m.name || '').toLowerCase()) || impactedRuleIds.has('MALPKG:' + m.name);
+        const refs = Array.from(new Set([...(m.references || []), ...getCampaignRefs(m.campaignId), 'https://osv.dev/list?q=' + encodeURIComponent(m.name)]));
+        feed.push({
+          type: 'pkg', typeLabel: 'PACKAGE', id: m.name, title: m.name,
+          target: m.ecosystem + ' · ' + (m.versions || []).join(', '),
+          severity: m.severity || 'critical', summary: m.summary, remediation: 'Block package or upgrade to verified clean release.',
+          cisaKev: false, impacts, refs,
+          searchText: (m.name + ' ' + m.ecosystem + ' ' + m.summary).toLowerCase(),
+        });
+      }
+      for (const d of (i.maliciousDomains || [])) {
+        const dom = String(d.domain || '').toLowerCase();
+        const impacts = myHosts.has(dom) || Array.from(myHosts).some(h => h.endsWith('.' + dom));
+        const refs = Array.from(new Set([
+          'https://www.virustotal.com/gui/domain/' + encodeURIComponent(d.domain),
+          'https://threatfox.abuse.ch/browse.php?search=ioc%3A' + encodeURIComponent(d.domain),
+          ...(d.references || []), ...getCampaignRefs(d.campaignId),
+        ]));
+        feed.push({
+          type: 'domain', typeLabel: 'DOMAIN / C2', id: d.domain, title: d.domain,
+          target: d.category + ' · score ' + d.reputationScore + '/100',
+          severity: d.reputationScore <= 20 ? 'critical' : 'high', summary: d.reason, remediation: 'Blocked automatically by MASB Egress Guard.',
+          cisaKev: false, impacts, refs,
+          searchText: (d.domain + ' ' + d.category + ' ' + d.reason).toLowerCase(),
+        });
+      }
+      for (const dev of (i.riskyDevelopers || [])) {
+        const impacts = myDevs.has(String(dev.handle || '').toLowerCase());
+        const refs = [];
+        if (dev.status === 'verified' && dev.platform === 'github') refs.push('https://github.com/' + encodeURIComponent(dev.handle));
+        for (const r of getCampaignRefs(dev.campaignId)) if (!refs.includes(r)) refs.push(r);
+        feed.push({
+          type: 'dev', typeLabel: 'DEVELOPER', id: dev.handle, title: dev.handle + ' (' + dev.platform + ')',
+          target: String(dev.status || '').toUpperCase() + ' · trust ' + dev.reputationScore + '/100',
+          severity: dev.status === 'verified' ? 'low' : dev.reputationScore <= 20 ? 'critical' : 'high',
+          summary: dev.reason, remediation: dev.status === 'verified' ? 'Verified publisher.' : 'Untrusted / hijacked maintainer blocked at edge.',
+          cisaKev: false, impacts, refs,
+          searchText: (dev.handle + ' ' + dev.platform + ' ' + dev.reason + ' ' + dev.status).toLowerCase(),
+        });
+      }
+
+      const sevOrder = { critical: 0, high: 1, medium: 2, low: 3 };
+      const impactedTotal = feed.filter(x => x.impacts).length;
+      const filteredFeed = feed
+        .filter(x => cat === 'all' || x.type === cat)
+        .filter(x => sevFilter === 'all' || x.severity === sevFilter)
+        .filter(x => !onlyImpacted || x.impacts)
+        .filter(x => !q || x.searchText.includes(q))
+        .sort((a, b) => (b.impacts ? 1 : 0) - (a.impacts ? 1 : 0) || (sevOrder[a.severity] ?? 9) - (sevOrder[b.severity] ?? 9));
+
+      const activeCampaigns = (i.campaigns || []).filter(c => c.active);
+      const countByCat = {
+        all: feed.length,
+        cve: feed.filter(x => x.type === 'cve').length,
+        pkg: feed.filter(x => x.type === 'pkg').length,
+        domain: feed.filter(x => x.type === 'domain').length,
+        dev: feed.filter(x => x.type === 'dev').length,
+      };
 
       document.getElementById('view-intel').innerHTML = \`
+        <div class="kpi-grid">
+          <div class="card" style="margin-bottom:0;">
+            <div class="kpi-label">Rulepack Integrity</div>
+            <div class="kpi-val" style="font-size:18px;color:var(--green);">v\${esc(i.version)}</div>
+            <div class="kpi-meta mono">SHA-256 \${esc(i.sha256.slice(0, 12))}… · 15m sync</div>
+          </div>
+          <div class="card \${impactedTotal > 0 ? 'highlight-red' : 'highlight-green'}" style="margin-bottom:0;">
+            <div class="kpi-label">Affects Your MCPs</div>
+            <div class="kpi-val" style="color:\${impactedTotal > 0 ? 'var(--red)' : 'var(--green)'};">\${esc(impactedTotal)}</div>
+            <div class="kpi-meta">\${impactedTotal > 0 ? 'Matched against active MCPs' : '0 active MCP exposures'}</div>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <div class="kpi-label">Active Campaigns</div>
+            <div class="kpi-val" style="color:var(--accent);">\${esc(activeCampaigns.length)}</div>
+            <div class="kpi-meta">100% covered by edge rules</div>
+          </div>
+          <div class="card" style="margin-bottom:0;">
+            <div class="kpi-label">In-Memory Indicators</div>
+            <div class="kpi-val">\${esc(feed.length)}</div>
+            <div class="kpi-meta">~0.02ms O(1) RAM lookup</div>
+          </div>
+        </div>
+
+        \${activeCampaigns.length > 0 ? \`
+          <div class="card">
+            <div class="section-title">
+              <span>Active Threat Campaigns Spotlight (\${esc(activeCampaigns.length)})</span>
+              <div class="ref-row" style="margin-top:0;">
+                \${refLink('https://osv.dev/', 'OSV.dev')}
+                \${refLink('https://www.cisa.gov/known-exploited-vulnerabilities-catalog', 'CISA KEV')}
+                \${refLink('https://threatfox.abuse.ch/', 'ThreatFox')}
+              </div>
+            </div>
+            <div class="grid-2">
+              \${activeCampaigns.map(c => \`
+                <div style="background:var(--bg);border:1px solid var(--border);border-left:3px solid var(--red);border-radius:5px;padding:12px 14px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                    <strong>\${esc(c.name)}</strong>
+                    <div style="display:flex;gap:5px;">
+                      \${pillForSev(c.severity)}
+                      <span class="pill green">BLOCKED AT EDGE</span>
+                    </div>
+                  </div>
+                  <div class="mono" style="color:var(--accent);font-size:11px;margin-bottom:5px;">Actor: \${esc(c.actor)}</div>
+                  <div class="sub" style="margin-bottom:8px;">\${esc(c.summary)}</div>
+                  <div class="ref-row">\${(c.references || []).map(u => refLink(u)).join('')}</div>
+                </div>
+              \`).join('')}
+            </div>
+          </div>
+        \` : ''}
+
         <div class="card">
           <div class="section-title">
-            <span>Compiled Rulepack v\${esc(i.version)} <span class="pill green">SHA-256 VERIFIED</span></span>
-            <input id="intel-search" style="max-width:280px;" placeholder="Filter CVEs, packages, domains…" value="\${esc(state.intelSearch)}" />
-          </div>
-          <div class="mono" style="color:var(--muted);">Generated: \${esc(i.generatedAt)} · SHA-256: \${esc(i.sha256.slice(0, 24))}…</div>
-          <div class="ref-row" style="margin-top:8px;">
-            \${refLink('https://osv.dev/', 'OSV.dev')}
-            \${refLink('https://www.cisa.gov/known-exploited-vulnerabilities-catalog', 'CISA KEV')}
-            \${refLink('https://nvd.nist.gov/', 'NVD')}
-            \${refLink('https://threatfox.abuse.ch/', 'Abuse.ch ThreatFox')}
-            \${refLink('https://genai.owasp.org/llm-top-10/', 'OWASP LLM Top 10')}
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="section-title">Tracked MCP &amp; Library CVEs (\${esc(cves.length)})</div>
-          <div class="table-wrap"><table>
-            <thead><tr><th>CVE</th><th>Package</th><th>Severity</th><th>Summary, Remediation &amp; References</th></tr></thead>
-            <tbody>
-              \${cves.map(c => {
-                const refs = (c.references && c.references.length > 0)
-                  ? c.references
-                  : ['https://nvd.nist.gov/vuln/detail/' + encodeURIComponent(c.id), 'https://osv.dev/list?q=' + encodeURIComponent(c.id)];
-                return \`
-                  <tr>
-                    <td class="mono">
-                      <strong>\${esc(c.id)}</strong>
-                      \${c.cisaKev ? '<div style="margin-top:4px;"><a class="pill red" style="text-decoration:none;" href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA KEV ↗</a></div>' : ''}
-                    </td>
-                    <td class="mono">\${esc(c.package)}<div style="color:var(--muted);">fix: \${esc(c.fixedVersion || 'none')}</div></td>
-                    <td>\${pillForSev(c.severity)}</td>
-                    <td>
-                      \${esc(c.summary)}
-                      <div class="sub">\${esc(c.remediation)}</div>
-                      <div class="ref-row">\${refs.map(u => refLink(u)).join('')}</div>
-                    </td>
-                  </tr>
-                \`;
-              }).join('')}
-            </tbody>
-          </table></div>
-        </div>
-
-        <div class="card">
-          <div class="section-title">Compromised Packages &amp; Malicious Skills (\${esc(pkgs.length)})</div>
-          <div class="table-wrap"><table>
-            <thead><tr><th>Package</th><th>Ecosystem</th><th>Versions</th><th>Severity</th><th>Summary &amp; References</th></tr></thead>
-            <tbody>
-              \${pkgs.map(m => {
-                const refs = Array.from(new Set([
-                  ...(m.references || []),
-                  ...getCampaignRefs(m.campaignId),
-                  'https://osv.dev/list?q=' + encodeURIComponent(m.name),
-                ]));
-                return \`
-                  <tr>
-                    <td class="mono"><strong>\${esc(m.name)}</strong></td>
-                    <td><span class="pill">\${esc(m.ecosystem)}</span></td>
-                    <td class="mono">\${esc(m.versions.join(', '))}</td>
-                    <td>\${pillForSev(m.severity)}</td>
-                    <td>
-                      \${esc(m.summary)}
-                      <div class="ref-row">\${refs.map(u => refLink(u)).join('')}</div>
-                    </td>
-                  </tr>
-                \`;
-              }).join('')}
-            </tbody>
-          </table></div>
-        </div>
-
-        <div class="card">
-          <div class="section-title">Tracked Threat Campaigns (\${esc(camps.length)})</div>
-          <div class="table-wrap"><table>
-            <thead><tr><th>Campaign &amp; References</th><th>Actor</th><th>Status</th><th>Severity</th></tr></thead>
-            <tbody>
-              \${camps.map(c => \`
-                <tr>
-                  <td>
-                    <strong>\${esc(c.name)}</strong>
-                    <div class="sub">\${esc(c.summary)}</div>
-                    <div class="ref-row">\${(c.references || []).map(u => refLink(u)).join('')}</div>
-                  </td>
-                  <td class="mono">\${esc(c.actor)}</td>
-                  <td>\${c.active ? '<span class="pill red">ACTIVE</span>' : '<span class="pill">HISTORICAL</span>'}</td>
-                  <td>\${pillForSev(c.severity)}</td>
-                </tr>
+            <span>Unified Threat Intelligence Feed (\${esc(filteredFeed.length)})</span>
+            <div class="chip-bar">
+              \${[
+                ['all', 'All (' + countByCat.all + ')'],
+                ['cve', 'CVEs (' + countByCat.cve + ')'],
+                ['pkg', 'Packages (' + countByCat.pkg + ')'],
+                ['domain', 'Domains (' + countByCat.domain + ')'],
+                ['dev', 'Developers (' + countByCat.dev + ')'],
+              ].map(([k, lbl]) => \`
+                <button class="chip \${cat === k ? 'active' : ''}" data-action="intel-cat" data-val="\${k}">\${lbl}</button>
               \`).join('')}
-            </tbody>
-          </table></div>
-        </div>
+            </div>
+          </div>
 
-        <div class="grid-2">
-          <div class="card">
-            <div class="section-title">Malicious &amp; C2 Domains (\${esc(doms.length)})</div>
+          <div class="audit-toolbar">
+            <div class="chip-bar">
+              \${[['all','All Severities'],['critical','Critical'],['high','High']].map(([k, lbl]) => \`
+                <button class="chip \${sevFilter === k ? 'active' : ''}" data-action="intel-sev" data-val="\${k}">\${lbl}</button>
+              \`).join('')}
+              <button class="chip \${onlyImpacted ? 'active' : ''}" data-action="intel-only-impacted">Impacts My MCPs (\${esc(impactedTotal)})</button>
+            </div>
+            <div class="audit-controls">
+              <input id="intel-search" aria-label="Search threat intelligence" placeholder="Search CVE, package, domain, actor…" value="\${esc(state.intelSearch)}" />
+            </div>
+          </div>
+
+          \${filteredFeed.length === 0 ? '<div class="sub">No threat indicators match the current filters.</div>' : \`
             <div class="table-wrap"><table>
-              <thead><tr><th>Domain &amp; Threat Intel Links</th><th>Category</th><th>Score</th></tr></thead>
+              <thead><tr><th>Severity</th><th>Indicator &amp; Type</th><th>Target / Context</th><th>Your Exposure</th><th>Intelligence &amp; References</th></tr></thead>
               <tbody>
-                \${doms.map(d => {
-                  const refs = Array.from(new Set([
-                    'https://www.virustotal.com/gui/domain/' + encodeURIComponent(d.domain),
-                    'https://threatfox.abuse.ch/browse.php?search=ioc%3A' + encodeURIComponent(d.domain),
-                    ...(d.references || []),
-                    ...getCampaignRefs(d.campaignId),
-                  ]));
-                  return \`
-                    <tr>
-                      <td class="mono">
-                        <strong>\${esc(d.domain)}</strong>
-                        <div class="sub">\${esc(d.reason)}</div>
-                        <div class="ref-row">\${refs.map(u => refLink(u)).join('')}</div>
-                      </td>
-                      <td><span class="pill red">\${esc(d.category)}</span></td>
-                      <td class="mono">\${esc(d.reputationScore)}/100</td>
-                    </tr>
-                  \`;
-                }).join('')}
+                \${filteredFeed.map(item => \`
+                  <tr>
+                    <td>
+                      \${pillForSev(item.severity)}
+                      \${item.cisaKev ? '<div style="margin-top:4px;"><a class="pill red" style="text-decoration:none;font-size:10px;" href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA KEV ↗</a></div>' : ''}
+                    </td>
+                    <td class="mono">
+                      <strong>\${esc(item.title)}</strong>
+                      <div style="color:var(--muted);font-size:10.5px;margin-top:2px;">\${esc(item.typeLabel)}</div>
+                    </td>
+                    <td class="mono" style="color:var(--muted);">\${esc(item.target)}</td>
+                    <td>
+                      \${item.impacts
+                        ? '<span class="pill red">IMPACTS YOUR MCP</span>'
+                        : item.severity === 'low'
+                          ? '<span class="pill green">VERIFIED</span>'
+                          : '<span class="pill green">BLOCKED AT EDGE</span>'}
+                    </td>
+                    <td>
+                      <div>\${esc(item.summary)}</div>
+                      \${item.remediation ? '<div class="sub" style="margin-top:2px;">' + esc(item.remediation) + '</div>' : ''}
+                      \${item.refs.length ? '<div class="ref-row">' + item.refs.map(u => refLink(u)).join('') + '</div>' : ''}
+                    </td>
+                  </tr>
+                \`).join('')}
               </tbody>
             </table></div>
-          </div>
-          <div class="card">
-            <div class="section-title">Developer Reputation Index (\${esc(devs.length)})</div>
-            <div class="table-wrap"><table>
-              <thead><tr><th>Developer &amp; References</th><th>Status</th><th>Score</th></tr></thead>
-              <tbody>
-                \${devs.map(d => {
-                  const refs = [];
-                  if (d.status === 'verified' && d.platform === 'github') {
-                    refs.push('https://github.com/' + encodeURIComponent(d.handle));
-                  }
-                  for (const r of getCampaignRefs(d.campaignId)) {
-                    if (!refs.includes(r)) refs.push(r);
-                  }
-                  return \`
-                    <tr>
-                      <td class="mono">
-                        <strong>\${esc(d.handle)}</strong> (\${esc(d.platform)})
-                        <div class="sub">\${esc(d.reason)}</div>
-                        \${refs.length ? '<div class="ref-row">' + refs.map(u => refLink(u)).join('') + '</div>' : ''}
-                      </td>
-                      <td>\${d.status === 'verified' ? '<span class="pill green">VERIFIED</span>' : '<span class="pill red">' + esc(d.status.toUpperCase()) + '</span>'}</td>
-                      <td class="mono">\${esc(d.reputationScore)}/100</td>
-                    </tr>
-                  \`;
-                }).join('')}
-              </tbody>
-            </table></div>
-          </div>
+          \`}
         </div>
       \`;
       document.getElementById('intel-search')?.addEventListener('input', (e) => {
@@ -1775,7 +1925,32 @@ export function renderAdminHtml(): string {
     function renderAudit() {
       const filtered = getFilteredAudit();
       const agents = Array.from(new Set(state.audit.map(e => e.clientId).filter(Boolean)));
+      const origin = location.origin;
+      const pullCmd = 'curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "' + origin + '/api/admin/audit/export?format=ndjson&since=$(date -u -v-5M +%Y-%m-%dT%H:%M:%SZ)"';
       document.getElementById('view-audit').innerHTML = \`
+        <div class="card" style="padding:14px 16px;">
+          <div class="section-title" style="margin-bottom:8px;">
+            <span>Stream to SOC / SIEM <span class="pill green" style="margin-left:6px;">ZERO-AGENT</span></span>
+            <span class="sub">No heavyweight collectors — pick any 1-line edge stream</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
+            <div style="background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:10px 12px;">
+              <div style="font-weight:650;font-size:12.5px;margin-bottom:4px;">1. Real-Time Webhook Push <span class="pill blue" style="font-size:9.5px;">0ms</span></div>
+              <div class="sub" style="font-size:12px;margin-bottom:6px;">Set <code>AUDIT_WEBHOOK_URL</code> (Slack, Datadog HTTP Logs, Splunk HEC, PagerDuty). Ships <code>block</code> &amp; <code>RUGPULL-DRIFT</code> via <code>waitUntil()</code>.</div>
+              <button class="btn sm" data-action="copy-text" data-text="npx wrangler secret put AUDIT_WEBHOOK_URL">Copy Wrangler Cmd</button>
+            </div>
+            <div style="background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:10px 12px;">
+              <div style="font-weight:650;font-size:12.5px;margin-bottom:4px;">2. Cursor NDJSON Pull <span class="pill" style="font-size:9.5px;">SIEM POLLER</span></div>
+              <div class="sub" style="font-size:12px;margin-bottom:6px;">Poll incremental NDJSON with <code>?since=&lt;ISO&gt;</code> from Panther, Tines, Sentinel, or cron — zero inbound firewall holes.</div>
+              <button class="btn sm" data-action="copy-text" data-text="\${esc(pullCmd)}">Copy Pull cURL</button>
+            </div>
+            <div style="background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:10px 12px;">
+              <div style="font-weight:650;font-size:12.5px;margin-bottom:4px;">3. Native Cloud Drain <span class="pill" style="font-size:9.5px;">1-TOGGLE</span></div>
+              <div class="sub" style="font-size:12px;">Enable <strong>Cloudflare Logpush</strong> or <strong>Vercel Log Drains</strong> to ship straight to S3, Datadog, Splunk, or Chronicle with zero code.</div>
+            </div>
+          </div>
+        </div>
+
         <div class="card">
           <div class="section-title">
             <span>Audit Log (\${esc(filtered.length)}) <span class="sub" style="margin-left:8px;">Use ↑/↓ + Enter to inspect</span></span>
@@ -1997,6 +2172,21 @@ export function renderAdminHtml(): string {
           state.auditFilter = btn.dataset.val;
           state.auditSelectedIdx = -1;
           renderAudit();
+        } else if (action === 'mcp-source-filter') {
+          state.mcpSourceFilter = btn.dataset.val || 'all';
+          renderUpstreams();
+        } else if (action === 'intel-cat') {
+          state.intelCategory = btn.dataset.val || 'all';
+          renderIntel();
+        } else if (action === 'intel-sev') {
+          state.intelSev = btn.dataset.val || 'all';
+          renderIntel();
+        } else if (action === 'intel-only-impacted') {
+          state.intelOnlyImpacted = !state.intelOnlyImpacted;
+          renderIntel();
+        } else if (action === 'copy-text') {
+          await navigator.clipboard.writeText(btn.dataset.text || '');
+          toast('Copied to clipboard');
         } else if (action === 'export-audit') {
           const fmt = btn.dataset.fmt || 'ndjson';
           const url = '/api/admin/audit/export?format=' + encodeURIComponent(fmt) + '&verdict=' + encodeURIComponent(state.auditFilter);
@@ -2307,6 +2497,19 @@ export function renderAdminHtml(): string {
       } finally {
         setBtnLoading(e.currentTarget, false);
       }
+    });
+
+    const sidebarEl = document.getElementById('sidebar');
+    const collapseBtn = document.getElementById('nav-collapse-btn');
+    function applySidebarCollapsed(collapsed) {
+      sidebarEl.classList.toggle('collapsed', collapsed);
+      collapseBtn.textContent = collapsed ? '»' : '«';
+    }
+    applySidebarCollapsed(localStorage.getItem('masb_nav_collapsed') === '1');
+    collapseBtn.addEventListener('click', () => {
+      const next = !sidebarEl.classList.contains('collapsed');
+      localStorage.setItem('masb_nav_collapsed', next ? '1' : '0');
+      applySidebarCollapsed(next);
     });
 
     loadAll();

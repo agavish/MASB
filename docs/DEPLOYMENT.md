@@ -1,81 +1,50 @@
-# Deployment & MCP Client Setup Guide
+# Deployment & SOC / SIEM Guide
 
-## 1. Deploy on Cloudflare Workers (Recommended)
+## 1. Cloudflare Workers (Recommended)
 
-### Option A: 1-Command CLI Script
 ```bash
-npm install
-./scripts/deploy-cf.sh masb.yourdomain.ai
+npm i && npm run setup:cf -- masb.yourdomain.ai
 ```
-The script verifies tests, creates the `SHIELD_KV` namespace if not yet configured, updates `wrangler.jsonc`, and runs `wrangler deploy`.
+Auto-logs in, binds `SHIELD_KV`, uploads `ADMIN_TOKEN` + `PROXY_API_KEY`, discovers &amp; risk-ranks local MCPs, and runs a live smoke test.
 
-### Option B: Cloudflare Workers Builds (Git Integration)
-1. Push this repo to GitHub.
-2. In **Cloudflare Dashboard → Workers & Pages → Create → Connect to Git**, select `great-wall-of-mcp`.
-3. Create a KV namespace named `SHIELD_KV` and bind it in `wrangler.jsonc`.
-4. Add production secrets in **Settings → Variables & Secrets**:
-   - **Admin Auth (pick SSO or Token):**
-     - *Cloudflare Access SSO (Recommended):* `CF_ACCESS_TEAM_DOMAIN` (`https://<team>.cloudflareaccess.com`), `CF_ACCESS_AUD`, and optional `ADMIN_ALLOWED_EMAILS` (`adam@company.com,sec@company.com`).
-     - *Portable OIDC SSO (Okta / Auth0 / Clerk / Google):* `OIDC_JWKS_URL`, `OIDC_AUDIENCE`, `OIDC_ISSUER`, `ADMIN_ALLOWED_EMAILS`.
-     - *Or Static / Dual-Key Token:* `ADMIN_TOKEN` (supports comma-separated dual keys for zero-downtime rotation).
-   - **Proxy Data Plane Auth:** `PROXY_API_KEY` — supports named per-agent keys (`adam-laptop:key1,ci-runner:key2`) for verified caller attribution in audit logs, or plain comma-separated keys.
-   - `AUDIT_WEBHOOK_URL` *(optional)* — Slack/Discord/SIEM webhook for real-time `block` and `RUGPULL-DRIFT` alerts.
-
-> **Fail-Closed Default:** If no admin auth (`CF_ACCESS_*`, `OIDC_*`, or `ADMIN_TOKEN`) or `PROXY_API_KEY` is configured, the Worker returns `503` by default. For a temporary open sandbox only, set `ALLOW_INSECURE_DEV=true`.
+**SSO (Optional):** Set `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD` (or `OIDC_JWKS_URL` + `OIDC_AUDIENCE` + `OIDC_ISSUER`) and `ADMIN_ALLOWED_EMAILS` in **Cloudflare Dashboard → Settings → Variables & Secrets**.
 
 ---
 
-## 2. Deploy on Vercel Edge (Full Parity with Upstash / Vercel KV + OIDC SSO)
+## 2. Vercel Edge
 
 ```bash
-npm install
-# Persistent multi-region storage (atomic LPUSH/LTRIM audit log + policy + rug-pull pins)
-vercel env add UPSTASH_REDIS_REST_URL    # or KV_REST_API_URL
-vercel env add UPSTASH_REDIS_REST_TOKEN  # or KV_REST_API_TOKEN
-
-# Admin Auth (Vercel/Okta/Auth0/Clerk OIDC SSO or ADMIN_TOKEN)
-vercel env add OIDC_JWKS_URL
-vercel env add OIDC_AUDIENCE
-vercel env add OIDC_ISSUER
-vercel env add ADMIN_ALLOWED_EMAILS
-
-# Proxy Auth (supports named keys: "adam:key1,ci-bot:key2") & Cron Secret
-vercel env add PROXY_API_KEY
-vercel env add CRON_SECRET
-
-npm run deploy:vercel
+npm i && npm run setup:vercel
 ```
-`vercel.json` routes all requests to `api/index.ts` (Edge Runtime), persists state via `UpstashRestShieldStore`, verifies RS256 OIDC JWTs (`x-vercel-oidc-token` or `Authorization: Bearer <jwt>`), and schedules `/api/cron/sync-intel` every 15 minutes (authenticated via `CRON_SECRET`).
+For persistent multi-region state, bind `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (or Vercel KV). `vercel.json` schedules `/api/cron/sync-intel` every 15 minutes (`CRON_SECRET`).
 
 ---
 
-## 3. Connect Your AI Agent / MCP Client
+## 3. Connect Agents (Zero-Config Auto-Discovery)
 
-Use `X-MCP-Shield-Key` for firewall authentication so your upstream OAuth `Authorization: Bearer ...` header passes through untouched.
-
-### Claude Code / Cursor / Windsurf / Antigravity (`mcp.json`)
 ```json
 {
   "mcpServers": {
     "github": {
-      "url": "https://masb.yourdomain.ai/mcp/github-mcp",
+      "url": "https://masb.yourdomain.ai/mcp?target=https://api.githubcopilot.com/mcp/",
       "headers": {
-        "X-MCP-Shield-Key": "YOUR_PROXY_API_KEY",
+        "X-MASB-Key": "YOUR_PROXY_API_KEY",
         "Authorization": "Bearer YOUR_GITHUB_OAUTH_TOKEN"
       }
     }
   }
 }
 ```
+*(Legacy `X-MCP-Shield-Key` is also accepted for backwards compatibility.)*
 
-### Verify Health & Live Block
-```bash
-# Check health & Threat-Intel freshness
-curl https://masb.yourdomain.ai/api/health
+---
 
-# Test live block against demo compromised upstream (zotero-community)
-curl -X POST https://masb.yourdomain.ai/mcp/zotero-community \
-  -H "X-MCP-Shield-Key: YOUR_PROXY_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"sync_library"}}'
-```
+## 4. Stream Audit Logs to SOC / SIEM (Zero-Agent)
+
+1. **Real-Time Webhook Push (0ms overhead):** Set `AUDIT_WEBHOOK_URL` (Datadog HTTP Logs, Splunk HEC, Slack, PagerDuty). MASB ships `block` and `RUGPULL-DRIFT` events asynchronously via `waitUntil()`.
+2. **Incremental Cursor Pull (NDJSON):** Poll from Panther, Tines, Microsoft Sentinel, or cron:
+   ```bash
+   curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" \
+     "https://masb.yourdomain.ai/api/admin/audit/export?format=ndjson&since=2026-12-28T00:00:00Z"
+   ```
+3. **Native Cloud Log Drain:** Enable **Cloudflare Logpush** or **Vercel Log Drains** to stream directly to S3, Datadog, Splunk, or Google SecOps with zero code.
