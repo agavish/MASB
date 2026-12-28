@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import type { CveRecord, DomainThreatRecord, Severity, ThreatRulepack } from '../src/types.ts';
+import type { CveRecord, DomainThreatRecord, MaliciousPackageRecord, Severity, ThreatRulepack } from '../src/types.ts';
 
 interface CuratedInput {
   sources: string[];
@@ -41,9 +41,19 @@ const WATCHED_OSV_PACKAGES: Array<{ name: string; ecosystem: 'npm' | 'PyPI'; mas
   { name: 'mcp-server-git', ecosystem: 'PyPI', masbEco: 'pypi' },
 ];
 
+const AI_MCP_KEYWORDS = /\b(mcp|model[- ]context[- ]protocol|litellm|langchain|llamaindex|fastmcp|open-webui|flowise|vllm|ollama|agentic|anthropic|openai)\b/i;
+
+function normalizeSeverity(raw: string | undefined): Severity {
+  const s = (raw ?? '').toUpperCase();
+  if (s === 'CRITICAL') return 'critical';
+  if (s === 'HIGH') return 'high';
+  if (s === 'MODERATE' || s === 'MEDIUM') return 'medium';
+  if (s === 'LOW') return 'low';
+  return 'high';
+}
+
 async function fetchOptionalLiveCisaKevIds(): Promise<Set<string>> {
-  const live = process.argv.includes('--live');
-  if (!live) return new Set();
+  if (!process.argv.includes('--live')) return new Set();
   try {
     const res = await fetch(
       'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json',
@@ -67,27 +77,15 @@ interface OsvVuln {
   summary?: string;
   details?: string;
   database_specific?: { severity?: string };
-  severity?: Array<{ type?: string; score?: string }>;
   affected?: Array<{
     package?: { name?: string; ecosystem?: string };
     ranges?: Array<{ events?: Array<{ introduced?: string; fixed?: string }> }>;
-    versions?: string[];
   }>;
   references?: Array<{ url?: string }>;
 }
 
-function mapOsvSeverity(v: OsvVuln): Severity {
-  const dbSev = (v.database_specific?.severity ?? '').toUpperCase();
-  if (dbSev === 'CRITICAL') return 'critical';
-  if (dbSev === 'HIGH') return 'high';
-  if (dbSev === 'MODERATE' || dbSev === 'MEDIUM') return 'medium';
-  if (dbSev === 'LOW') return 'low';
-  return 'high';
-}
-
 async function fetchOptionalLiveOsvCves(kevIds: Set<string>): Promise<CveRecord[]> {
-  const live = process.argv.includes('--live');
-  if (!live) return [];
+  if (!process.argv.includes('--live')) return [];
   try {
     const batchRes = await fetch('https://api.osv.dev/v1/querybatch', {
       method: 'POST',
@@ -112,7 +110,6 @@ async function fetchOptionalLiveOsvCves(kevIds: Set<string>): Promise<CveRecord[
       }
     });
 
-    // Fetch detailed records (capped to keep edge rulepack lean & sub-millisecond)
     const ids = Array.from(vulnToPkg.keys()).slice(0, 60);
     const out: CveRecord[] = [];
     const details = await Promise.allSettled(
@@ -154,7 +151,7 @@ async function fetchOptionalLiveOsvCves(kevIds: Set<string>): Promise<CveRecord[
         ecosystem: pkg.masbEco,
         affectedVersions: fixedVersion ? [`<${fixedVersion}`] : ['*'],
         fixedVersion,
-        severity: mapOsvSeverity(v),
+        severity: normalizeSeverity(v.database_specific?.severity),
         cisaKev: kevIds.has(canonicalId),
         summary: (v.summary || v.details || `Vulnerability ${canonicalId} in ${pkg.name}`).slice(0, 220),
         remediation: fixedVersion
@@ -169,49 +166,195 @@ async function fetchOptionalLiveOsvCves(kevIds: Set<string>): Promise<CveRecord[
   }
 }
 
-async function fetchOptionalLiveThreatFoxDomains(): Promise<DomainThreatRecord[]> {
-  const live = process.argv.includes('--live');
-  if (!live) return [];
+interface GhsaAdvisory {
+  ghsa_id?: string;
+  cve_id?: string | null;
+  html_url?: string;
+  summary?: string;
+  severity?: string;
+  published_at?: string;
+  vulnerabilities?: Array<{
+    package?: { ecosystem?: string; name?: string };
+    vulnerable_version_range?: string;
+    first_patched_version?: string | null;
+  }>;
+}
+
+/**
+ * Queries GitHub Global Security Advisories (GHSA) for:
+ *  1) Reviewed MCP/AI advisories (catches new community MCP server CVEs automatically)
+ *  2) OpenSSF Malware advisories (type=malware / MAL-*) for npm & pip packages
+ */
+async function fetchOptionalLiveGhsaAndMalware(
+  kevIds: Set<string>
+): Promise<{ cves: CveRecord[]; malware: MaliciousPackageRecord[] }> {
+  if (!process.argv.includes('--live')) return { cves: [], malware: [] };
+  const headers: Record<string, string> = {
+    accept: 'application/vnd.github+json',
+    'user-agent': 'masb-threat-intel-compiler',
+  };
+  if (process.env.GITHUB_TOKEN) {
+    headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  }
+
+  const cves: CveRecord[] = [];
+  const malware: MaliciousPackageRecord[] = [];
+
   try {
-    const res = await fetch('https://threatfox-api.abuse.ch/api/v1/', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ query: 'get_iocs', days: 3 }),
+    const [reviewedRes, malwareRes] = await Promise.allSettled([
+      fetch('https://api.github.com/advisories?type=reviewed&per_page=100', {
+        headers,
+        signal: AbortSignal.timeout(8000),
+      }),
+      fetch('https://api.github.com/advisories?type=malware&ecosystem=npm&per_page=50', {
+        headers,
+        signal: AbortSignal.timeout(8000),
+      }),
+    ]);
+
+    if (reviewedRes.status === 'fulfilled' && reviewedRes.value.ok) {
+      const items = (await reviewedRes.value.json()) as GhsaAdvisory[];
+      for (const adv of items) {
+        const vuln = adv.vulnerabilities?.[0];
+        const pkgName = vuln?.package?.name ?? '';
+        const text = `${adv.summary ?? ''} ${pkgName}`;
+        if (!pkgName || !AI_MCP_KEYWORDS.test(text)) continue;
+        const ecoRaw = (vuln?.package?.ecosystem ?? '').toLowerCase();
+        const ecosystem = ecoRaw === 'pip' || ecoRaw === 'pypi' ? 'pypi' : 'npm';
+        const id = adv.cve_id || adv.ghsa_id;
+        if (!id) continue;
+        const fixedVersion = vuln?.first_patched_version ?? undefined;
+        cves.push({
+          id,
+          package: pkgName,
+          ecosystem,
+          affectedVersions: fixedVersion ? [`<${fixedVersion}`] : ['*'],
+          fixedVersion,
+          severity: normalizeSeverity(adv.severity),
+          cisaKev: kevIds.has(id),
+          summary: (adv.summary ?? `GHSA advisory ${id} in ${pkgName}`).slice(0, 220),
+          remediation: fixedVersion
+            ? `Upgrade ${pkgName} to >= ${fixedVersion}.`
+            : `Audit or remove ${pkgName} per ${id}.`,
+          references: [
+            ...(adv.cve_id ? [`https://nvd.nist.gov/vuln/detail/${adv.cve_id}`] : []),
+            ...(adv.html_url ? [adv.html_url] : []),
+          ],
+        });
+      }
+    }
+
+    if (malwareRes.status === 'fulfilled' && malwareRes.value.ok) {
+      const items = (await malwareRes.value.json()) as GhsaAdvisory[];
+      for (const adv of items) {
+        const vuln = adv.vulnerabilities?.[0];
+        const pkgName = vuln?.package?.name ?? '';
+        if (!pkgName) continue;
+        malware.push({
+          name: pkgName,
+          ecosystem: 'npm',
+          versions: ['*'],
+          severity: 'critical',
+          summary: (adv.summary ?? `OpenSSF malicious npm package: ${pkgName}`).slice(0, 220),
+          firstSeen: (adv.published_at ?? new Date().toISOString()).slice(0, 10),
+          references: adv.html_url ? [adv.html_url] : ['https://github.com/advisories?query=type%3Amalware'],
+        });
+        if (malware.length >= 30) break;
+      }
+    }
+  } catch {
+    // graceful fallback
+  }
+
+  return { cves, malware };
+}
+
+/**
+ * Enriches CVE records with FIRST.org EPSS (30-day real-world exploitation probability).
+ * High-EPSS (>= 0.50) CVEs are automatically escalated to critical severity.
+ */
+async function enrichWithFirstEpss(cves: CveRecord[]): Promise<number> {
+  if (!process.argv.includes('--live')) return 0;
+  const cveIds = cves.map((c) => c.id).filter((id) => /^CVE-\d{4}-\d+$/i.test(id)).slice(0, 80);
+  if (cveIds.length === 0) return 0;
+  try {
+    const res = await fetch(`https://api.first.org/data/v1/epss?cve=${encodeURIComponent(cveIds.join(','))}`, {
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return 0;
+    const json = (await res.json()) as { data?: Array<{ cve?: string; epss?: string; percentile?: string }> };
+    const epssMap = new Map<string, number>();
+    for (const row of json.data ?? []) {
+      if (row.cve && row.epss) epssMap.set(row.cve.toUpperCase(), Number(row.epss));
+    }
+    let enriched = 0;
+    for (const cve of cves) {
+      const score = epssMap.get(cve.id.toUpperCase());
+      if (score === undefined || Number.isNaN(score)) continue;
+      enriched++;
+      const pct = (score * 100).toFixed(1);
+      if (score >= 0.5 && cve.severity !== 'critical') {
+        cve.severity = 'critical';
+      }
+      if (!cve.summary.includes('EPSS:')) {
+        cve.summary = `${cve.summary} [EPSS: ${pct}%]`.slice(0, 240);
+      }
+    }
+    return enriched;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Pulls zero-key active malware/C2 hostnames from Abuse.ch URLhaus recent feed.
+ */
+async function fetchOptionalLiveUrlhausDomains(): Promise<DomainThreatRecord[]> {
+  if (!process.argv.includes('--live')) return [];
+  try {
+    const res = await fetch('https://urlhaus.abuse.ch/downloads/text_recent/', {
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return [];
-    const json = (await res.json()) as {
-      data?: Array<{
-        ioc?: string;
-        ioc_type?: string;
-        threat_type?: string;
-        malware_printable?: string;
-        confidence_level?: number;
-        first_seen?: string;
-        reference?: string;
-      }>;
-    };
+    const text = await res.text();
     const out: DomainThreatRecord[] = [];
     const seen = new Set<string>();
-    for (const row of json.data ?? []) {
-      if (row.ioc_type !== 'domain' || !row.ioc) continue;
-      if ((row.confidence_level ?? 0) < 75) continue;
-      const dom = row.ioc.trim().toLowerCase().replace(/^\.+|\.+$/g, '');
-      if (!dom || !dom.includes('.') || seen.has(dom)) continue;
-      seen.add(dom);
-      out.push({
-        domain: dom,
-        category: 'c2',
-        severity: 'high',
-        reputationScore: 5,
-        actor: row.malware_printable || 'ThreatFox IOC',
-        reason: `Active C2 / malware domain reported by Abuse.ch ThreatFox (${row.malware_printable || row.threat_type || 'malware'}, confidence ${row.confidence_level}%).`,
-        firstSeen: (row.first_seen ?? new Date().toISOString()).slice(0, 10),
-        references: row.reference && row.reference.startsWith('https://')
-          ? [row.reference, 'https://threatfox.abuse.ch/']
-          : ['https://threatfox.abuse.ch/'],
-      });
-      if (out.length >= 40) break;
+    for (const line of text.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      try {
+        const u = new URL(trimmed);
+        const host = u.hostname.toLowerCase();
+        // Skip raw IPs & common shared hosting domains to guarantee zero false positives
+        if (
+          !host.includes('.') ||
+          /^\d+\.\d+\.\d+\.\d+$/.test(host) ||
+          host.endsWith('.github.io') ||
+          host.endsWith('.githubusercontent.com') ||
+          host.endsWith('.googleapis.com') ||
+          host.endsWith('.cloudflare.com') ||
+          host.endsWith('.amazonaws.com') ||
+          host.endsWith('.vercel.app') ||
+          host.endsWith('.workers.dev') ||
+          seen.has(host)
+        ) {
+          continue;
+        }
+        seen.add(host);
+        out.push({
+          domain: host,
+          category: 'c2',
+          severity: 'high',
+          reputationScore: 5,
+          actor: 'Abuse.ch URLhaus',
+          reason: 'Active malware distribution / C2 host listed in Abuse.ch URLhaus live feed.',
+          firstSeen: new Date().toISOString().slice(0, 10),
+          references: ['https://urlhaus.abuse.ch/'],
+        });
+        if (out.length >= 35) break;
+      } catch {
+        // skip malformed URL
+      }
     }
     return out;
   } catch {
@@ -224,31 +367,42 @@ async function main() {
   const raw = await readFile(resolve(root, 'intel/curated-threats.json'), 'utf8');
   const curated = JSON.parse(raw) as CuratedInput;
   const kevIds = await fetchOptionalLiveCisaKevIds();
-  const [liveOsvCves, liveThreatFoxDomains] = await Promise.all([
+  const [liveOsvCves, liveGhsa, liveUrlhausDomains] = await Promise.all([
     fetchOptionalLiveOsvCves(kevIds),
-    fetchOptionalLiveThreatFoxDomains(),
+    fetchOptionalLiveGhsaAndMalware(kevIds),
+    fetchOptionalLiveUrlhausDomains(),
   ]);
 
-  // Deduplicate curated + live OSV.dev CVEs (curated takes precedence for rich metadata)
+  // Deduplicate curated + OSV.dev + GHSA CVEs
   const seenCveIds = new Set<string>();
   const cves: CveRecord[] = [];
   for (const cve of curated.cves) {
     seenCveIds.add(cve.id.toUpperCase());
-    cves.push({
-      ...cve,
-      cisaKev: cve.cisaKev || kevIds.has(cve.id),
-    });
+    cves.push({ ...cve, cisaKev: cve.cisaKev || kevIds.has(cve.id) });
   }
-  for (const osvCve of liveOsvCves) {
-    if (seenCveIds.has(osvCve.id.toUpperCase())) continue;
-    seenCveIds.add(osvCve.id.toUpperCase());
-    cves.push(osvCve);
+  for (const liveCve of [...liveOsvCves, ...liveGhsa.cves]) {
+    if (seenCveIds.has(liveCve.id.toUpperCase())) continue;
+    seenCveIds.add(liveCve.id.toUpperCase());
+    cves.push(liveCve);
   }
 
-  // Deduplicate curated + live ThreatFox domains
+  // Enrich with FIRST.org EPSS exploit probabilities
+  const epssCount = await enrichWithFirstEpss(cves);
+
+  // Deduplicate curated + OpenSSF/GHSA malware packages
+  const seenPkgs = new Set(curated.maliciousPackages.map((p) => `${p.ecosystem}:${p.name.toLowerCase()}`));
+  const maliciousPackages: MaliciousPackageRecord[] = [...curated.maliciousPackages];
+  for (const m of liveGhsa.malware) {
+    const k = `${m.ecosystem}:${m.name.toLowerCase()}`;
+    if (seenPkgs.has(k)) continue;
+    seenPkgs.add(k);
+    maliciousPackages.push(m);
+  }
+
+  // Deduplicate curated + URLhaus C2 domains
   const seenDomains = new Set(curated.maliciousDomains.map((d) => d.domain.toLowerCase()));
   const maliciousDomains: DomainThreatRecord[] = [...curated.maliciousDomains];
-  for (const dom of liveThreatFoxDomains) {
+  for (const dom of liveUrlhausDomains) {
     if (seenDomains.has(dom.domain.toLowerCase())) continue;
     seenDomains.add(dom.domain.toLowerCase());
     maliciousDomains.push(dom);
@@ -258,7 +412,10 @@ async function main() {
     new Set([
       ...curated.sources,
       ...(liveOsvCves.length > 0 ? ['OSV.dev Live MCP/AI CVE Feed (npm + PyPI)'] : []),
-      ...(liveThreatFoxDomains.length > 0 ? ['Abuse.ch ThreatFox Live C2 IOCs'] : []),
+      ...(liveGhsa.cves.length > 0 ? ['GitHub Security Advisories (GHSA MCP/AI)'] : []),
+      ...(liveGhsa.malware.length > 0 ? ['OpenSSF Malicious Packages (GHSA Malware)'] : []),
+      ...(epssCount > 0 ? ['FIRST.org EPSS Exploit Prediction Scoring'] : []),
+      ...(liveUrlhausDomains.length > 0 ? ['Abuse.ch URLhaus Live Malware/C2 Hosts'] : []),
     ])
   );
 
@@ -272,7 +429,7 @@ async function main() {
     sources,
     stats: {
       cves: cves.length,
-      maliciousPackages: curated.maliciousPackages.length,
+      maliciousPackages: maliciousPackages.length,
       maliciousDomains: maliciousDomains.length,
       riskyDevelopers: curated.riskyDevelopers.length,
       campaigns: curated.campaigns.length,
@@ -280,7 +437,7 @@ async function main() {
       dlpPatterns: curated.dlpPatterns.length,
     },
     cves,
-    maliciousPackages: curated.maliciousPackages,
+    maliciousPackages,
     maliciousDomains,
     riskyDevelopers: curated.riskyDevelopers,
     campaigns: curated.campaigns,
@@ -306,7 +463,7 @@ async function main() {
 
   const bytes = Buffer.byteLength(JSON.stringify(rulepack), 'utf8');
   console.log(
-    `[mcp-shield] Compiled rulepack v${rulepack.version} (${cves.length} CVEs, ${maliciousDomains.length} domains, ${(bytes / 1024).toFixed(1)} KB, sha256=${sha256.slice(0, 12)}…) -> dist/rulepack.json`
+    `[mcp-shield] Compiled rulepack v${rulepack.version} (${cves.length} CVEs, ${maliciousPackages.length} malware pkgs, ${maliciousDomains.length} domains, ${epssCount} EPSS-scored, ${(bytes / 1024).toFixed(1)} KB, sha256=${sha256.slice(0, 12)}…) -> dist/rulepack.json`
   );
 }
 

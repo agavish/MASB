@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/agavish/MASB/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-09090B?style=flat-square&labelColor=18181D&color=00E599" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/Edge_Latency-~0.02ms-09090B?style=flat-square&labelColor=18181D&color=FF4D00" alt="Edge Latency" />
-  <img src="https://img.shields.io/badge/Threat_Intel-OSV.dev_%2B_CISA_KEV_%2B_ThreatFox-09090B?style=flat-square&labelColor=18181D&color=F4F4F0" alt="Threat Intel" />
+  <img src="https://img.shields.io/badge/Threat_Intel-OSV.dev_%2B_GHSA_%2B_EPSS_%2B_CISA_KEV_%2B_URLhaus-09090B?style=flat-square&labelColor=18181D&color=F4F4F0" alt="Threat Intel" />
   <img src="https://img.shields.io/badge/Enterprise-SSO_%2B_SCIM_2.0-09090B?style=flat-square&labelColor=18181D&color=00E599" alt="SSO and SCIM 2.0" />
   <a href="https://owasp.org/projects/mcp-top-10"><img src="https://img.shields.io/badge/OWASP-MCP_Top_10-09090B?style=flat-square&labelColor=18181D&color=FF4D00" alt="OWASP MCP Top 10" /></a>
 </p>
@@ -33,14 +33,18 @@
 
 ## ⚡ Quickstart (60 Seconds)
 
-### 1. Audit your local MCP setup right now (zero deploy)
+### 1. Audit your local MCP setup right now (npm or Homebrew — zero deploy)
 ```bash
+# npm (1-liner)
 npx masb scan                                    # Scans local mcp.json & SKILL.md for CVEs, secrets & poisoning
 npx masb wrap --proxy https://masb.yourdomain.ai # Rewrites configs to route through MASB (auto-backup)
 npx masb stdio -- npx @modelcontextprotocol/server-filesystem .  # Protect local stdio MCPs inline
+
+# Homebrew (macOS / Linux)
+brew tap agavish/masb https://github.com/agavish/MASB && brew install masb
 ```
 
-### 2. Deploy your own Edge Airlock (Cloudflare · Vercel · Docker)
+### 2. Deploy your own Edge Airlock (Cloudflare · Vercel · Docker GHCR)
 
 * **Cloudflare Workers (Recommended — 1 command):**
   ```bash
@@ -53,9 +57,9 @@ npx masb stdio -- npx @modelcontextprotocol/server-filesystem .  # Protect local
   npx masb deploy --vercel                       # Pair with Upstash Redis / Vercel KV for multi-region state
   ```
 
-* **Docker (AWS · GCP · Azure · Kubernetes):**
+* **Docker / GitHub Container Registry (AWS · GCP · Azure · Kubernetes):**
   ```bash
-  docker build -t masb . && docker run -p 8080:8080 -e ADMIN_TOKEN=secret -e PROXY_API_KEY=dev:key masb
+  docker run -p 8080:8080 -e ADMIN_TOKEN=secret -e PROXY_API_KEY=dev:key ghcr.io/agavish/masb:latest
   ```
 
 ### 3. Connect any MCP server with zero config
