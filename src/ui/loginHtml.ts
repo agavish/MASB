@@ -1,4 +1,8 @@
 export interface LoginHtmlOptions {
+  oktaEnabled?: boolean;
+  microsoftEnabled?: boolean;
+  oidcEnabled?: boolean;
+  oidcProviderName?: string;
   githubEnabled: boolean;
   googleEnabled: boolean;
   tokenLoginEnabled: boolean;
@@ -11,9 +15,32 @@ function escapeHtml(s: string): string {
 }
 
 export function renderLoginHtml(opts: LoginHtmlOptions): string {
-  const hasOAuth = opts.githubEnabled || opts.googleEnabled;
+  const hasOAuth = Boolean(
+    opts.oktaEnabled || opts.microsoftEnabled || opts.oidcEnabled || opts.githubEnabled || opts.googleEnabled
+  );
   const errBanner = opts.error
     ? `<div class="err" role="alert">${escapeHtml(opts.error)}</div>`
+    : '';
+
+  const oktaBtn = opts.oktaEnabled
+    ? `<a class="oauth-btn" href="/auth/okta">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#F4F4F0" stroke-width="4.5"/></svg>
+        <span>Sign in with Okta</span>
+      </a>`
+    : '';
+
+  const microsoftBtn = opts.microsoftEnabled
+    ? `<a class="oauth-btn" href="/auth/microsoft">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8.5" height="8.5" fill="#F25022"/><rect x="12.5" y="3" width="8.5" height="8.5" fill="#7FBA00"/><rect x="3" y="12.5" width="8.5" height="8.5" fill="#00A4EF"/><rect x="12.5" y="12.5" width="8.5" height="8.5" fill="#FFB900"/></svg>
+        <span>Sign in with Microsoft</span>
+      </a>`
+    : '';
+
+  const oidcBtn = opts.oidcEnabled
+    ? `<a class="oauth-btn" href="/auth/oidc">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
+        <span>Sign in with ${escapeHtml(opts.oidcProviderName || 'Enterprise SSO (OIDC)')}</span>
+      </a>`
     : '';
 
   const githubBtn = opts.githubEnabled
@@ -39,7 +66,7 @@ export function renderLoginHtml(opts: LoginHtmlOptions): string {
           <button type="submit" class="primary-btn">Sign In to MASB Control Plane</button>
         </form>`
       : !hasOAuth
-        ? `<div class="note">SSO-only mode is enabled. Authenticate through your configured Cloudflare Access or OIDC identity provider.</div>`
+        ? `<div class="note">SSO-only mode is enabled. Authenticate through your configured Okta, Microsoft Entra ID, OIDC, or Cloudflare Access provider.</div>`
         : '';
 
   return `<!DOCTYPE html>
@@ -205,7 +232,7 @@ export function renderLoginHtml(opts: LoginHtmlOptions): string {
     <h1>Admin Control Plane</h1>
     <p class="lead">Sign in to manage MCP servers, threat rules, and audit logs. Sessions use signed <code>HttpOnly</code> cookies — never stored in browser JS storage.</p>
     ${errBanner}
-    ${hasOAuth ? `<div class="oauth-stack">${githubBtn}${googleBtn}</div>` : ''}
+    ${hasOAuth ? `<div class="oauth-stack">${oktaBtn}${microsoftBtn}${oidcBtn}${githubBtn}${googleBtn}</div>` : ''}
     ${tokenForm}
     <div class="foot">
       <span><i class="dot"></i>HttpOnly · SameSite=Strict</span>

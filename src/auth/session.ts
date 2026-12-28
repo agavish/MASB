@@ -6,10 +6,12 @@ export const OAUTH_STATE_COOKIE_NAME = 'masb_oauth_state';
 const SESSION_TTL_SECONDS = 8 * 60 * 60; // 8 hours
 const OAUTH_STATE_TTL_SECONDS = 5 * 60; // 5 minutes
 
+export type OAuthProviderKey = 'github' | 'google' | 'okta' | 'microsoft' | 'oidc';
+
 export interface SessionPayload {
   sub: string;
   email?: string;
-  provider: 'github_oauth' | 'google_oauth' | 'session_login';
+  provider: 'github_oauth' | 'google_oauth' | 'okta_oidc' | 'microsoft_oidc' | 'enterprise_oidc' | 'session_login';
   role: 'admin' | 'secops' | 'auditor';
   exp: number;
 }
@@ -17,7 +19,7 @@ export interface SessionPayload {
 export interface OAuthStatePayload {
   state: string;
   codeVerifier: string;
-  provider: 'github' | 'google';
+  provider: OAuthProviderKey;
   exp: number;
 }
 
@@ -148,7 +150,7 @@ export async function verifySessionCookie(cookieHeader: string | undefined, secr
 }
 
 export async function createOAuthStateCookie(
-  provider: 'github' | 'google',
+  provider: OAuthProviderKey,
   secret: string,
   secure: boolean
 ): Promise<{ cookie: string; state: string; codeVerifier: string }> {
@@ -171,7 +173,7 @@ export async function createOAuthStateCookie(
 
 export async function verifyOAuthStateCookie(
   cookieHeader: string | undefined,
-  expectedProvider: 'github' | 'google',
+  expectedProvider: OAuthProviderKey,
   returnedState: string | undefined,
   secret: string
 ): Promise<OAuthStatePayload | null> {

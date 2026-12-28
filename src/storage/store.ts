@@ -3,6 +3,7 @@ import type {
   AuditEvent,
   PolicyConfig,
   PolicyPreset,
+  ScimDirectory,
   ShieldStore,
   ThreatRulepack,
   ToolPinRecord,
@@ -15,6 +16,7 @@ export class MemoryShieldStore implements ShieldStore {
   private policy: PolicyConfig;
   private pins = new Map<string, ToolPinRecord>();
   private audit: AuditEvent[] = [];
+  private scim: ScimDirectory = { users: [], groups: [], updatedAt: new Date(0).toISOString() };
 
   constructor(initialRulepack?: ThreatRulepack, preset: PolicyPreset = 'balanced') {
     this.rulepack = initialRulepack ?? null;
@@ -62,6 +64,14 @@ export class MemoryShieldStore implements ShieldStore {
 
   async listAuditEvents(limit = 100): Promise<AuditEvent[]> {
     return this.audit.slice(0, Math.min(limit, MAX_AUDIT_EVENTS));
+  }
+
+  async getScimDirectory(): Promise<ScimDirectory> {
+    return this.scim;
+  }
+
+  async setScimDirectory(dir: ScimDirectory): Promise<void> {
+    this.scim = { ...dir, updatedAt: new Date().toISOString() };
   }
 }
 
@@ -139,5 +149,17 @@ export class CloudflareKVShieldStore implements ShieldStore {
     if (!raw) return [];
     const parsed = JSON.parse(raw) as AuditEvent[];
     return parsed.slice(0, Math.min(limit, MAX_AUDIT_EVENTS));
+  }
+
+  async getScimDirectory(): Promise<ScimDirectory> {
+    const raw = await this.kv.get('shield:scim:directory');
+    if (raw) return JSON.parse(raw) as ScimDirectory;
+    return this.fallback.getScimDirectory();
+  }
+
+  async setScimDirectory(dir: ScimDirectory): Promise<void> {
+    const updated = { ...dir, updatedAt: new Date().toISOString() };
+    await this.kv.put('shield:scim:directory', JSON.stringify(updated));
+    await this.fallback.setScimDirectory(updated);
   }
 }

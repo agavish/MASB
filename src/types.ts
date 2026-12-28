@@ -274,6 +274,33 @@ export interface UpstreamReadiness {
   summary: string;
 }
 
+export interface ScimUser {
+  id: string;
+  externalId?: string;
+  userName: string;
+  email: string;
+  displayName?: string;
+  active: boolean;
+  roles: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ScimGroup {
+  id: string;
+  externalId?: string;
+  displayName: string;
+  memberIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ScimDirectory {
+  users: ScimUser[];
+  groups: ScimGroup[];
+  updatedAt: string;
+}
+
 export interface ShieldStore {
   getRulepack(): Promise<ThreatRulepack | null>;
   setRulepack(pack: ThreatRulepack): Promise<void>;
@@ -285,4 +312,6 @@ export interface ShieldStore {
   listToolPins(): Promise<ToolPinRecord[]>;
   appendAuditEvent(event: AuditEvent): Promise<void>;
   listAuditEvents(limit?: number): Promise<AuditEvent[]>;
+  getScimDirectory?(): Promise<ScimDirectory>;
+  setScimDirectory?(dir: ScimDirectory): Promise<void>;
 }

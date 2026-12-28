@@ -17,6 +17,9 @@ export interface VerifiedAdminIdentity {
   provider:
     | 'cloudflare_access'
     | 'oidc_jwt'
+    | 'okta_oidc'
+    | 'microsoft_oidc'
+    | 'enterprise_oidc'
     | 'github_oauth'
     | 'google_oauth'
     | 'session_login'

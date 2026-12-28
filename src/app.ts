@@ -1,6 +1,22 @@
 import { Hono, type Context } from 'hono';
 import { OidcJwtVerifier, type VerifiedAdminIdentity } from './auth/jwt.ts';
 import {
+  applyScimGroupPatch,
+  applyScimUserPatch,
+  extractScimEmail,
+  extractScimRoles,
+  formatScimGroup,
+  formatScimUser,
+  mapGroupNamesToRole,
+  parseScimEqFilter,
+  resolveScimAccess,
+  SCIM_CONTENT_TYPE,
+  SCIM_GROUP_SCHEMA,
+  SCIM_USER_SCHEMA,
+  scimError,
+  scimListResponse,
+} from './auth/scim.ts';
+import {
   clearOAuthStateCookie,
   clearSessionCookie,
   createOAuthStateCookie,
@@ -8,6 +24,7 @@ import {
   pkceChallengeS256,
   verifyOAuthStateCookie,
   verifySessionCookie,
+  type OAuthProviderKey,
 } from './auth/session.ts';
 import { BUNDLED_RULEPACK } from './data/rulepack.generated.ts';
 import {
@@ -30,6 +47,9 @@ import type {
   PolicyConfig,
   PolicyPreset,
   RuleMatch,
+  ScimDirectory,
+  ScimGroup,
+  ScimUser,
   ShieldStore,
   ThreatRulepack,
   UpstreamImpact,
@@ -52,6 +72,21 @@ export interface ShieldAppOptions {
   oidcJwksUrl?: string;
   oidcAudience?: string;
   oidcIssuer?: string;
+  /** Interactive Enterprise OIDC SSO (Auth0, OneLogin, Ping, JumpCloud, Keycloak, etc.) */
+  oidcClientId?: string;
+  oidcClientSecret?: string;
+  oidcProviderName?: string;
+  oidcScopes?: string;
+  /** Interactive Okta OIDC SSO (e.g. OKTA_ISSUER=https://acme.okta.com/oauth2/default) */
+  oktaIssuer?: string;
+  oktaClientId?: string;
+  oktaClientSecret?: string;
+  /** Interactive Microsoft Entra ID (Azure AD) OIDC SSO */
+  microsoftTenantId?: string;
+  microsoftClientId?: string;
+  microsoftClientSecret?: string;
+  /** RFC 7644 SCIM 2.0 Bearer Token for Okta / Entra ID / OneLogin / JumpCloud directory provisioning */
+  scimBearerToken?: string;
   /** Optional comma-separated allowlist of verified admin emails */
   adminAllowedEmails?: string;
   /** Optional secret for signing HttpOnly masb_session cookies (defaults to derived key from ADMIN_TOKEN / OAuth secret) */
@@ -534,19 +569,64 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     );
   });
 
+  const oktaEnabled = Boolean(
+    options.oktaIssuer?.trim() && options.oktaClientId?.trim() && options.oktaClientSecret?.trim()
+  );
+  const microsoftEnabled = Boolean(
+    options.microsoftClientId?.trim() && options.microsoftClientSecret?.trim()
+  );
+  const enterpriseOidcEnabled = Boolean(
+    options.oidcIssuer?.trim() && options.oidcClientId?.trim() && options.oidcClientSecret?.trim()
+  );
+  const githubOAuthEnabled = Boolean(options.githubClientId?.trim() && options.githubClientSecret?.trim());
+  const googleOAuthEnabled = Boolean(options.googleClientId?.trim() && options.googleClientSecret?.trim());
+  const scimTokens = parseTokens(options.scimBearerToken);
+
   const sessionSigningSecret =
     options.sessionSecret?.trim() ||
     adminTokens[0] ||
+    options.oktaClientSecret?.trim() ||
+    options.microsoftClientSecret?.trim() ||
+    options.oidcClientSecret?.trim() ||
     options.githubClientSecret?.trim() ||
     options.googleClientSecret?.trim() ||
     '';
-  const githubOAuthEnabled = Boolean(options.githubClientId?.trim() && options.githubClientSecret?.trim());
-  const googleOAuthEnabled = Boolean(options.googleClientId?.trim() && options.googleClientSecret?.trim());
+
   const allowedEmailsList = parseTokens(options.adminAllowedEmails).map((e) => e.toLowerCase());
   const allowedGithubUsers = parseTokens(options.adminAllowedGithubUsers).map((u) => u.toLowerCase());
-  const anyBrowserAuthConfigured = anyAdminAuthConfigured || githubOAuthEnabled || googleOAuthEnabled;
+  const anyBrowserAuthConfigured =
+    anyAdminAuthConfigured ||
+    oktaEnabled ||
+    microsoftEnabled ||
+    enterpriseOidcEnabled ||
+    githubOAuthEnabled ||
+    googleOAuthEnabled;
 
-  // Fail-closed portable Admin API auth + RBAC (admin / secops / auditor) + HttpOnly session + scoped SIEM_READ_TOKEN
+  async function getScimDirectorySafe(): Promise<ScimDirectory> {
+    if (store.getScimDirectory) return store.getScimDirectory();
+    return { users: [], groups: [], updatedAt: new Date(0).toISOString() };
+  }
+
+  async function enforceScimOnIdentity(
+    identity: VerifiedAdminIdentity
+  ): Promise<{ ok: true; identity: VerifiedAdminIdentity } | { ok: false; reason: string }> {
+    if (
+      identity.provider === 'bearer_token' ||
+      identity.provider === 'session_login' ||
+      identity.provider === 'siem_token' ||
+      identity.provider === 'dev_bypass'
+    ) {
+      return { ok: true, identity };
+    }
+    const dir = await getScimDirectorySafe();
+    const decision = resolveScimAccess(dir, identity.email ?? identity.subject, identity.role ?? 'admin');
+    if (!decision.allowed) {
+      return { ok: false, reason: decision.reason ?? 'Deactivated or unprovisioned in SCIM directory' };
+    }
+    return { ok: true, identity: { ...identity, role: decision.role } };
+  }
+
+  // Fail-closed portable Admin API auth + RBAC (admin / secops / auditor) + HttpOnly session + SCIM instant revocation + SIEM_READ_TOKEN
   app.use('/api/admin/*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
     const method = c.req.method.toUpperCase();
@@ -573,7 +653,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     if (!anyBrowserAuthConfigured && siemReadTokens.length === 0) {
       if (!allowInsecureDev) {
         return c.json(
-          { error: 'Service misconfigured: configure GitHub/Google OAuth, CF_ACCESS_*, OIDC_*, or ADMIN_TOKEN (fail-closed).' },
+          { error: 'Service misconfigured: configure Okta/Microsoft/OIDC/GitHub/Google SSO, CF_ACCESS_*, or ADMIN_TOKEN (fail-closed).' },
           503
         );
       }
@@ -593,10 +673,14 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       return next();
     }
 
-    // 1. Signed HttpOnly masb_session cookie (from GitHub OAuth, Google OAuth, or /auth/login)
+    // 1. Signed HttpOnly masb_session cookie (from Okta, Microsoft, OIDC, GitHub, Google, or /auth/login)
     if (sessionSigningSecret) {
       const cookieIdentity = await verifySessionCookie(c.req.header('cookie'), sessionSigningSecret);
       if (cookieIdentity) {
+        const scimCheck = await enforceScimOnIdentity(cookieIdentity);
+        if (!scimCheck.ok) {
+          return c.json({ error: `Session revoked: ${scimCheck.reason}` }, 401);
+        }
         if (isMutating) {
           const csrf = c.req.header('x-masb-csrf') ?? c.req.header('x-mcp-shield-csrf');
           const fetchSite = c.req.header('sec-fetch-site');
@@ -604,9 +688,9 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
             return c.json({ error: 'CSRF check failed: X-MASB-CSRF header required for cookie-backed session mutations.' }, 403);
           }
         }
-        const denied = enforceRbac(cookieIdentity);
+        const denied = enforceRbac(scimCheck.identity);
         if (denied) return denied;
-        c.set('adminIdentity', cookieIdentity);
+        c.set('adminIdentity', scimCheck.identity);
         return next();
       }
     }
@@ -764,12 +848,20 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     }
     if (sessionSigningSecret) {
       const s = await verifySessionCookie(c.req.header('cookie'), sessionSigningSecret);
-      if (s) return s;
+      if (s) {
+        const scimCheck = await enforceScimOnIdentity(s);
+        if (scimCheck.ok) return scimCheck.identity;
+        return null;
+      }
     }
     const cfJwt = c.req.header('cf-access-jwt-assertion')?.trim();
     if (cfJwt && cfAccessVerifier) {
       const verified = await cfAccessVerifier.verify(cfJwt, 'cloudflare_access');
-      if (verified.ok) return verified.identity;
+      if (verified.ok) {
+        const scimCheck = await enforceScimOnIdentity(verified.identity);
+        if (scimCheck.ok) return scimCheck.identity;
+        return null;
+      }
     }
     return null;
   }
@@ -778,6 +870,10 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     c.header('Cache-Control', 'no-store');
     return c.html(
       renderLoginHtml({
+        oktaEnabled,
+        microsoftEnabled,
+        oidcEnabled: enterpriseOidcEnabled,
+        oidcProviderName: options.oidcProviderName?.trim() || 'Enterprise SSO (OIDC)',
         githubEnabled: githubOAuthEnabled,
         googleEnabled: googleOAuthEnabled,
         tokenLoginEnabled: adminTokens.length > 0,
@@ -1046,6 +1142,600 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       c.header('Set-Cookie', clearState);
       return renderGatedLogin(c, 'Google OAuth handshake failed. Please try again.', 401);
     }
+  });
+
+  // ---- ENTERPRISE OIDC SSO (Okta · Microsoft Entra ID · Generic IdP: Auth0 / OneLogin / Ping / JumpCloud / Keycloak) ----
+  interface OidcDiscoveryDoc {
+    issuer?: string;
+    authorization_endpoint: string;
+    token_endpoint: string;
+    jwks_uri: string;
+    userinfo_endpoint?: string;
+  }
+  const oidcDiscoveryCache = new Map<string, { doc: OidcDiscoveryDoc; fetchedAt: number }>();
+
+  async function discoverOidc(issuer: string): Promise<OidcDiscoveryDoc | null> {
+    const clean = issuer.replace(/\/+$/, '');
+    const cached = oidcDiscoveryCache.get(clean);
+    if (cached && Date.now() - cached.fetchedAt < 10 * 60_000) return cached.doc;
+    const url = `${clean}/.well-known/openid-configuration`;
+    if (isPrivateOrUnsafeUrl(url).unsafe) return null;
+    const res = await upstreamFetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    const doc = (await res.json()) as Partial<OidcDiscoveryDoc>;
+    if (!doc.authorization_endpoint || !doc.token_endpoint || !doc.jwks_uri) return null;
+    if (
+      isPrivateOrUnsafeUrl(doc.authorization_endpoint).unsafe ||
+      isPrivateOrUnsafeUrl(doc.token_endpoint).unsafe ||
+      isPrivateOrUnsafeUrl(doc.jwks_uri).unsafe
+    ) {
+      return null;
+    }
+    const validDoc: OidcDiscoveryDoc = {
+      issuer: doc.issuer,
+      authorization_endpoint: doc.authorization_endpoint,
+      token_endpoint: doc.token_endpoint,
+      jwks_uri: doc.jwks_uri,
+      userinfo_endpoint: doc.userinfo_endpoint,
+    };
+    oidcDiscoveryCache.set(clean, { doc: validDoc, fetchedAt: Date.now() });
+    return validDoc;
+  }
+
+  function mountOidcProvider(cfg: {
+    key: OAuthProviderKey;
+    sessionProvider: 'okta_oidc' | 'microsoft_oidc' | 'enterprise_oidc';
+    label: string;
+    enabled: boolean;
+    issuer: string;
+    clientId: string;
+    clientSecret: string;
+    scopes: string;
+    skipIssuerCheck?: boolean;
+  }) {
+    app.get(`/auth/${cfg.key}`, async (c) => {
+      c.header('Cache-Control', 'no-store');
+      if (!cfg.enabled || !sessionSigningSecret) {
+        return renderGatedLogin(c, `${cfg.label} SSO is not configured on this instance.`, 403);
+      }
+      const doc = await discoverOidc(cfg.issuer);
+      if (!doc) {
+        return renderGatedLogin(c, `Could not reach ${cfg.label} OIDC discovery endpoint.`, 401);
+      }
+      const { cookie, state, codeVerifier } = await createOAuthStateCookie(cfg.key, sessionSigningSecret, isSecureReq(c));
+      const challenge = await pkceChallengeS256(codeVerifier);
+      const origin = new URL(c.req.url).origin;
+      const params = new URLSearchParams({
+        client_id: cfg.clientId,
+        redirect_uri: `${origin}/auth/${cfg.key}/callback`,
+        response_type: 'code',
+        scope: cfg.scopes,
+        state,
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+      });
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location: `${doc.authorization_endpoint}?${params.toString()}`,
+          'set-cookie': cookie,
+          'cache-control': 'no-store',
+        },
+      });
+    });
+
+    app.get(`/auth/${cfg.key}/callback`, async (c) => {
+      c.header('Cache-Control', 'no-store');
+      const secure = isSecureReq(c);
+      const clearState = clearOAuthStateCookie(secure);
+      if (!cfg.enabled || !sessionSigningSecret) {
+        return renderGatedLogin(c, `${cfg.label} SSO is not configured.`, 403);
+      }
+      const code = c.req.query('code');
+      const returnedState = c.req.query('state');
+      const verifiedState = await verifyOAuthStateCookie(c.req.header('cookie'), cfg.key, returnedState, sessionSigningSecret);
+      if (!code || !verifiedState) {
+        c.header('Set-Cookie', clearState);
+        return renderGatedLogin(c, `Invalid or expired ${cfg.label} SSO state. Please try again.`, 401);
+      }
+      try {
+        const doc = await discoverOidc(cfg.issuer);
+        if (!doc) {
+          c.header('Set-Cookie', clearState);
+          return renderGatedLogin(c, `Could not load ${cfg.label} OIDC metadata.`, 401);
+        }
+        const origin = new URL(c.req.url).origin;
+        const tokenRes = await upstreamFetch(doc.token_endpoint, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+          body: new URLSearchParams({
+            grant_type: 'authorization_code',
+            client_id: cfg.clientId,
+            client_secret: cfg.clientSecret,
+            code,
+            redirect_uri: `${origin}/auth/${cfg.key}/callback`,
+            code_verifier: verifiedState.codeVerifier,
+          }),
+          signal: AbortSignal.timeout(8000),
+        });
+        const tokenJson = (await tokenRes.json()) as { id_token?: string; access_token?: string };
+        if (!tokenJson.id_token) {
+          c.header('Set-Cookie', clearState);
+          return renderGatedLogin(c, `${cfg.label} token exchange did not return an id_token.`, 401);
+        }
+
+        // Verify RS256 signature, exp, aud, iss against IdP JWKS
+        const verifier = new OidcJwtVerifier({
+          jwksUrl: doc.jwks_uri,
+          audience: cfg.clientId,
+          issuer: cfg.skipIssuerCheck ? undefined : (doc.issuer ?? cfg.issuer.replace(/\/+$/, '')),
+          fetcher: options.fetcher,
+        });
+        const verified = await verifier.verify(tokenJson.id_token, 'oidc_jwt');
+        if (!verified.ok) {
+          c.header('Set-Cookie', clearState);
+          return renderGatedLogin(c, `${cfg.label} ID token verification failed: ${verified.error}`, 401);
+        }
+
+        // Resolve email (Microsoft Entra ID may use preferred_username/upn if email claim is omitted)
+        let email = (verified.identity.email ?? '').toLowerCase();
+        if (!email && tokenJson.access_token && doc.userinfo_endpoint && !isPrivateOrUnsafeUrl(doc.userinfo_endpoint).unsafe) {
+          try {
+            const uRes = await upstreamFetch(doc.userinfo_endpoint, {
+              headers: { authorization: `Bearer ${tokenJson.access_token}` },
+              signal: AbortSignal.timeout(6000),
+            });
+            if (uRes.ok) {
+              const uJson = (await uRes.json()) as { email?: string; preferred_username?: string; upn?: string };
+              email = String(uJson.email ?? uJson.preferred_username ?? uJson.upn ?? '').toLowerCase();
+            }
+          } catch {
+            // fallback to sub
+          }
+        }
+
+        // Enforce SCIM directory first (instant offboarding + group RBAC), otherwise enforce ADMIN_ALLOWED_EMAILS
+        const scimDir = await getScimDirectorySafe();
+        const scimDecision = resolveScimAccess(scimDir, email, verified.identity.role ?? 'admin');
+        if (scimDecision.enforced) {
+          if (!scimDecision.allowed) {
+            c.header('Set-Cookie', clearState);
+            return renderGatedLogin(c, scimDecision.reason ?? `${cfg.label} user is not active in SCIM directory.`, 403);
+          }
+        } else {
+          if (allowedEmailsList.length === 0 || !email || !allowedEmailsList.includes(email)) {
+            c.header('Set-Cookie', clearState);
+            return renderGatedLogin(
+              c,
+              `${cfg.label} account "${email || verified.identity.subject}" is not authorized. Provision via SCIM 2.0 or add to ADMIN_ALLOWED_EMAILS.`,
+              403
+            );
+          }
+        }
+
+        const role = scimDecision.enforced ? scimDecision.role : (verified.identity.role ?? 'admin');
+        const sessionCookie = await createSessionCookie(
+          { sub: email || verified.identity.subject, email: email || undefined, provider: cfg.sessionProvider, role },
+          sessionSigningSecret,
+          secure
+        );
+        const idx = await getIndex();
+        recordAudit({
+          id: crypto.randomUUID(),
+          ts: new Date().toISOString(),
+          requestId: crypto.randomUUID(),
+          clientId: `admin:${cfg.sessionProvider}:${email || verified.identity.subject}`,
+          upstreamId: 'control-plane',
+          upstreamUrl: `/auth/${cfg.key}/callback`,
+          mcpMethod: 'ADMIN',
+          verdict: 'admin_change',
+          latencyMs: 0,
+          rulepackVersion: idx.rulepack.version,
+          matches: [],
+          adminAction: `sso.login provider=${cfg.key} role=${role}`,
+        });
+        const headers = new Headers({ location: '/admin/overview', 'cache-control': 'no-store' });
+        headers.append('set-cookie', clearState);
+        headers.append('set-cookie', sessionCookie);
+        return new Response(null, { status: 303, headers });
+      } catch {
+        c.header('Set-Cookie', clearState);
+        return renderGatedLogin(c, `${cfg.label} OIDC handshake failed. Please try again.`, 401);
+      }
+    });
+  }
+
+  mountOidcProvider({
+    key: 'okta',
+    sessionProvider: 'okta_oidc',
+    label: 'Okta',
+    enabled: oktaEnabled,
+    issuer: (options.oktaIssuer ?? '').trim(),
+    clientId: (options.oktaClientId ?? '').trim(),
+    clientSecret: (options.oktaClientSecret ?? '').trim(),
+    scopes: 'openid email profile groups',
+  });
+
+  const msTenant = (options.microsoftTenantId?.trim() || 'common');
+  mountOidcProvider({
+    key: 'microsoft',
+    sessionProvider: 'microsoft_oidc',
+    label: 'Microsoft Entra ID',
+    enabled: microsoftEnabled,
+    issuer: `https://login.microsoftonline.com/${encodeURIComponent(msTenant)}/v2.0`,
+    clientId: (options.microsoftClientId ?? '').trim(),
+    clientSecret: (options.microsoftClientSecret ?? '').trim(),
+    scopes: 'openid email profile',
+    skipIssuerCheck: msTenant === 'common' || msTenant === 'organizations' || msTenant === 'consumers',
+  });
+
+  mountOidcProvider({
+    key: 'oidc',
+    sessionProvider: 'enterprise_oidc',
+    label: options.oidcProviderName?.trim() || 'Enterprise SSO',
+    enabled: enterpriseOidcEnabled,
+    issuer: (options.oidcIssuer ?? '').trim(),
+    clientId: (options.oidcClientId ?? '').trim(),
+    clientSecret: (options.oidcClientSecret ?? '').trim(),
+    scopes: options.oidcScopes?.trim() || 'openid email profile groups',
+  });
+
+  // ---- RFC 7643 / 7644 SCIM 2.0 DIRECTORY PROVISIONING (Okta · Microsoft Entra ID · OneLogin · JumpCloud) ----
+  app.use('/scim/v2/*', async (c, next) => {
+    c.header('Cache-Control', 'no-store');
+    if (scimTokens.length === 0) {
+      return c.body(JSON.stringify(scimError(503, 'SCIM 2.0 is not enabled. Set SCIM_BEARER_TOKEN.')), 503, {
+        'content-type': SCIM_CONTENT_TYPE,
+      });
+    }
+    const auth = c.req.header('authorization') ?? '';
+    const bearer = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+    if (!bearer || !(await matchesAnyToken(bearer, scimTokens))) {
+      return c.body(JSON.stringify(scimError(401, 'Invalid or missing SCIM bearer token.')), 401, {
+        'content-type': SCIM_CONTENT_TYPE,
+      });
+    }
+    return next();
+  });
+
+  const scimJson = (c: Context, body: unknown, status: 200 | 201 | 400 | 404 | 409 = 200) =>
+    c.body(JSON.stringify(body), status, { 'content-type': SCIM_CONTENT_TYPE });
+
+  async function saveScimAndAudit(dir: ScimDirectory, action: string) {
+    if (store.setScimDirectory) {
+      await store.setScimDirectory(dir);
+    }
+    const idx = await getIndex();
+    recordAudit({
+      id: crypto.randomUUID(),
+      ts: new Date().toISOString(),
+      requestId: crypto.randomUUID(),
+      clientId: 'scim:idp',
+      upstreamId: 'control-plane',
+      upstreamUrl: '/scim/v2',
+      mcpMethod: 'ADMIN',
+      verdict: 'admin_change',
+      latencyMs: 0,
+      rulepackVersion: idx.rulepack.version,
+      matches: [],
+      adminAction: action,
+    });
+  }
+
+  app.get('/scim/v2/ServiceProviderConfig', (c) =>
+    scimJson(c, {
+      schemas: ['urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig'],
+      documentationUri: 'https://github.com/agavish/MASB',
+      patch: { supported: true },
+      bulk: { supported: false, maxOperations: 0, maxPayloadSize: 0 },
+      filter: { supported: true, maxResults: 200 },
+      changePassword: { supported: false },
+      sort: { supported: false },
+      etag: { supported: false },
+      authenticationSchemes: [
+        {
+          type: 'oauthbearertoken',
+          name: 'OAuth Bearer Token',
+          description: 'SCIM 2.0 Bearer Token configured via SCIM_BEARER_TOKEN',
+          primary: true,
+        },
+      ],
+    })
+  );
+
+  app.get('/scim/v2/Schemas', (c) =>
+    scimJson(c, scimListResponse([{ id: SCIM_USER_SCHEMA, name: 'User' }, { id: SCIM_GROUP_SCHEMA, name: 'Group' }], 2))
+  );
+
+  app.get('/scim/v2/ResourceTypes', (c) => {
+    const base = new URL(c.req.url).origin;
+    return scimJson(
+      c,
+      scimListResponse(
+        [
+          {
+            schemas: ['urn:ietf:params:scim:schemas:core:2.0:ResourceType'],
+            id: 'User',
+            name: 'User',
+            endpoint: '/Users',
+            schema: SCIM_USER_SCHEMA,
+            meta: { location: `${base}/scim/v2/ResourceTypes/User`, resourceType: 'ResourceType' },
+          },
+          {
+            schemas: ['urn:ietf:params:scim:schemas:core:2.0:ResourceType'],
+            id: 'Group',
+            name: 'Group',
+            endpoint: '/Groups',
+            schema: SCIM_GROUP_SCHEMA,
+            meta: { location: `${base}/scim/v2/ResourceTypes/Group`, resourceType: 'ResourceType' },
+          },
+        ],
+        2
+      )
+    );
+  });
+
+  // SCIM Users
+  app.get('/scim/v2/Users', async (c) => {
+    const base = new URL(c.req.url).origin;
+    const dir = await getScimDirectorySafe();
+    const filter = parseScimEqFilter(c.req.query('filter'));
+    let users = dir.users;
+    if (filter) {
+      users = users.filter((u) => {
+        if (filter.field === 'username') return u.userName.toLowerCase() === filter.value;
+        if (filter.field === 'externalid') return (u.externalId ?? '').toLowerCase() === filter.value;
+        if (filter.field === 'emails.value' || filter.field === 'email') return u.email.toLowerCase() === filter.value;
+        return false;
+      });
+    }
+    const startIndex = Math.max(1, Number(c.req.query('startIndex') ?? 1) || 1);
+    const count = Math.min(200, Math.max(1, Number(c.req.query('count') ?? 100) || 100));
+    const page = users.slice(startIndex - 1, startIndex - 1 + count);
+    return scimJson(
+      c,
+      scimListResponse(page.map((u) => formatScimUser(u, base, dir.groups)), users.length, startIndex)
+    );
+  });
+
+  app.post('/scim/v2/Users', async (c) => {
+    const base = new URL(c.req.url).origin;
+    let body: Record<string, unknown>;
+    try {
+      body = (await c.req.json()) as Record<string, unknown>;
+    } catch {
+      return scimJson(c, scimError(400, 'Invalid JSON body', 'invalidSyntax'), 400);
+    }
+    const userName = String(body.userName ?? '').trim();
+    const email = extractScimEmail(body);
+    if (!userName || !email) {
+      return scimJson(c, scimError(400, 'userName and email are required', 'invalidValue'), 400);
+    }
+    const dir = await getScimDirectorySafe();
+    if (dir.users.some((u) => u.userName.toLowerCase() === userName.toLowerCase() || u.email.toLowerCase() === email)) {
+      return scimJson(c, scimError(409, `User "${userName}" already exists`, 'uniqueness'), 409);
+    }
+    const now = new Date().toISOString();
+    const user: ScimUser = {
+      id: `usr_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+      externalId: typeof body.externalId === 'string' ? body.externalId : undefined,
+      userName,
+      email,
+      displayName: typeof body.displayName === 'string' ? body.displayName : userName,
+      active: typeof body.active === 'boolean' ? body.active : true,
+      roles: extractScimRoles(body),
+      createdAt: now,
+      updatedAt: now,
+    };
+    const nextDir: ScimDirectory = { ...dir, users: [...dir.users, user], updatedAt: now };
+    await saveScimAndAudit(nextDir, `scim.user.create email=${user.email} active=${user.active}`);
+    return scimJson(c, formatScimUser(user, base, nextDir.groups), 201);
+  });
+
+  app.get('/scim/v2/Users/:id', async (c) => {
+    const base = new URL(c.req.url).origin;
+    const dir = await getScimDirectorySafe();
+    const user = dir.users.find((u) => u.id === c.req.param('id'));
+    if (!user) return scimJson(c, scimError(404, 'User not found'), 404);
+    return scimJson(c, formatScimUser(user, base, dir.groups));
+  });
+
+  app.put('/scim/v2/Users/:id', async (c) => {
+    const base = new URL(c.req.url).origin;
+    const id = c.req.param('id');
+    const dir = await getScimDirectorySafe();
+    const idx = dir.users.findIndex((u) => u.id === id);
+    if (idx === -1) return scimJson(c, scimError(404, 'User not found'), 404);
+    let body: Record<string, unknown>;
+    try {
+      body = (await c.req.json()) as Record<string, unknown>;
+    } catch {
+      return scimJson(c, scimError(400, 'Invalid JSON body', 'invalidSyntax'), 400);
+    }
+    const existing = dir.users[idx]!;
+    const now = new Date().toISOString();
+    const updated: ScimUser = {
+      ...existing,
+      externalId: typeof body.externalId === 'string' ? body.externalId : existing.externalId,
+      userName: typeof body.userName === 'string' ? body.userName.trim() : existing.userName,
+      email: extractScimEmail(body) || existing.email,
+      displayName: typeof body.displayName === 'string' ? body.displayName : existing.displayName,
+      active: typeof body.active === 'boolean' ? body.active : existing.active,
+      roles: Array.isArray(body.roles) ? extractScimRoles(body) : existing.roles,
+      updatedAt: now,
+    };
+    const nextUsers = [...dir.users];
+    nextUsers[idx] = updated;
+    const nextDir: ScimDirectory = { ...dir, users: nextUsers, updatedAt: now };
+    await saveScimAndAudit(nextDir, `scim.user.replace email=${updated.email} active=${updated.active}`);
+    return scimJson(c, formatScimUser(updated, base, nextDir.groups));
+  });
+
+  app.patch('/scim/v2/Users/:id', async (c) => {
+    const base = new URL(c.req.url).origin;
+    const id = c.req.param('id');
+    const dir = await getScimDirectorySafe();
+    const idx = dir.users.findIndex((u) => u.id === id);
+    if (idx === -1) return scimJson(c, scimError(404, 'User not found'), 404);
+    let body: { Operations?: Array<{ op?: string; path?: string; value?: unknown }> };
+    try {
+      body = (await c.req.json()) as { Operations?: Array<{ op?: string; path?: string; value?: unknown }> };
+    } catch {
+      return scimJson(c, scimError(400, 'Invalid JSON body', 'invalidSyntax'), 400);
+    }
+    const updated = applyScimUserPatch(dir.users[idx]!, Array.isArray(body.Operations) ? body.Operations : []);
+    const nextUsers = [...dir.users];
+    nextUsers[idx] = updated;
+    const nextDir: ScimDirectory = { ...dir, users: nextUsers, updatedAt: updated.updatedAt };
+    await saveScimAndAudit(nextDir, `scim.user.patch email=${updated.email} active=${updated.active}`);
+    return scimJson(c, formatScimUser(updated, base, nextDir.groups));
+  });
+
+  app.delete('/scim/v2/Users/:id', async (c) => {
+    const id = c.req.param('id');
+    const dir = await getScimDirectorySafe();
+    const existing = dir.users.find((u) => u.id === id);
+    if (!existing) return scimJson(c, scimError(404, 'User not found'), 404);
+    const nextDir: ScimDirectory = {
+      users: dir.users.filter((u) => u.id !== id),
+      groups: dir.groups.map((g) => ({ ...g, memberIds: g.memberIds.filter((m) => m !== id) })),
+      updatedAt: new Date().toISOString(),
+    };
+    await saveScimAndAudit(nextDir, `scim.user.delete email=${existing.email}`);
+    return new Response(null, { status: 204 });
+  });
+
+  // SCIM Groups (Okta Group Push / Entra ID Group Sync -> automatic MASB RBAC mapping)
+  app.get('/scim/v2/Groups', async (c) => {
+    const base = new URL(c.req.url).origin;
+    const dir = await getScimDirectorySafe();
+    const filter = parseScimEqFilter(c.req.query('filter'));
+    let groups = dir.groups;
+    if (filter) {
+      groups = groups.filter((g) => {
+        if (filter.field === 'displayname') return g.displayName.toLowerCase() === filter.value;
+        if (filter.field === 'externalid') return (g.externalId ?? '').toLowerCase() === filter.value;
+        return false;
+      });
+    }
+    const startIndex = Math.max(1, Number(c.req.query('startIndex') ?? 1) || 1);
+    const count = Math.min(200, Math.max(1, Number(c.req.query('count') ?? 100) || 100));
+    const page = groups.slice(startIndex - 1, startIndex - 1 + count);
+    return scimJson(
+      c,
+      scimListResponse(page.map((g) => formatScimGroup(g, base, dir.users)), groups.length, startIndex)
+    );
+  });
+
+  app.post('/scim/v2/Groups', async (c) => {
+    const base = new URL(c.req.url).origin;
+    let body: Record<string, unknown>;
+    try {
+      body = (await c.req.json()) as Record<string, unknown>;
+    } catch {
+      return scimJson(c, scimError(400, 'Invalid JSON body', 'invalidSyntax'), 400);
+    }
+    const displayName = String(body.displayName ?? '').trim();
+    if (!displayName) return scimJson(c, scimError(400, 'displayName is required', 'invalidValue'), 400);
+    const dir = await getScimDirectorySafe();
+    const now = new Date().toISOString();
+    const rawMembers = Array.isArray(body.members) ? body.members : [];
+    const memberIds = rawMembers
+      .map((m) => (m && typeof m === 'object' ? String((m as { value?: unknown }).value ?? '') : String(m ?? '')))
+      .filter(Boolean);
+    const group: ScimGroup = {
+      id: `grp_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+      externalId: typeof body.externalId === 'string' ? body.externalId : undefined,
+      displayName,
+      memberIds: Array.from(new Set(memberIds)),
+      createdAt: now,
+      updatedAt: now,
+    };
+    const nextDir: ScimDirectory = { ...dir, groups: [...dir.groups, group], updatedAt: now };
+    await saveScimAndAudit(
+      nextDir,
+      `scim.group.create name=${group.displayName} mappedRole=${mapGroupNamesToRole([group.displayName])} members=${group.memberIds.length}`
+    );
+    return scimJson(c, formatScimGroup(group, base, nextDir.users), 201);
+  });
+
+  app.get('/scim/v2/Groups/:id', async (c) => {
+    const base = new URL(c.req.url).origin;
+    const dir = await getScimDirectorySafe();
+    const group = dir.groups.find((g) => g.id === c.req.param('id'));
+    if (!group) return scimJson(c, scimError(404, 'Group not found'), 404);
+    return scimJson(c, formatScimGroup(group, base, dir.users));
+  });
+
+  app.put('/scim/v2/Groups/:id', async (c) => {
+    const base = new URL(c.req.url).origin;
+    const id = c.req.param('id');
+    const dir = await getScimDirectorySafe();
+    const idx = dir.groups.findIndex((g) => g.id === id);
+    if (idx === -1) return scimJson(c, scimError(404, 'Group not found'), 404);
+    let body: Record<string, unknown>;
+    try {
+      body = (await c.req.json()) as Record<string, unknown>;
+    } catch {
+      return scimJson(c, scimError(400, 'Invalid JSON body', 'invalidSyntax'), 400);
+    }
+    const existing = dir.groups[idx]!;
+    const now = new Date().toISOString();
+    const rawMembers = Array.isArray(body.members) ? body.members : null;
+    const updated: ScimGroup = {
+      ...existing,
+      externalId: typeof body.externalId === 'string' ? body.externalId : existing.externalId,
+      displayName: typeof body.displayName === 'string' ? body.displayName.trim() : existing.displayName,
+      memberIds: rawMembers
+        ? Array.from(
+            new Set(
+              rawMembers
+                .map((m) => (m && typeof m === 'object' ? String((m as { value?: unknown }).value ?? '') : String(m ?? '')))
+                .filter(Boolean)
+            )
+          )
+        : existing.memberIds,
+      updatedAt: now,
+    };
+    const nextGroups = [...dir.groups];
+    nextGroups[idx] = updated;
+    const nextDir: ScimDirectory = { ...dir, groups: nextGroups, updatedAt: now };
+    await saveScimAndAudit(nextDir, `scim.group.replace name=${updated.displayName} members=${updated.memberIds.length}`);
+    return scimJson(c, formatScimGroup(updated, base, nextDir.users));
+  });
+
+  app.patch('/scim/v2/Groups/:id', async (c) => {
+    const base = new URL(c.req.url).origin;
+    const id = c.req.param('id');
+    const dir = await getScimDirectorySafe();
+    const idx = dir.groups.findIndex((g) => g.id === id);
+    if (idx === -1) return scimJson(c, scimError(404, 'Group not found'), 404);
+    let body: { Operations?: Array<{ op?: string; path?: string; value?: unknown }> };
+    try {
+      body = (await c.req.json()) as { Operations?: Array<{ op?: string; path?: string; value?: unknown }> };
+    } catch {
+      return scimJson(c, scimError(400, 'Invalid JSON body', 'invalidSyntax'), 400);
+    }
+    const updated = applyScimGroupPatch(dir.groups[idx]!, Array.isArray(body.Operations) ? body.Operations : []);
+    const nextGroups = [...dir.groups];
+    nextGroups[idx] = updated;
+    const nextDir: ScimDirectory = { ...dir, groups: nextGroups, updatedAt: updated.updatedAt };
+    await saveScimAndAudit(nextDir, `scim.group.patch name=${updated.displayName} members=${updated.memberIds.length}`);
+    return scimJson(c, formatScimGroup(updated, base, nextDir.users));
+  });
+
+  app.delete('/scim/v2/Groups/:id', async (c) => {
+    const id = c.req.param('id');
+    const dir = await getScimDirectorySafe();
+    const existing = dir.groups.find((g) => g.id === id);
+    if (!existing) return scimJson(c, scimError(404, 'Group not found'), 404);
+    const nextDir: ScimDirectory = {
+      ...dir,
+      groups: dir.groups.filter((g) => g.id !== id),
+      updatedAt: new Date().toISOString(),
+    };
+    await saveScimAndAudit(nextDir, `scim.group.delete name=${existing.displayName}`);
+    return new Response(null, { status: 204 });
   });
 
   // Server-side gated Admin Panel UI (unauthenticated visitors only see the MASB Login screen)

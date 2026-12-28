@@ -17,6 +17,17 @@ export interface CloudflareEnv {
   OIDC_JWKS_URL?: string;
   OIDC_AUDIENCE?: string;
   OIDC_ISSUER?: string;
+  OIDC_CLIENT_ID?: string;
+  OIDC_CLIENT_SECRET?: string;
+  OIDC_PROVIDER_NAME?: string;
+  OIDC_SCOPES?: string;
+  OKTA_ISSUER?: string;
+  OKTA_CLIENT_ID?: string;
+  OKTA_CLIENT_SECRET?: string;
+  MICROSOFT_TENANT_ID?: string;
+  MICROSOFT_CLIENT_ID?: string;
+  MICROSOFT_CLIENT_SECRET?: string;
+  SCIM_BEARER_TOKEN?: string;
   ADMIN_ALLOWED_EMAILS?: string;
   SESSION_SECRET?: string;
   GITHUB_CLIENT_ID?: string;
@@ -68,6 +79,17 @@ export default {
       oidcJwksUrl: env.OIDC_JWKS_URL,
       oidcAudience: env.OIDC_AUDIENCE,
       oidcIssuer: env.OIDC_ISSUER,
+      oidcClientId: env.OIDC_CLIENT_ID,
+      oidcClientSecret: env.OIDC_CLIENT_SECRET,
+      oidcProviderName: env.OIDC_PROVIDER_NAME,
+      oidcScopes: env.OIDC_SCOPES,
+      oktaIssuer: env.OKTA_ISSUER,
+      oktaClientId: env.OKTA_CLIENT_ID,
+      oktaClientSecret: env.OKTA_CLIENT_SECRET,
+      microsoftTenantId: env.MICROSOFT_TENANT_ID,
+      microsoftClientId: env.MICROSOFT_CLIENT_ID,
+      microsoftClientSecret: env.MICROSOFT_CLIENT_SECRET,
+      scimBearerToken: env.SCIM_BEARER_TOKEN,
       adminAllowedEmails: env.ADMIN_ALLOWED_EMAILS,
       sessionSecret: env.SESSION_SECRET,
       githubClientId: env.GITHUB_CLIENT_ID,

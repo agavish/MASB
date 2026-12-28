@@ -128,6 +128,18 @@ export class UpstashRestShieldStore implements ShieldStore {
     if (!Array.isArray(items)) return [];
     return items.map((s) => JSON.parse(s) as AuditEvent);
   }
+
+  async getScimDirectory(): Promise<import('../types.ts').ScimDirectory> {
+    const raw = await this.cmd<string>(['GET', 'shield:scim:directory']);
+    if (raw) return JSON.parse(raw) as import('../types.ts').ScimDirectory;
+    return this.fallback.getScimDirectory();
+  }
+
+  async setScimDirectory(dir: import('../types.ts').ScimDirectory): Promise<void> {
+    const updated = { ...dir, updatedAt: new Date().toISOString() };
+    await this.cmd(['SET', 'shield:scim:directory', JSON.stringify(updated)]);
+    await this.fallback.setScimDirectory(updated);
+  }
 }
 
 export function createUpstashPolicyFallback(preset: PolicyPreset = 'balanced'): PolicyConfig {

@@ -1128,4 +1128,153 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     );
     assert.equal(ghCbDeny.status, 403);
   });
+
+  it('supports Enterprise Okta & Microsoft Entra ID OIDC SSO + RFC 7644 SCIM 2.0 provisioning, group RBAC, and instant offboarding revocation', async () => {
+    // Generate ephemeral RS256 keypair to sign a real Okta OIDC id_token
+    const { publicKey, privateKey } = await crypto.subtle.generateKey(
+      { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+      true,
+      ['sign', 'verify']
+    );
+    const jwk = await crypto.subtle.exportKey('jwk', publicKey);
+    const jwksPayload = { keys: [{ ...jwk, kid: 'okta-key-1', use: 'sig', alg: 'RS256' }] };
+
+    const b64u = (str: string | Uint8Array) => {
+      const bytes = typeof str === 'string' ? new TextEncoder().encode(str) : str;
+      let bin = '';
+      for (const b of bytes) bin += String.fromCharCode(b);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    };
+    const signIdToken = async (email: string) => {
+      const h = b64u(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'okta-key-1' }));
+      const p = b64u(
+        JSON.stringify({
+          iss: 'https://acme.okta.com/oauth2/default',
+          aud: 'okta_client_123',
+          sub: `00u_${email}`,
+          email,
+          email_verified: true,
+          exp: Math.floor(Date.now() / 1000) + 3600,
+        })
+      );
+      const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', privateKey, new TextEncoder().encode(`${h}.${p}`));
+      return `${h}.${p}.${b64u(new Uint8Array(sig))}`;
+    };
+
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    let idTokenEmail = 'alice@acme.com';
+    const app = createShieldApp({
+      store,
+      sessionSecret: 'enterprise_session_secret_32bytes_min',
+      oktaIssuer: 'https://acme.okta.com/oauth2/default',
+      oktaClientId: 'okta_client_123',
+      oktaClientSecret: 'okta_secret_456',
+      microsoftTenantId: 'common',
+      microsoftClientId: 'ms_client_123',
+      microsoftClientSecret: 'ms_secret_456',
+      scimBearerToken: 'scim_secret_token_999',
+      requireSsoOnly: true,
+      fetcher: async (input) => {
+        const u = typeof input === 'string' ? input : input.toString();
+        if (u === 'https://acme.okta.com/oauth2/default/.well-known/openid-configuration') {
+          return new Response(
+            JSON.stringify({
+              issuer: 'https://acme.okta.com/oauth2/default',
+              authorization_endpoint: 'https://acme.okta.com/oauth2/default/v1/authorize',
+              token_endpoint: 'https://acme.okta.com/oauth2/default/v1/token',
+              jwks_uri: 'https://acme.okta.com/oauth2/default/v1/keys',
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          );
+        }
+        if (u === 'https://acme.okta.com/oauth2/default/v1/token') {
+          return new Response(JSON.stringify({ id_token: await signIdToken(idTokenEmail), access_token: 'okta_at' }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (u === 'https://acme.okta.com/oauth2/default/v1/keys') {
+          return new Response(JSON.stringify(jwksPayload), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        return new Response('not found', { status: 404 });
+      },
+    });
+
+    // 1. Login page displays both "Sign in with Okta" and "Sign in with Microsoft", and hides bootstrap key under REQUIRE_SSO_ONLY
+    const loginHtml = await (await app.request('https://masb.yourdomain.ai/admin')).text();
+    assert.match(loginHtml, /Sign in with Okta/);
+    assert.match(loginHtml, /Sign in with Microsoft/);
+    assert.ok(!loginHtml.includes('Admin Bootstrap Key'));
+
+    // 2. SCIM 2.0 rejects missing/wrong bearer token (401)
+    assert.equal((await app.request('https://masb.yourdomain.ai/scim/v2/Users')).status, 401);
+    const scimHeaders = { authorization: 'Bearer scim_secret_token_999', 'content-type': 'application/scim+json' };
+
+    // 3. Provision Alice via SCIM 2.0 Users + assign her to "masb-auditor" group via SCIM 2.0 Groups
+    const createU = await app.request('https://masb.yourdomain.ai/scim/v2/Users', {
+      method: 'POST',
+      headers: scimHeaders,
+      body: JSON.stringify({
+        userName: 'alice@acme.com',
+        externalId: 'okta-u-1',
+        displayName: 'Alice Auditor',
+        active: true,
+        emails: [{ value: 'alice@acme.com', primary: true }],
+      }),
+    });
+    assert.equal(createU.status, 201);
+    const alice = (await createU.json()) as { id: string; active: boolean };
+    assert.equal(alice.active, true);
+
+    const createG = await app.request('https://masb.yourdomain.ai/scim/v2/Groups', {
+      method: 'POST',
+      headers: scimHeaders,
+      body: JSON.stringify({
+        displayName: 'masb-auditor',
+        members: [{ value: alice.id }],
+      }),
+    });
+    assert.equal(createG.status, 201);
+
+    // 4. Alice signs in via Okta OIDC SSO -> gets HttpOnly masb_session cookie with SCIM role "auditor"
+    const oktaStart = await app.request('https://masb.yourdomain.ai/auth/okta');
+    assert.equal(oktaStart.status, 302);
+    const oktaLoc = new URL(oktaStart.headers.get('location')!);
+    assert.equal(oktaLoc.origin, 'https://acme.okta.com');
+    const state = oktaLoc.searchParams.get('state')!;
+    const oauthCookie = (oktaStart.headers.get('set-cookie') ?? '').split(';')[0]!;
+
+    const oktaCb = await app.request(
+      `https://masb.yourdomain.ai/auth/okta/callback?code=okta_code&state=${encodeURIComponent(state)}`,
+      { headers: { cookie: oauthCookie } }
+    );
+    assert.equal(oktaCb.status, 303);
+    const setCookies = oktaCb.headers.getSetCookie ? oktaCb.headers.getSetCookie() : [oktaCb.headers.get('set-cookie') ?? ''];
+    const aliceSession = setCookies.find((s) => s.startsWith('masb_session='))!.split(';')[0]!;
+
+    // Alice (auditor) can read /api/admin/overview (200) but cannot mutate /api/admin/policy (403)
+    assert.equal((await app.request('https://masb.yourdomain.ai/api/admin/overview', { headers: { cookie: aliceSession } })).status, 200);
+    assert.equal(
+      (
+        await app.request('https://masb.yourdomain.ai/api/admin/policy', {
+          method: 'PUT',
+          headers: { cookie: aliceSession, 'content-type': 'application/json', 'x-masb-csrf': '1' },
+          body: JSON.stringify({ preset: 'strict' }),
+        })
+      ).status,
+      403
+    );
+
+    // 5. Okta offboards Alice via SCIM PATCH active=false -> her existing cookie session is IMMEDIATELY revoked (401)!
+    const patchOffboard = await app.request(`https://masb.yourdomain.ai/scim/v2/Users/${alice.id}`, {
+      method: 'PATCH',
+      headers: scimHeaders,
+      body: JSON.stringify({
+        schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
+        Operations: [{ op: 'replace', path: 'active', value: false }],
+      }),
+    });
+    assert.equal(patchOffboard.status, 200);
+    assert.equal((await app.request('https://masb.yourdomain.ai/api/admin/overview', { headers: { cookie: aliceSession } })).status, 401);
+  });
 });
