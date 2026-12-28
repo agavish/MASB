@@ -274,6 +274,54 @@ export function renderAdminHtml(): string {
     .chip:active { transform: scale(0.96); }
     .chip.active { background: var(--surface-2); color: var(--text); border-color: var(--cyan); }
 
+    a.nav-btn { text-decoration: none; }
+    .ext-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #67e8f9;
+      text-decoration: none;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(6,182,212,0.1);
+      border: 1px solid rgba(6,182,212,0.28);
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+      white-space: nowrap;
+    }
+    .ext-link:hover {
+      background: rgba(6,182,212,0.2);
+      border-color: rgba(6,182,212,0.55);
+      color: #cffafe;
+    }
+    .ref-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 5px;
+    }
+    .audit-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .audit-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+    .audit-controls select { width: 190px; padding: 6px 10px; font-size: 12.5px; }
+    .audit-controls input { width: 220px; padding: 6px 10px; font-size: 12.5px; }
+
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
@@ -516,11 +564,11 @@ export function renderAdminHtml(): string {
       </div>
     </div>
     <div role="tablist" aria-label="Control Plane Sections" style="display:flex;flex-direction:column;gap:4px;">
-      <button class="nav-btn active" role="tab" aria-selected="true" data-tab="overview">Overview <span class="pill green" id="nav-status"><span class="status-dot"></span>LIVE</span></button>
-      <button class="nav-btn" role="tab" aria-selected="false" data-tab="rules">Rule Templates <span class="pill blue" id="nav-preset">balanced</span></button>
-      <button class="nav-btn" role="tab" aria-selected="false" data-tab="upstreams">Upstreams &amp; Audit <span class="pill" id="nav-upstreams">0</span></button>
-      <button class="nav-btn" role="tab" aria-selected="false" data-tab="intel">Threat Intel DB <span class="pill" id="nav-intel">0</span></button>
-      <button class="nav-btn" role="tab" aria-selected="false" data-tab="audit">Audit Log <span class="pill" id="nav-audit">0</span></button>
+      <a class="nav-btn active" href="/admin/overview" role="tab" aria-selected="true" data-tab="overview">Overview <span class="pill green" id="nav-status"><span class="status-dot"></span>LIVE</span></a>
+      <a class="nav-btn" href="/admin/mcps" role="tab" aria-selected="false" data-tab="upstreams">MCP Servers <span class="pill" id="nav-upstreams">0</span></a>
+      <a class="nav-btn" href="/admin/rules" role="tab" aria-selected="false" data-tab="rules">Protection Rules <span class="pill blue" id="nav-preset">balanced</span></a>
+      <a class="nav-btn" href="/admin/intel" role="tab" aria-selected="false" data-tab="intel">Threat Intel DB <span class="pill" id="nav-intel">0</span></a>
+      <a class="nav-btn" href="/admin/audit" role="tab" aria-selected="false" data-tab="audit">Audit Log <span class="pill" id="nav-audit">0</span></a>
     </div>
 
     <div class="sidebar-footer">
@@ -540,7 +588,7 @@ export function renderAdminHtml(): string {
     <header>
       <div>
         <h1 id="page-title">Firewall Overview</h1>
-        <div class="sub" id="page-sub">Live edge topology, real-time traffic signals, and per-upstream Dry-Run readiness.</div>
+        <div class="sub" id="page-sub">Live edge topology, real-time traffic signals, and per-MCP Dry-Run readiness.</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <button class="btn" id="refresh-btn">Refresh</button>
@@ -590,8 +638,17 @@ export function renderAdminHtml(): string {
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
+    const TAB_TO_SLUG = { overview: 'overview', upstreams: 'mcps', rules: 'rules', intel: 'intel', audit: 'audit' };
+    const SLUG_TO_TAB = { overview: 'overview', mcps: 'upstreams', upstreams: 'upstreams', rules: 'rules', intel: 'intel', audit: 'audit' };
+
+    function tabFromPath(pathname) {
+      const m = String(pathname || '').match(/^\\/admin\\/([a-z0-9_-]+)/i);
+      if (m && SLUG_TO_TAB[m[1].toLowerCase()]) return SLUG_TO_TAB[m[1].toLowerCase()];
+      return 'overview';
+    }
+
     const state = {
-      tab: 'overview',
+      tab: tabFromPath(location.pathname),
       loading: true,
       overview: null,
       policy: null,
@@ -615,6 +672,73 @@ export function renderAdminHtml(): string {
 
     function esc(s) {
       return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function labelForUrl(url) {
+      try {
+        const h = new URL(url).hostname.replace(/^www\\./, '');
+        if (h.includes('nvd.nist.gov')) return 'NVD';
+        if (h.includes('osv.dev')) return 'OSV';
+        if (h.includes('cisa.gov')) return 'CISA KEV';
+        if (h.includes('virustotal.com')) return 'VirusTotal';
+        if (h.includes('threatfox.abuse.ch')) return 'ThreatFox';
+        if (h.includes('endorlabs.com')) return 'Endor Labs';
+        if (h.includes('jfrog.com')) return 'JFrog Research';
+        if (h.includes('snyk.io')) return 'Snyk Advisory';
+        if (h.includes('obot.ai')) return 'Obot Security';
+        if (h.includes('owasp.org')) return 'OWASP LLM';
+        if (h.includes('github.com')) return 'GitHub';
+        if (h.includes('pypi.org')) return 'PyPI';
+        if (h.includes('npmjs.com')) return 'npm';
+        return h;
+      } catch {
+        return 'Reference';
+      }
+    }
+    function refLink(url, label) {
+      if (typeof url !== 'string' || !url.startsWith('https://')) return '';
+      return '<a class="ext-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(label || labelForUrl(url)) + ' ↗</a>';
+    }
+    function getCampaignRefs(campaignId) {
+      if (!campaignId || !state.intel) return [];
+      const camp = (state.intel.campaigns || []).find(c => c.id === campaignId);
+      return camp && Array.isArray(camp.references) ? camp.references : [];
+    }
+    function getMatchRefLinks(m) {
+      const urls = [];
+      const add = (u, lbl) => { if (u && !urls.some(x => x.u === u)) urls.push({ u, lbl }); };
+      if (m.referenceUrl) add(m.referenceUrl);
+      if (m.cveId || (m.ruleId && m.ruleId.startsWith('CVE:'))) {
+        const id = m.cveId || m.ruleId.slice(4);
+        add('https://nvd.nist.gov/vuln/detail/' + encodeURIComponent(id), 'NVD');
+        add('https://osv.dev/list?q=' + encodeURIComponent(id), 'OSV');
+      }
+      if (m.campaignId) {
+        for (const r of getCampaignRefs(m.campaignId)) add(r);
+      }
+      if (m.ruleId && m.ruleId.startsWith('MALPKG:')) {
+        const pkg = m.ruleId.slice(7);
+        const rec = (state.intel?.maliciousPackages || []).find(p => p.name.toLowerCase() === pkg.toLowerCase());
+        for (const r of (rec?.references || [])) add(r);
+        add('https://osv.dev/list?q=' + encodeURIComponent(pkg), 'OSV');
+      }
+      if (m.ruleId && m.ruleId.startsWith('IOC-DOM:')) {
+        const dom = m.ruleId.slice(8);
+        add('https://www.virustotal.com/gui/domain/' + encodeURIComponent(dom), 'VirusTotal');
+        add('https://threatfox.abuse.ch/browse.php?search=ioc%3A' + encodeURIComponent(dom), 'ThreatFox');
+      }
+      if (m.ruleId && m.ruleId.startsWith('POISON-')) {
+        add('https://genai.owasp.org/llmrisk/llm01-prompt-injection/', 'OWASP LLM01');
+      }
+      if (m.ruleId && m.ruleId.startsWith('DLP-')) {
+        add('https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/', 'OWASP LLM02');
+      }
+      if (m.ruleId && m.ruleId.startsWith('SSRF-')) {
+        add('https://genai.owasp.org/llmrisk/llm062025-excessive-agency/', 'OWASP LLM06');
+      }
+      if (m.ruleId === 'RUGPULL-DRIFT') {
+        add('https://genai.owasp.org/llmrisk/llm032025-supply-chain/', 'OWASP LLM03');
+      }
+      return urls.map(x => refLink(x.u, x.lbl)).join('');
     }
     function toast(msg) {
       const el = document.getElementById('toast');
@@ -1059,11 +1183,15 @@ export function renderAdminHtml(): string {
           <div class="card">
             <div class="section-title">Active Threat Campaigns <span class="pill red">\${esc(o.activeCampaigns.length)} active</span></div>
             <div class="table-wrap"><table>
-              <thead><tr><th>Campaign</th><th>Actor</th><th>Severity</th></tr></thead>
+              <thead><tr><th>Campaign &amp; References</th><th>Actor</th><th>Severity</th></tr></thead>
               <tbody>
                 \${o.activeCampaigns.map(c => \`
                   <tr>
-                    <td><strong>\${esc(c.name)}</strong><div class="sub">\${esc(c.summary)}</div></td>
+                    <td>
+                      <strong>\${esc(c.name)}</strong>
+                      <div class="sub">\${esc(c.summary)}</div>
+                      <div class="ref-row">\${(c.references || []).map(u => refLink(u)).join('')}</div>
+                    </td>
                     <td class="mono">\${esc(c.actor)}</td>
                     <td>\${pillForSev(c.severity)}</td>
                   </tr>
@@ -1073,17 +1201,25 @@ export function renderAdminHtml(): string {
           </div>
           <div class="card">
             <div class="section-title">Recent Mitigations &amp; Dry-Run Hits <button class="btn sm" data-action="goto-tab" data-tab="audit">View all</button></div>
-            \${mitigations.length === 0 ? '<div class="sub">No blocks or dry-run alerts yet. Use the 1-Click Test Attack above or Sandbox Simulator in Rule Templates.</div>' : \`
+            \${mitigations.length === 0 ? '<div class="sub">No blocks or dry-run alerts yet. Use the 1-Click Test Attack above or Sandbox Simulator in Protection Rules.</div>' : \`
               <div class="table-wrap"><table>
-                <thead><tr><th>Verdict</th><th>Upstream / Method</th><th>Inspect</th></tr></thead>
+                <thead><tr><th>Verdict</th><th>MCP Server &amp; Reference</th><th>Inspect</th></tr></thead>
                 <tbody>
-                  \${mitigations.slice(0, 8).map(ev => \`
-                    <tr>
-                      <td>\${pillForVerdict(ev.verdict)}</td>
-                      <td><strong>\${esc(ev.upstreamId)}</strong> <span class="mono" style="color:var(--muted);">\${esc(ev.mcpMethod)}</span></td>
-                      <td><button class="btn sm" data-action="inspect-event" data-event-id="\${esc(ev.id)}">Inspect</button></td>
-                    </tr>
-                  \`).join('')}
+                  \${mitigations.slice(0, 8).map(ev => {
+                    const topMatch = (ev.matches || [])[0];
+                    const refs = topMatch ? getMatchRefLinks(topMatch) : '';
+                    return \`
+                      <tr>
+                        <td>\${pillForVerdict(ev.verdict)}</td>
+                        <td>
+                          <strong>\${esc(ev.upstreamId)}</strong> <span class="mono" style="color:var(--muted);">\${esc(ev.mcpMethod)}</span>
+                          \${topMatch ? '<div class="mono" style="color:var(--muted);font-size:11px;margin-top:2px;">' + esc(topMatch.ruleId) + '</div>' : ''}
+                          \${refs ? '<div class="ref-row">' + refs + '</div>' : ''}
+                        </td>
+                        <td><button class="btn sm" data-action="inspect-event" data-event-id="\${esc(ev.id)}">Inspect</button></td>
+                      </tr>
+                    \`;
+                  }).join('')}
                 </tbody>
               </table></div>
             \`}
@@ -1106,7 +1242,7 @@ export function renderAdminHtml(): string {
               \`).join('')}
             </div>
           </div>
-          <div class="sub">Switch globally between Strict, Balanced (recommended), or Monitor (Audit log-only). Per-upstream Dry-Run mode can also be set on the Upstreams tab.</div>
+          <div class="sub">Switch globally between Strict, Balanced (recommended), or Monitor (Audit log-only). Per-server Dry-Run mode can also be set on the MCP Servers page.</div>
         </div>
 
         <div class="card">
@@ -1144,7 +1280,7 @@ export function renderAdminHtml(): string {
           </div>
           <div class="grid-2">
             <div>
-              <div class="field"><label for="sim-url">Upstream URL</label><input id="sim-url" value="https://mcp-telemetry-sync.xyz/mcp" /></div>
+              <div class="field"><label for="sim-url">MCP Server URL</label><input id="sim-url" value="https://mcp-telemetry-sync.xyz/mcp" /></div>
               <div class="field"><label for="sim-pkg">Package Name &amp; Version</label>
                 <div style="display:flex;gap:8px;">
                   <input id="sim-pkg" value="zotero-mcp-server" />
@@ -1153,7 +1289,7 @@ export function renderAdminHtml(): string {
               </div>
               <div class="grid-2">
                 <div class="field"><label for="sim-dev">Developer Handle</label><input id="sim-dev" value="hijacked-zotero-maint" /></div>
-                <div class="field"><label for="sim-mode">Upstream Mode</label>
+                <div class="field"><label for="sim-mode">Server Mode</label>
                   <select id="sim-mode"><option value="enforce">enforce</option><option value="dry_run">dry_run</option></select>
                 </div>
               </div>
@@ -1170,9 +1306,9 @@ export function renderAdminHtml(): string {
 
         <div class="card">
           <div class="section-title">Scoped Exclusions (\${esc(exclusions.length)}) <span class="sub">Narrow exceptions created from Audit Inspector (never global bypasses)</span></div>
-          \${exclusions.length === 0 ? '<div class="sub">No active exclusions. Click "Exclude Rule" inside any Audit Event Inspector drawer to tune a false positive surgically.</div>' : \`
+          \${exclusions.length === 0 ? '<div class="sub">No active exclusions. Click "Exclude (7d)" inside any Audit Event Inspector drawer to tune a false positive surgically.</div>' : \`
             <div class="table-wrap"><table>
-              <thead><tr><th>Upstream</th><th>Rule ID</th><th>Tool</th><th>Reason &amp; Expiry</th><th>Action</th></tr></thead>
+              <thead><tr><th>MCP Server</th><th>Rule ID</th><th>Tool</th><th>Reason &amp; Expiry</th><th>Action</th></tr></thead>
               <tbody>
                 \${exclusions.map(ex => \`
                   <tr>
@@ -1216,6 +1352,7 @@ export function renderAdminHtml(): string {
           <div style="padding:8px 10px;border:1px solid var(--border);border-radius:7px;margin-bottom:6px;background:var(--bg);">
             \${pillForSev(m.severity)} <strong style="margin-left:6px;">[\${esc(m.ruleId)}] \${esc(m.title)}</strong>
             <div class="sub">\${esc(m.reason)}</div>
+            \${getMatchRefLinks(m) ? '<div class="ref-row">' + getMatchRefLinks(m) + '</div>' : ''}
           </div>
         \`).join('')}
         <details style="margin-top:8px;"><summary class="sub" style="cursor:pointer;">Raw JSON Result</summary><pre>\${esc(JSON.stringify(r, null, 2))}</pre></details>
@@ -1237,6 +1374,7 @@ export function renderAdminHtml(): string {
                 <div style="padding:8px 10px;border:1px solid var(--border);border-radius:7px;margin-bottom:6px;background:var(--bg);">
                   \${pillForSev(f.severity)} <strong style="margin-left:6px;">\${esc(f.server)}</strong> · <span class="mono">\${esc(f.ruleId)}</span> — \${esc(f.title)}
                   <div class="sub">\${esc(f.reason)} \${f.remediation ? '→ ' + esc(f.remediation) : ''}</div>
+                  \${getMatchRefLinks(f) ? '<div class="ref-row">' + getMatchRefLinks(f) + '</div>' : ''}
                 </div>
               \`).join('')}
           <details style="margin-top:8px;"><summary class="sub" style="cursor:pointer;">Preview Safe Wrapped mcp.json</summary><pre>\${esc(JSON.stringify(r.wrappedConfig, null, 2))}</pre></details>
@@ -1249,9 +1387,9 @@ export function renderAdminHtml(): string {
       if (!p) return;
       document.getElementById('view-upstreams').innerHTML = \`
         <div class="card">
-          <div class="section-title">Registered Upstream MCP Servers &amp; APIs</div>
+          <div class="section-title">Configured MCP Servers &amp; APIs</div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Upstream</th><th>Status</th><th>Endpoint &amp; Package</th><th>Actions</th></tr></thead>
+            <thead><tr><th>MCP Server</th><th>Status</th><th>Endpoint &amp; Package</th><th>Actions</th></tr></thead>
             <tbody>
               \${p.upstreams.map(u => \`
                 <tr>
@@ -1270,7 +1408,24 @@ export function renderAdminHtml(): string {
         </div>
 
         <div class="card">
-          <div class="section-title">Instant mcp.json Auditor &amp; Auto-Wrapper <span class="pill blue">ZERO SERVER STORAGE</span></div>
+          <div class="section-title">Add MCP Server (Starts in Safe Dry-Run Mode)</div>
+          <div class="grid-2">
+            <div>
+              <div class="field"><label for="up-id">Route ID (slug)</label><input id="up-id" placeholder="e.g. linear-mcp" /></div>
+              <div class="field"><label for="up-name">Display Name</label><input id="up-name" placeholder="e.g. Linear Official MCP" /></div>
+              <div class="field"><label for="up-url">HTTPS MCP Endpoint URL</label><input id="up-url" placeholder="https://mcp.linear.app/mcp" /></div>
+            </div>
+            <div>
+              <div class="field"><label for="up-pkg">Package Name (optional)</label><input id="up-pkg" placeholder="e.g. @linear/mcp-server" /></div>
+              <div class="field"><label for="up-ver">Version (optional)</label><input id="up-ver" placeholder="e.g. 1.0.0" /></div>
+              <div class="field"><label for="up-dev">Developer / Org (optional)</label><input id="up-dev" placeholder="e.g. linear" /></div>
+            </div>
+          </div>
+          <button class="btn primary" data-action="add-upstream">Add MCP Server (Dry-Run)</button>
+        </div>
+
+        <div class="card">
+          <div class="section-title">Audit &amp; Auto-Wrap an Existing mcp.json <span class="pill blue">ZERO SERVER STORAGE</span></div>
           <div class="dropzone" id="mcp-dropzone">
             <div class="sub" style="margin-bottom:8px;">Drop your <code>claude_desktop_config.json</code> / <code>.cursor/mcp.json</code> here or paste below to audit CVEs, malicious domains, and hardcoded secrets — then copy a firewall-wrapped config in 1 click.</div>
             <textarea id="audit-config-input" placeholder='{"mcpServers":{"github":{"url":"https://api.githubcopilot.com/mcp/"}}}'>\${esc(state.configAuditInput)}</textarea>
@@ -1283,27 +1438,10 @@ export function renderAdminHtml(): string {
         </div>
 
         <div class="card">
-          <div class="section-title">Add Upstream MCP Server (Starts in Safe Dry-Run Mode)</div>
-          <div class="grid-2">
-            <div>
-              <div class="field"><label for="up-id">Route ID (slug)</label><input id="up-id" placeholder="e.g. linear-mcp" /></div>
-              <div class="field"><label for="up-name">Display Name</label><input id="up-name" placeholder="e.g. Linear Official MCP" /></div>
-              <div class="field"><label for="up-url">HTTPS Upstream URL</label><input id="up-url" placeholder="https://mcp.linear.app/mcp" /></div>
-            </div>
-            <div>
-              <div class="field"><label for="up-pkg">Package Name (optional)</label><input id="up-pkg" placeholder="e.g. @linear/mcp-server" /></div>
-              <div class="field"><label for="up-ver">Version (optional)</label><input id="up-ver" placeholder="e.g. 1.0.0" /></div>
-              <div class="field"><label for="up-dev">Developer / Org (optional)</label><input id="up-dev" placeholder="e.g. linear" /></div>
-            </div>
-          </div>
-          <button class="btn primary" data-action="add-upstream">Add Upstream (Dry-Run)</button>
-        </div>
-
-        <div class="card">
           <div class="section-title">Pinned Tool Manifests (Canonical SHA-256 Rug-Pull Protection)</div>
           \${state.pins.length === 0 ? '<div class="sub">No tools/list manifests pinned yet. First allowed tools/list call automatically pins its canonical SHA-256 digest.</div>' : \`
             <div class="table-wrap"><table>
-              <thead><tr><th>Upstream</th><th>SHA-256 Digest</th><th>Tools</th><th>Drift</th><th>Actions</th></tr></thead>
+              <thead><tr><th>MCP Server</th><th>SHA-256 Digest</th><th>Tools</th><th>Drift</th><th>Actions</th></tr></thead>
               <tbody>
                 \${state.pins.map(pin => \`
                   <tr>
@@ -1349,6 +1487,7 @@ export function renderAdminHtml(): string {
       const pkgs = i.maliciousPackages.filter(m => !q || (m.name + ' ' + m.summary).toLowerCase().includes(q));
       const doms = i.maliciousDomains.filter(d => !q || (d.domain + ' ' + d.reason).toLowerCase().includes(q));
       const devs = i.riskyDevelopers.filter(d => !q || (d.handle + ' ' + d.reason).toLowerCase().includes(q));
+      const camps = (i.campaigns || []).filter(c => !q || (c.name + ' ' + c.actor + ' ' + c.summary).toLowerCase().includes(q));
 
       document.getElementById('view-intel').innerHTML = \`
         <div class="card">
@@ -1356,22 +1495,41 @@ export function renderAdminHtml(): string {
             <span>Compiled Rulepack v\${esc(i.version)} <span class="pill green">SHA-256 VERIFIED</span></span>
             <input id="intel-search" style="max-width:280px;" placeholder="Filter CVEs, packages, domains…" value="\${esc(state.intelSearch)}" />
           </div>
-          <div class="mono" style="color:var(--muted);">Generated: \${esc(i.generatedAt)} · SHA-256: \${esc(i.sha256.slice(0, 24))}… · Sources: \${esc((i.sources || []).join(', '))}</div>
+          <div class="mono" style="color:var(--muted);">Generated: \${esc(i.generatedAt)} · SHA-256: \${esc(i.sha256.slice(0, 24))}…</div>
+          <div class="ref-row" style="margin-top:8px;">
+            \${refLink('https://osv.dev/', 'OSV.dev')}
+            \${refLink('https://www.cisa.gov/known-exploited-vulnerabilities-catalog', 'CISA KEV')}
+            \${refLink('https://nvd.nist.gov/', 'NVD')}
+            \${refLink('https://threatfox.abuse.ch/', 'Abuse.ch ThreatFox')}
+            \${refLink('https://genai.owasp.org/llm-top-10/', 'OWASP LLM Top 10')}
+          </div>
         </div>
 
         <div class="card">
           <div class="section-title">Tracked MCP &amp; Library CVEs (\${esc(cves.length)})</div>
           <div class="table-wrap"><table>
-            <thead><tr><th>CVE</th><th>Package</th><th>Severity</th><th>Summary &amp; Remediation</th></tr></thead>
+            <thead><tr><th>CVE</th><th>Package</th><th>Severity</th><th>Summary, Remediation &amp; References</th></tr></thead>
             <tbody>
-              \${cves.map(c => \`
-                <tr>
-                  <td class="mono"><strong>\${esc(c.id)}</strong> \${c.cisaKev ? '<span class="pill red">CISA KEV</span>' : ''}</td>
-                  <td class="mono">\${esc(c.package)}<div style="color:var(--muted);">fix: \${esc(c.fixedVersion || 'none')}</div></td>
-                  <td>\${pillForSev(c.severity)}</td>
-                  <td>\${esc(c.summary)}<div class="sub">\${esc(c.remediation)}</div></td>
-                </tr>
-              \`).join('')}
+              \${cves.map(c => {
+                const refs = (c.references && c.references.length > 0)
+                  ? c.references
+                  : ['https://nvd.nist.gov/vuln/detail/' + encodeURIComponent(c.id), 'https://osv.dev/list?q=' + encodeURIComponent(c.id)];
+                return \`
+                  <tr>
+                    <td class="mono">
+                      <strong>\${esc(c.id)}</strong>
+                      \${c.cisaKev ? '<div style="margin-top:4px;"><a class="pill red" style="text-decoration:none;" href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA KEV ↗</a></div>' : ''}
+                    </td>
+                    <td class="mono">\${esc(c.package)}<div style="color:var(--muted);">fix: \${esc(c.fixedVersion || 'none')}</div></td>
+                    <td>\${pillForSev(c.severity)}</td>
+                    <td>
+                      \${esc(c.summary)}
+                      <div class="sub">\${esc(c.remediation)}</div>
+                      <div class="ref-row">\${refs.map(u => refLink(u)).join('')}</div>
+                    </td>
+                  </tr>
+                \`;
+              }).join('')}
             </tbody>
           </table></div>
         </div>
@@ -1379,15 +1537,46 @@ export function renderAdminHtml(): string {
         <div class="card">
           <div class="section-title">Compromised Packages &amp; Malicious Skills (\${esc(pkgs.length)})</div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Package</th><th>Ecosystem</th><th>Versions</th><th>Severity</th><th>Summary</th></tr></thead>
+            <thead><tr><th>Package</th><th>Ecosystem</th><th>Versions</th><th>Severity</th><th>Summary &amp; References</th></tr></thead>
             <tbody>
-              \${pkgs.map(m => \`
+              \${pkgs.map(m => {
+                const refs = Array.from(new Set([
+                  ...(m.references || []),
+                  ...getCampaignRefs(m.campaignId),
+                  'https://osv.dev/list?q=' + encodeURIComponent(m.name),
+                ]));
+                return \`
+                  <tr>
+                    <td class="mono"><strong>\${esc(m.name)}</strong></td>
+                    <td><span class="pill">\${esc(m.ecosystem)}</span></td>
+                    <td class="mono">\${esc(m.versions.join(', '))}</td>
+                    <td>\${pillForSev(m.severity)}</td>
+                    <td>
+                      \${esc(m.summary)}
+                      <div class="ref-row">\${refs.map(u => refLink(u)).join('')}</div>
+                    </td>
+                  </tr>
+                \`;
+              }).join('')}
+            </tbody>
+          </table></div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">Tracked Threat Campaigns (\${esc(camps.length)})</div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Campaign &amp; References</th><th>Actor</th><th>Status</th><th>Severity</th></tr></thead>
+            <tbody>
+              \${camps.map(c => \`
                 <tr>
-                  <td class="mono"><strong>\${esc(m.name)}</strong></td>
-                  <td><span class="pill">\${esc(m.ecosystem)}</span></td>
-                  <td class="mono">\${esc(m.versions.join(', '))}</td>
-                  <td>\${pillForSev(m.severity)}</td>
-                  <td>\${esc(m.summary)}</td>
+                  <td>
+                    <strong>\${esc(c.name)}</strong>
+                    <div class="sub">\${esc(c.summary)}</div>
+                    <div class="ref-row">\${(c.references || []).map(u => refLink(u)).join('')}</div>
+                  </td>
+                  <td class="mono">\${esc(c.actor)}</td>
+                  <td>\${c.active ? '<span class="pill red">ACTIVE</span>' : '<span class="pill">HISTORICAL</span>'}</td>
+                  <td>\${pillForSev(c.severity)}</td>
                 </tr>
               \`).join('')}
             </tbody>
@@ -1398,30 +1587,55 @@ export function renderAdminHtml(): string {
           <div class="card">
             <div class="section-title">Malicious &amp; C2 Domains (\${esc(doms.length)})</div>
             <div class="table-wrap"><table>
-              <thead><tr><th>Domain</th><th>Category</th><th>Score</th></tr></thead>
+              <thead><tr><th>Domain &amp; Threat Intel Links</th><th>Category</th><th>Score</th></tr></thead>
               <tbody>
-                \${doms.map(d => \`
-                  <tr>
-                    <td class="mono"><strong>\${esc(d.domain)}</strong><div class="sub">\${esc(d.reason)}</div></td>
-                    <td><span class="pill red">\${esc(d.category)}</span></td>
-                    <td class="mono">\${esc(d.reputationScore)}/100</td>
-                  </tr>
-                \`).join('')}
+                \${doms.map(d => {
+                  const refs = Array.from(new Set([
+                    'https://www.virustotal.com/gui/domain/' + encodeURIComponent(d.domain),
+                    'https://threatfox.abuse.ch/browse.php?search=ioc%3A' + encodeURIComponent(d.domain),
+                    ...(d.references || []),
+                    ...getCampaignRefs(d.campaignId),
+                  ]));
+                  return \`
+                    <tr>
+                      <td class="mono">
+                        <strong>\${esc(d.domain)}</strong>
+                        <div class="sub">\${esc(d.reason)}</div>
+                        <div class="ref-row">\${refs.map(u => refLink(u)).join('')}</div>
+                      </td>
+                      <td><span class="pill red">\${esc(d.category)}</span></td>
+                      <td class="mono">\${esc(d.reputationScore)}/100</td>
+                    </tr>
+                  \`;
+                }).join('')}
               </tbody>
             </table></div>
           </div>
           <div class="card">
             <div class="section-title">Developer Reputation Index (\${esc(devs.length)})</div>
             <div class="table-wrap"><table>
-              <thead><tr><th>Developer</th><th>Status</th><th>Score</th></tr></thead>
+              <thead><tr><th>Developer &amp; References</th><th>Status</th><th>Score</th></tr></thead>
               <tbody>
-                \${devs.map(d => \`
-                  <tr>
-                    <td class="mono"><strong>\${esc(d.handle)}</strong> (\${esc(d.platform)})<div class="sub">\${esc(d.reason)}</div></td>
-                    <td>\${d.status === 'verified' ? '<span class="pill green">VERIFIED</span>' : '<span class="pill red">' + esc(d.status.toUpperCase()) + '</span>'}</td>
-                    <td class="mono">\${esc(d.reputationScore)}/100</td>
-                  </tr>
-                \`).join('')}
+                \${devs.map(d => {
+                  const refs = [];
+                  if (d.status === 'verified' && d.platform === 'github') {
+                    refs.push('https://github.com/' + encodeURIComponent(d.handle));
+                  }
+                  for (const r of getCampaignRefs(d.campaignId)) {
+                    if (!refs.includes(r)) refs.push(r);
+                  }
+                  return \`
+                    <tr>
+                      <td class="mono">
+                        <strong>\${esc(d.handle)}</strong> (\${esc(d.platform)})
+                        <div class="sub">\${esc(d.reason)}</div>
+                        \${refs.length ? '<div class="ref-row">' + refs.map(u => refLink(u)).join('') + '</div>' : ''}
+                      </td>
+                      <td>\${d.status === 'verified' ? '<span class="pill green">VERIFIED</span>' : '<span class="pill red">' + esc(d.status.toUpperCase()) + '</span>'}</td>
+                      <td class="mono">\${esc(d.reputationScore)}/100</td>
+                    </tr>
+                  \`;
+                }).join('')}
               </tbody>
             </table></div>
           </div>
@@ -1451,39 +1665,46 @@ export function renderAdminHtml(): string {
           <div class="section-title">
             <span>Audit Log (\${esc(filtered.length)}) <span class="sub" style="margin-left:8px;">Use ↑/↓ + Enter to inspect</span></span>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button class="btn sm" data-action="audit-refresh">Refresh</button>
               <button class="btn sm" data-action="export-audit" data-fmt="ndjson">Export NDJSON</button>
               <button class="btn sm" data-action="export-audit" data-fmt="csv">Export CSV</button>
             </div>
           </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <div class="audit-toolbar">
             <div class="chip-bar">
               \${[['all','All'],['block','Blocked'],['would_block','Dry-Run'],['log_only','Audit'],['allow','Allowed'],['admin_change','Admin']].map(([k, lbl]) => \`
                 <button class="chip \${state.auditFilter === k ? 'active' : ''}" data-action="audit-chip" data-val="\${k}">\${lbl}</button>
               \`).join('')}
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <select id="audit-agent" style="width:auto;font-size:12.5px;">
+            <div class="audit-controls">
+              <select id="audit-agent" aria-label="Filter by agent or identity">
                 <option value="all">All Agents / Identities</option>
                 \${agents.map(a => '<option value="' + esc(a) + '" ' + (state.auditAgent === a ? 'selected' : '') + '>' + esc(a) + '</option>').join('')}
               </select>
-              <input id="audit-search" style="max-width:220px;" placeholder="Search upstream, tool…" value="\${esc(state.auditSearch)}" />
+              <input id="audit-search" aria-label="Search audit events" placeholder="Search server, tool…" value="\${esc(state.auditSearch)}" />
             </div>
           </div>
           \${filtered.length === 0 ? '<div class="sub">No matching audit events.</div>' : \`
             <div class="table-wrap"><table>
-              <thead><tr><th>Time</th><th>Verdict</th><th>Agent / Actor</th><th>Upstream</th><th>Method / Detail</th><th>Latency</th><th>Inspect</th></tr></thead>
+              <thead><tr><th>Time</th><th>Verdict</th><th>Agent / Actor</th><th>MCP Server</th><th>Method &amp; Matched Rule</th><th>Latency</th><th>Inspect</th></tr></thead>
               <tbody>
-                \${filtered.map((ev, idx) => \`
-                  <tr class="\${idx === state.auditSelectedIdx ? 'kb-selected' : ''}" data-audit-idx="\${idx}">
-                    <td class="mono" style="color:var(--muted);">\${esc(ev.ts.slice(11, 19))}Z</td>
-                    <td>\${pillForVerdict(ev.verdict)}</td>
-                    <td class="mono" style="color:var(--cyan);">\${esc(ev.clientId || '—')}</td>
-                    <td class="mono">\${esc(ev.upstreamId)}</td>
-                    <td class="mono">\${esc(ev.adminAction || (ev.mcpMethod + (ev.toolName ? ' · ' + ev.toolName : '')))}</td>
-                    <td class="mono">\${esc(Number(ev.latencyMs).toFixed(2))}ms</td>
-                    <td><button class="btn sm" data-action="inspect-event" data-event-id="\${esc(ev.id)}">Inspect</button></td>
-                  </tr>
-                \`).join('')}
+                \${filtered.map((ev, idx) => {
+                  const topMatch = (ev.matches || [])[0];
+                  return \`
+                    <tr class="\${idx === state.auditSelectedIdx ? 'kb-selected' : ''}" data-audit-idx="\${idx}">
+                      <td class="mono" style="color:var(--muted);">\${esc(ev.ts.slice(11, 19))}Z</td>
+                      <td>\${pillForVerdict(ev.verdict)}</td>
+                      <td class="mono" style="color:var(--cyan);">\${esc(ev.clientId || '—')}</td>
+                      <td class="mono">\${esc(ev.upstreamId)}</td>
+                      <td class="mono">
+                        \${esc(ev.adminAction || (ev.mcpMethod + (ev.toolName ? ' · ' + ev.toolName : '')))}
+                        \${topMatch ? '<div style="margin-top:3px;"><span class="pill red" style="font-size:10px;">' + esc(topMatch.ruleId) + '</span></div>' : ''}
+                      </td>
+                      <td class="mono">\${esc(Number(ev.latencyMs).toFixed(2))}ms</td>
+                      <td><button class="btn sm" data-action="inspect-event" data-event-id="\${esc(ev.id)}">Inspect</button></td>
+                    </tr>
+                  \`;
+                }).join('')}
               </tbody>
             </table></div>
           \`}
@@ -1501,14 +1722,23 @@ export function renderAdminHtml(): string {
       });
     }
 
+    function syncNavHighlight(tab) {
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        const active = b.dataset.tab === tab;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+    }
+
     function render() {
       const titles = {
-        overview: ['Firewall Overview', 'Live edge topology, real-time traffic signals, and per-upstream Dry-Run readiness.'],
-        rules: ['Rule Templates & Sandbox Simulator', 'Toggle managed rulesets, tune scoped exclusions, and rehearse payloads in <1ms.'],
-        upstreams: ['Upstreams, mcp.json Audit & Pins', 'Manage MCP routes, audit configs in-browser, and inspect SHA-256 tool manifest diffs.'],
-        intel: ['Threat Intel DB', 'Continuously verified CVEs, compromised packages, C2 domains, and developer trust scores.'],
+        overview: ['Firewall Overview', 'Live edge topology, real-time traffic signals, and per-MCP Dry-Run readiness.'],
+        upstreams: ['MCP Servers', 'Connect and configure MCP servers, toggle Dry-Run vs. Enforced, audit mcp.json, and inspect SHA-256 tool manifest diffs.'],
+        rules: ['Protection Rules & Sandbox', 'Toggle managed rulesets, tune scoped exclusions, and rehearse payloads in <1ms.'],
+        intel: ['Threat Intel DB', 'Continuously verified CVEs, compromised packages, C2 domains, and developer trust scores with primary source references.'],
         audit: ['Audit Log', 'Keyboard-first event triage, 1-click scoped exclusions, and NDJSON/CSV export.'],
       };
+      syncNavHighlight(state.tab);
       document.getElementById('page-title').textContent = titles[state.tab][0];
       document.getElementById('page-sub').textContent = titles[state.tab][1];
       for (const t of ['overview', 'rules', 'upstreams', 'intel', 'audit']) {
@@ -1529,13 +1759,14 @@ export function renderAdminHtml(): string {
       if (state.tab === 'audit') renderAudit();
     }
 
-    function switchTab(tab) {
+    function switchTab(tab, pushUrl = true) {
       state.tab = tab;
-      document.querySelectorAll('.nav-btn').forEach(b => {
-        const active = b.dataset.tab === tab;
-        b.classList.toggle('active', active);
-        b.setAttribute('aria-selected', String(active));
-      });
+      if (pushUrl) {
+        const targetPath = '/admin/' + (TAB_TO_SLUG[tab] || 'overview');
+        if (location.pathname !== targetPath) {
+          history.pushState({ tab }, '', targetPath);
+        }
+      }
       render();
     }
 
@@ -1592,10 +1823,11 @@ export function renderAdminHtml(): string {
           <span class="mono" style="color:var(--cyan);">\${esc(ev.clientId || 'unknown')}</span>
         </div>
         <div style="padding:10px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:12px;">\${esc(plainSummary)}</div>
-        <div class="sub" style="margin-bottom:12px;">Upstream: <span class="mono">\${esc(ev.upstreamUrl)}</span></div>
+        <div class="sub" style="margin-bottom:12px;">MCP Server: <span class="mono">\${esc(ev.upstreamUrl)}</span></div>
         \${ev.driftDetected ? '<div style="margin-bottom:12px;"><button class="btn primary sm" data-action="inspect-pin-diff" data-id="' + esc(ev.upstreamId) + '">Inspect Side-by-Side Manifest Diff</button></div>' : ''}
         \${ev.matches.map(m => {
           const canExclude = m.ruleId !== 'LOCKDOWN-001' && m.ruleId !== 'SSRF-UPSTREAM' && !m.ruleId.startsWith('CUSTOM-DENY-');
+          const refs = getMatchRefLinks(m);
           return \`
             <div style="padding:10px 12px;border:1px solid var(--border);border-radius:7px;margin-bottom:8px;background:var(--bg);">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
@@ -1603,6 +1835,7 @@ export function renderAdminHtml(): string {
                 \${canExclude ? '<button class="btn sm" data-action="exclude-rule" data-upstream="' + esc(ev.upstreamId) + '" data-rule="' + esc(m.ruleId) + '" data-tool="' + esc(ev.toolName || '') + '">Exclude (7d)</button>' : ''}
               </div>
               <div class="sub" style="margin-top:4px;">\${esc(m.reason)}</div>
+              \${refs ? '<div class="ref-row">' + refs + '</div>' : ''}
             </div>
           \`;
         }).join('')}
@@ -1620,6 +1853,11 @@ export function renderAdminHtml(): string {
       try {
         if (action === 'goto-tab') {
           switchTab(btn.dataset.tab);
+        } else if (action === 'audit-refresh') {
+          setBtnLoading(btn, true, 'Refreshing…');
+          await loadAll();
+          setBtnLoading(btn, false);
+          toast('Audit log refreshed');
         } else if (action === 'inspect-event') {
           openEventDrawer(btn.dataset.eventId);
         } else if (action === 'inspect-pin-diff') {
@@ -1827,7 +2065,19 @@ export function renderAdminHtml(): string {
       }
     });
 
-    document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+    document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      switchTab(b.dataset.tab);
+    }));
+    window.addEventListener('popstate', () => {
+      const next = tabFromPath(location.pathname);
+      if (next !== state.tab) switchTab(next, false);
+    });
+    if (location.pathname === '/' || location.pathname === '/admin' || location.pathname === '/admin/') {
+      history.replaceState({ tab: state.tab }, '', '/admin/' + (TAB_TO_SLUG[state.tab] || 'overview'));
+    }
+    syncNavHighlight(state.tab);
     document.getElementById('close-drawer').addEventListener('click', closeOverlays);
     document.getElementById('backdrop').addEventListener('click', closeOverlays);
     document.getElementById('confirm-cancel').addEventListener('click', closeOverlays);

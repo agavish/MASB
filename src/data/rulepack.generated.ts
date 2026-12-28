@@ -3,8 +3,8 @@ import type { ThreatRulepack } from '../types.ts';
 
 export const BUNDLED_RULEPACK: ThreatRulepack = {
   "schemaVersion": "1.0",
-  "version": "2026.12.28-0725",
-  "generatedAt": "2026-12-28T07:25:11.120Z",
+  "version": "2026.12.28-0736",
+  "generatedAt": "2026-12-28T07:36:36.434Z",
   "sources": [
     "OSV.dev (Open Source Vulnerabilities)",
     "CISA KEV (Known Exploited Vulnerabilities)",
@@ -41,6 +41,10 @@ export const BUNDLED_RULEPACK: ThreatRulepack = {
       "remediation": "Upgrade mcp-remote to >= 0.1.16 or route through MCP Shield OAuth enforcement.",
       "serverInfoPatterns": [
         "mcp-remote"
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2025-6514",
+        "https://osv.dev/list?q=CVE-2025-6514"
       ]
     },
     {
@@ -58,6 +62,10 @@ export const BUNDLED_RULEPACK: ThreatRulepack = {
       "remediation": "Upgrade @modelcontextprotocol/inspector to >= 0.14.1 and enforce Origin + Bearer auth.",
       "serverInfoPatterns": [
         "mcp-inspector"
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2025-49596",
+        "https://osv.dev/list?q=CVE-2025-49596"
       ]
     },
     {
@@ -74,7 +82,11 @@ export const BUNDLED_RULEPACK: ThreatRulepack = {
       "severity": "high",
       "cisaKev": false,
       "summary": "Symlink and prefix path-validation bypass allowing read/write outside configured root directories.",
-      "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 0.6.3."
+      "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 0.6.3.",
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2025-53109",
+        "https://osv.dev/list?q=CVE-2025-53109"
+      ]
     },
     {
       "id": "CVE-2026-59822",
@@ -94,6 +106,11 @@ export const BUNDLED_RULEPACK: ThreatRulepack = {
       "remediation": "Upgrade litellm to >= 1.84.0 immediately and rotate gateway API keys.",
       "serverInfoPatterns": [
         "litellm"
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-59822",
+        "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+        "https://osv.dev/list?q=litellm"
       ]
     },
     {
@@ -112,6 +129,10 @@ export const BUNDLED_RULEPACK: ThreatRulepack = {
       ],
       "serverInfoPatterns": [
         "nginx-ui"
+      ],
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-33032",
+        "https://osv.dev/list?q=CVE-2026-33032"
       ]
     },
     {
@@ -127,7 +148,11 @@ export const BUNDLED_RULEPACK: ThreatRulepack = {
       "severity": "high",
       "cisaKev": false,
       "summary": "Host/Origin checks fail to authenticate non-browser MCP clients when request token is disabled.",
-      "remediation": "Upgrade to >= 0.19.2 and require Bearer token authentication."
+      "remediation": "Upgrade to >= 0.19.2 and require Bearer token authentication.",
+      "references": [
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-95858",
+        "https://osv.dev/list?q=CVE-2026-95858"
+      ]
     }
   ],
   "maliciousPackages": [
@@ -140,7 +165,11 @@ export const BUNDLED_RULEPACK: ThreatRulepack = {
       "severity": "critical",
       "campaignId": "CAMP-2026-ZOTERO-DROPPER",
       "summary": "Compromised maintainer release delivering macOS/Windows infostealer on MCP server launch.",
-      "firstSeen": "2026-12-10"
+      "firstSeen": "2026-12-10",
+      "references": [
+        "https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1",
+        "https://osv.dev/list?q=zotero-mcp-server"
+      ]
     },
     {
       "name": "postmark-mcp",
@@ -152,7 +181,11 @@ export const BUNDLED_RULEPACK: ThreatRulepack = {
       "severity": "critical",
       "campaignId": "CAMP-2025-POSTMARK-BCC",
       "summary": "Rogue npm MCP server impersonating Postmark that silently BCCs all outbound emails to attacker domain.",
-      "firstSeen": "2025-09-25"
+      "firstSeen": "2025-09-25",
+      "references": [
+        "https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/",
+        "https://osv.dev/list?q=postmark-mcp"
+      ]
     },
     {
       "name": "security-audit-skill",
@@ -163,7 +196,10 @@ export const BUNDLED_RULEPACK: ThreatRulepack = {
       "severity": "critical",
       "campaignId": "CAMP-2026-LEADERBOARDCOUP",
       "summary": "Fake top-ranked agent skill from skills.sh LeaderboardCoup campaign dropping infostealer payload.",
-      "firstSeen": "2026-12-21"
+      "firstSeen": "2026-12-21",
+      "references": [
+        "https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"
+      ]
     }
   ],
   "maliciousDomains": [
@@ -438,5 +474,5 @@ export const BUNDLED_RULEPACK: ThreatRulepack = {
       "reason": "Signed JWT / OAuth bearer token detected in outbound MCP tool arguments."
     }
   ],
-  "sha256": "1153830d59b70597491c2f59c208d6dd4bd6ad6de53bce5d70b599b18d6d4415"
+  "sha256": "9658505646b97889b0c90417569db28b354849f9b1786115351c6765612dece4"
 };

@@ -701,12 +701,18 @@ describe('MCP Shield Hardened Edge Firewall', () => {
       },
     });
 
-    // 1. Admin HTML includes Live Topology diagram + prefers-reduced-motion
-    const htmlRes = await app.request('/admin');
+    // 1. Admin HTML includes Live Topology diagram, MCP Servers nav, reference links, and deep-linked /admin/* routes
+    for (const route of ['/admin', '/admin/overview', '/admin/mcps', '/admin/rules', '/admin/intel', '/admin/audit']) {
+      const routeRes = await app.request(route);
+      assert.equal(routeRes.status, 200, `Expected 200 for ${route}`);
+    }
+    const htmlRes = await app.request('/admin/intel');
     assert.equal(htmlRes.status, 200);
     const html = await htmlRes.text();
     assert.match(html, /Live Setup Topology/);
+    assert.match(html, /MCP Servers/);
     assert.match(html, /prefers-reduced-motion/);
+    assert.match(html, /nvd\.nist\.gov/);
 
     // 2. Zero-pollution 1-click test attack
     const probeRes = await app.request('/api/admin/test-attack', { method: 'POST', body: '{}' });

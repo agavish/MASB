@@ -23,6 +23,7 @@ export interface CveRecord {
   remediation: string;
   hostPatterns?: string[];
   serverInfoPatterns?: string[];
+  references?: string[];
 }
 
 export interface MaliciousPackageRecord {
@@ -33,6 +34,7 @@ export interface MaliciousPackageRecord {
   campaignId?: string;
   summary: string;
   firstSeen: string;
+  references?: string[];
 }
 
 export interface DomainThreatRecord {
@@ -44,6 +46,7 @@ export interface DomainThreatRecord {
   actor?: string;
   reason: string;
   firstSeen: string;
+  references?: string[];
 }
 
 export interface DeveloperReputationRecord {
@@ -162,6 +165,7 @@ export interface RuleMatch {
   campaignId?: string;
   actor?: string;
   indicator?: string;
+  referenceUrl?: string;
 }
 
 export interface EvaluationResult {

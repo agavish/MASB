@@ -587,9 +587,10 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     return c.json(result, result.status as 200 | 400 | 502);
   });
 
-  // Embedded Admin Panel UI
+  // Embedded Admin Panel UI (supports deep-linked routes: /admin/overview, /admin/mcps, /admin/rules, /admin/intel, /admin/audit)
   app.get('/', (c) => c.html(renderAdminHtml()));
   app.get('/admin', (c) => c.html(renderAdminHtml()));
+  app.get('/admin/*', (c) => c.html(renderAdminHtml()));
 
   // ---- ADMIN CONTROL PLANE API ----
 
