@@ -23,8 +23,10 @@ interface CompiledRegex {
 }
 
 const URL_EXTRACT_RE = /https?:\/\/[^\s"'<>)}\]\\]+/gi;
+const DANGEROUS_SCHEME_RE = /\b(?:file|gopher|dict|ftp|ldap|jar):\/\//i;
 const RAW_IPV4_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
-const ZERO_WIDTH_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g;
+const ZERO_WIDTH_RE = /[\u00AD\u034F\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF]|\u{E0000}-\u{E007F}/gu;
+const MAX_JSON_DEPTH = 32;
 
 /**
  * Constant-time string comparison via SHA-256 digest XOR (Web Standards compatible).
@@ -53,55 +55,76 @@ export async function sha256Hex(input: string): Promise<string> {
 }
 
 /**
- * Recursively sorts object keys so tools/list SHA-256 hashing is deterministic
- * regardless of JSON key ordering from upstream MCP servers.
+ * Recursively sorts object keys with a strict depth cap (prevents stack overflow DoS).
  */
-export function canonicalizeJson(value: unknown): string {
+export function canonicalizeJson(value: unknown, depth = 0): string {
+  if (depth > MAX_JSON_DEPTH) {
+    throw new Error(`JSON nesting exceeds max depth (${MAX_JSON_DEPTH})`);
+  }
   if (value === null || typeof value !== 'object') {
     return JSON.stringify(value);
   }
   if (Array.isArray(value)) {
-    return '[' + value.map(canonicalizeJson).join(',') + ']';
+    return '[' + value.map((item) => canonicalizeJson(item, depth + 1)).join(',') + ']';
   }
   const keys = Object.keys(value as Record<string, unknown>).sort();
   return (
     '{' +
     keys
-      .map((k) => `${JSON.stringify(k)}:${canonicalizeJson((value as Record<string, unknown>)[k])}`)
+      .map((k) => `${JSON.stringify(k)}:${canonicalizeJson((value as Record<string, unknown>)[k], depth + 1)}`)
       .join(',') +
     '}'
   );
 }
 
 /**
- * Verifies a remote rulepack's schema, SHA-256 integrity checksum, and regex safety
- * before loading it into the edge isolate.
+ * Verifies a remote rulepack's schema, SHA-256 integrity checksum, monotonic timestamp,
+ * and regex safety before loading it into the edge isolate.
  */
-export async function verifyRulepackIntegrity(pack: unknown): Promise<{ ok: boolean; error?: string }> {
+export async function verifyRulepackIntegrity(
+  pack: unknown,
+  currentGeneratedAt?: string
+): Promise<{ ok: boolean; error?: string }> {
   if (!pack || typeof pack !== 'object') return { ok: false, error: 'Rulepack must be an object' };
   const p = pack as ThreatRulepack;
   if (p.schemaVersion !== '1.0') return { ok: false, error: 'Unsupported rulepack schemaVersion' };
-  if (!Array.isArray(p.cves) || !Array.isArray(p.poisoningSignatures) || !Array.isArray(p.dlpPatterns)) {
+  if (
+    !Array.isArray(p.cves) ||
+    !Array.isArray(p.maliciousPackages) ||
+    !Array.isArray(p.maliciousDomains) ||
+    !Array.isArray(p.riskyDevelopers) ||
+    !Array.isArray(p.campaigns) ||
+    !Array.isArray(p.poisoningSignatures) ||
+    !Array.isArray(p.dlpPatterns)
+  ) {
     return { ok: false, error: 'Rulepack missing required arrays' };
   }
   if (typeof p.sha256 !== 'string' || p.sha256.length !== 64) {
     return { ok: false, error: 'Rulepack missing valid 64-char sha256 digest' };
   }
+  if (currentGeneratedAt && typeof p.generatedAt === 'string') {
+    const incomingTs = Date.parse(p.generatedAt);
+    const currentTs = Date.parse(currentGeneratedAt);
+    if (Number.isFinite(incomingTs) && Number.isFinite(currentTs) && incomingTs < currentTs) {
+      return { ok: false, error: 'Rulepack rollback rejected (generatedAt older than active rulepack)' };
+    }
+  }
 
-  // Recompute SHA-256 over the exact bodyWithoutHash structure
   const { sha256: claimedHash, ...bodyWithoutHash } = p;
   const computed = await sha256Hex(JSON.stringify(bodyWithoutHash));
   if (!(await timingSafeEqualStr(computed, claimedHash))) {
     return { ok: false, error: `SHA-256 mismatch (claimed ${claimedHash.slice(0, 12)}, computed ${computed.slice(0, 12)})` };
   }
 
-  // Validate regex patterns to reject invalid or overly complex ReDoS-prone expressions
   for (const sig of [...p.poisoningSignatures, ...p.dlpPatterns]) {
+    if (!sig || typeof sig.pattern !== 'string' || typeof sig.id !== 'string') {
+      return { ok: false, error: 'Malformed signature entry in rulepack' };
+    }
     if (sig.pattern.length > 260) {
       return { ok: false, error: `Signature ${sig.id} exceeds max pattern length (260)` };
     }
-    if (/\([^)]*[+*][^)]*\)[+*]/.test(sig.pattern)) {
-      return { ok: false, error: `Signature ${sig.id} contains nested quantifier (ReDoS risk)` };
+    if (/\([^)]*[+*][^)]*\)[+*]|\([^)]*\{\d+,\d*\}[^)]*\)\{\d+/.test(sig.pattern) || /\\[1-9]/.test(sig.pattern)) {
+      return { ok: false, error: `Signature ${sig.id} contains unsafe ReDoS quantifier or backreference` };
     }
     try {
       new RegExp(sig.pattern, sig.flags ?? '');
@@ -114,24 +137,28 @@ export async function verifyRulepackIntegrity(pack: unknown): Promise<{ ok: bool
 }
 
 /**
- * Extracts and normalizes all string leaves from JSON (NFKC + strip zero-width chars)
- * so \u0073k-proj-... or zero-width obfuscation cannot bypass DLP or poisoning detection.
+ * Extracts and normalizes BOTH JSON object keys AND string values (NFKC + strip invisible chars)
+ * with a strict recursion depth cap so keys/deep nesting cannot bypass inspection.
  */
 export function normalizeForInspection(raw: string): string {
   let combined = raw;
   try {
     const parsed: unknown = JSON.parse(raw);
     const leaves: string[] = [];
-    const walk = (node: unknown) => {
+    const walk = (node: unknown, depth: number) => {
+      if (depth > MAX_JSON_DEPTH) return;
       if (typeof node === 'string') {
         leaves.push(node);
       } else if (Array.isArray(node)) {
-        for (const item of node) walk(item);
+        for (const item of node) walk(item, depth + 1);
       } else if (node && typeof node === 'object') {
-        for (const v of Object.values(node as Record<string, unknown>)) walk(v);
+        for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+          leaves.push(k);
+          walk(v, depth + 1);
+        }
       }
     };
-    walk(parsed);
+    walk(parsed, 0);
     if (leaves.length > 0) {
       combined = leaves.join('\n');
     }
@@ -242,18 +269,27 @@ export function isPrivateOrUnsafeUrl(rawUrl: string): { unsafe: boolean; reason?
     return { unsafe: true, reason: `Cleartext or unsupported protocol (${parsed.protocol}) blocked; HTTPS required.` };
   }
 
+  if (parsed.username || parsed.password) {
+    return { unsafe: true, reason: 'Embedded URL credentials (user:pass@host) are disallowed.' };
+  }
+
   // Strip trailing dots and IPv6 brackets to prevent https://localhost./ bypasses
   const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
 
   if (
     !host ||
     host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host === 'metadata.goog' ||
     host === '0.0.0.0' ||
     host === '::1' ||
     host.includes(':') || // Block all raw IPv6 literals
     host.endsWith('.local') ||
     host.endsWith('.internal') ||
     host.endsWith('.ts.net') ||
+    host.endsWith('.home.arpa') ||
+    host.endsWith('.corp') ||
+    host.endsWith('.lan') ||
     !host.includes('.')
   ) {
     return { unsafe: true, reason: `SSRF target blocked (${host} is loopback/internal/IPv6/single-label).` };
@@ -288,10 +324,42 @@ function getAction(policy: PolicyConfig, templateId: TemplateId): RuleAction {
   return policy.templates[templateId] ?? 'off';
 }
 
-function versionMatches(affected: string[], current?: string): boolean {
+function parseSemver(ver: string): [number, number, number] | null {
+  const m = ver.trim().replace(/^v/i, '').match(/^(\d+)\.(\d+)(?:\.(\d+))?(?:[-+].*)?$/);
+  if (!m) return null;
+  return [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)];
+}
+
+function compareSemver(a: [number, number, number], b: [number, number, number]): number {
+  if (a[0] !== b[0]) return a[0] - b[0];
+  if (a[1] !== b[1]) return a[1] - b[1];
+  return a[2] - b[2];
+}
+
+function versionMatches(affected: string[], current?: string, fixedVersion?: string): boolean {
   if (affected.includes('*')) return true;
   if (!current) return false;
-  return affected.includes(current);
+  const cleanCurrent = current.trim().replace(/^v/i, '');
+  if (affected.some((a) => a.trim().replace(/^v/i, '') === cleanCurrent)) return true;
+  if (fixedVersion) {
+    const curTuple = parseSemver(cleanCurrent);
+    const fixTuple = parseSemver(fixedVersion);
+    if (curTuple && fixTuple && compareSemver(curTuple, fixTuple) < 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function domainMatchesSet(host: string, set: Set<string>): boolean {
+  if (!host || set.size === 0) return false;
+  const clean = host.toLowerCase().replace(/\.+$/, '');
+  if (set.has(clean)) return true;
+  const parts = clean.split('.');
+  for (let i = 1; i <= parts.length - 2; i++) {
+    if (set.has(parts.slice(i).join('.'))) return true;
+  }
+  return false;
 }
 
 function isRuleExcluded(
@@ -353,20 +421,19 @@ export function evaluateOutboundRequest(
   const allowDomains = new Set(policy.allowlist.domains.map((d) => d.toLowerCase()));
   const allowPkgs = new Set(policy.allowlist.packages.map((p) => p.toLowerCase()));
   const allowDevs = new Set(policy.allowlist.developers.map((d) => d.toLowerCase()));
-  const allowTools = new Set(policy.allowlist.tools.map((t) => t.toLowerCase()));
 
   const denyDomains = new Set(policy.denylist.domains.map((d) => d.toLowerCase()));
   const denyPkgs = new Set(policy.denylist.packages.map((p) => p.toLowerCase()));
   const denyDevs = new Set(policy.denylist.developers.map((d) => d.toLowerCase()));
   const denyTools = new Set(policy.denylist.tools.map((t) => t.toLowerCase()));
 
+  // Note: allowlist.tools intentionally does NOT bypass upstream supply-chain (CVE/malicious-package/domain) checks
   const isAllowlisted =
     (upstreamHost !== '' && allowDomains.has(upstreamHost)) ||
     (pkgLower !== undefined && allowPkgs.has(pkgLower)) ||
-    (devLower !== undefined && allowDevs.has(devLower)) ||
-    (allToolNames.length > 0 && allToolNames.every((t) => allowTools.has(t.toLowerCase())));
+    (devLower !== undefined && allowDevs.has(devLower));
 
-  if (upstreamHost && denyDomains.has(upstreamHost)) {
+  if (upstreamHost && domainMatchesSet(upstreamHost, denyDomains)) {
     matches.push({
       ruleId: 'CUSTOM-DENY-DOMAIN',
       templateId: 'developer_domain_reputation',
@@ -420,7 +487,7 @@ export function evaluateOutboundRequest(
       if (pkgLower) {
         const cves = index.cvesByPackage.get(pkgLower) ?? [];
         for (const cve of cves) {
-          if (versionMatches(cve.affectedVersions, input.upstream.packageVersion)) {
+          if (versionMatches(cve.affectedVersions, input.upstream.packageVersion, cve.fixedVersion)) {
             matches.push({
               ruleId: `CVE:${cve.id}`,
               templateId: 'mcp_cve_shield',
@@ -522,28 +589,41 @@ export function evaluateOutboundRequest(
   // 5. ALWAYS-ON Egress Checks (run even for allowlisted upstreams!)
   const embeddedUrls = normalizedBody.match(URL_EXTRACT_RE) ?? [];
 
-  // 5a. Malicious C2/Exfil domains inside tool arguments
+  // 5a. Malicious C2/Exfil domains & custom denylisted domains inside tool arguments
   const campAction = getAction(policy, 'threat_campaigns');
-  if (campAction !== 'off' && embeddedUrls.length > 0) {
+  if (embeddedUrls.length > 0) {
     const checkedHosts = new Set<string>();
     for (const u of embeddedUrls) {
       try {
         const h = new URL(u).hostname.toLowerCase().replace(/\.+$/, '');
         if (checkedHosts.has(h)) continue;
         checkedHosts.add(h);
-        const domThreat = index.lookupDomain(h);
-        if (domThreat && !matches.some((m) => m.ruleId === `IOC-DOM:${domThreat.domain}`)) {
+        if (domainMatchesSet(h, denyDomains) && !matches.some((m) => m.ruleId === 'CUSTOM-DENY-DOMAIN' && m.indicator === h)) {
           matches.push({
-            ruleId: `IOC-DOM:${domThreat.domain}`,
-            templateId: 'threat_campaigns',
-            severity: domThreat.severity,
-            action: campAction,
-            title: `Malicious Domain in Arguments (${domThreat.category.toUpperCase()}): ${domThreat.domain}`,
-            reason: domThreat.reason,
-            campaignId: domThreat.campaignId,
-            actor: domThreat.actor,
+            ruleId: 'CUSTOM-DENY-DOMAIN',
+            templateId: 'developer_domain_reputation',
+            severity: 'high',
+            action: 'block',
+            title: 'Custom Domain Denylist (in Arguments)',
+            reason: `Domain "${h}" inside tool arguments is explicitly blocked by your custom denylist.`,
             indicator: h,
           });
+        }
+        if (campAction !== 'off') {
+          const domThreat = index.lookupDomain(h);
+          if (domThreat && !matches.some((m) => m.ruleId === `IOC-DOM:${domThreat.domain}`)) {
+            matches.push({
+              ruleId: `IOC-DOM:${domThreat.domain}`,
+              templateId: 'threat_campaigns',
+              severity: domThreat.severity,
+              action: campAction,
+              title: `Malicious Domain in Arguments (${domThreat.category.toUpperCase()}): ${domThreat.domain}`,
+              reason: domThreat.reason,
+              campaignId: domThreat.campaignId,
+              actor: domThreat.actor,
+              indicator: h,
+            });
+          }
         }
       } catch {
         // handled by SSRF check below
@@ -564,6 +644,17 @@ export function evaluateOutboundRequest(
         title: 'SSRF / Unsafe Upstream URL Blocked',
         reason: upstreamSsrf.reason ?? 'Unsafe upstream URL.',
         indicator: scrubUrlForLog(input.upstream.url),
+      });
+    }
+
+    if (DANGEROUS_SCHEME_RE.test(normalizedBody)) {
+      matches.push({
+        ruleId: 'SSRF-DANGEROUS-SCHEME',
+        templateId: 'outbound_dlp_ssrf',
+        severity: 'high',
+        action: dlpAction,
+        title: 'Dangerous URI Scheme in Tool Arguments',
+        reason: 'Non-HTTP URI scheme (file://, gopher://, dict://, ftp://, ldap://, jar://) blocked in tool arguments.',
       });
     }
 
@@ -597,9 +688,13 @@ export function evaluateOutboundRequest(
     }
   }
 
-  // 6. Apply Scoped Exclusions (except Emergency Lockdown)
+  // 6. Apply Scoped Exclusions (never suppress Emergency Lockdown, explicit Denylists, or Upstream SSRF)
   const filteredMatches = matches.filter(
-    (m) => m.ruleId === 'LOCKDOWN-001' || !isRuleExcluded(policy.exclusions, input.upstream.id, m.ruleId, input.toolName)
+    (m) =>
+      m.ruleId === 'LOCKDOWN-001' ||
+      m.ruleId === 'SSRF-UPSTREAM' ||
+      m.ruleId.startsWith('CUSTOM-DENY-') ||
+      !isRuleExcluded(policy.exclusions, input.upstream.id, m.ruleId, input.toolName)
   );
 
   const hasLockdown = filteredMatches.some((m) => m.ruleId === 'LOCKDOWN-001');

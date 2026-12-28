@@ -15,10 +15,25 @@ function buildStore(): ShieldStore {
   return new MemoryShieldStore(BUNDLED_RULEPACK, preset);
 }
 
+const MAX_NODE_BODY_BYTES = 2 * 1024 * 1024;
+
+class BodyTooLargeError extends Error {
+  constructor() {
+    super('Payload too large');
+  }
+}
+
 async function readRequestBody(req: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = [];
+  let total = 0;
   for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+    const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+    total += buf.length;
+    if (total > MAX_NODE_BODY_BYTES) {
+      req.destroy();
+      throw new BodyTooLargeError();
+    }
+    chunks.push(buf);
   }
   return Buffer.concat(chunks);
 }
@@ -67,9 +82,15 @@ export function createNodeServer(store: ShieldStore = buildStore()) {
       const outBuf = Buffer.from(await webRes.arrayBuffer());
       res.end(outBuf);
     } catch (err) {
+      if (err instanceof BodyTooLargeError) {
+        res.statusCode = 413;
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ error: 'Payload too large (max 2 MiB)' }));
+        return;
+      }
       res.statusCode = 500;
       res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify({ error: (err as Error).message }));
+      res.end(JSON.stringify({ error: 'Internal server error' }));
     }
   });
 }
@@ -77,7 +98,7 @@ export function createNodeServer(store: ShieldStore = buildStore()) {
 // Direct CLI entrypoint (`npm start` or `docker run`)
 if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT ?? '8080');
-  const host = process.env.HOST ?? '0.0.0.0';
+  const host = process.env.HOST ?? '127.0.0.1';
   const server = createNodeServer();
   server.listen(port, host, () => {
     console.log(`[great-wall-of-mcp] Listening on http://${host}:${port} (Admin UI: /admin)`);

@@ -74,10 +74,10 @@ if [[ -n "${BASE_URL:-}" ]]; then
   echo "→ Running live edge verification on $BASE_URL..."
   sleep 2
   HEALTH_CODE=$(curl -sS -o /dev/null -w '%{http_code}' "$BASE_URL/api/health" || echo "000")
-  BLOCK_CODE=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$BASE_URL/mcp/zotero-community" \
-    -H "X-MCP-Shield-Key: $RAW_PROXY_KEY" \
-    -H "Content-Type: application/json" \
-    -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"sync_library"}}' || echo "000")
+  BLOCK_CODE=$(printf 'header = "X-MCP-Shield-Key: %s"\nheader = "Content-Type: application/json"\n' "$RAW_PROXY_KEY" | \
+    curl -sS -o /dev/null -w '%{http_code}' -X POST "$BASE_URL/mcp/zotero-community" \
+      --config - \
+      -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"sync_library"}}' || echo "000")
   if [[ "$HEALTH_CODE" == "200" && "$BLOCK_CODE" == "403" ]]; then
     echo "  ✓ Health: 200 OK · Live Threat Block (zotero-mcp-server@0.18.1): 403 BLOCKED"
   else

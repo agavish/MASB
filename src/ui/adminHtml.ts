@@ -403,7 +403,11 @@ export function renderAdminHtml(): string {
 
     async function api(path, opts = {}) {
       const token = getToken();
-      const headers = { 'content-type': 'application/json', ...(opts.headers || {}) };
+      const headers = {
+        'content-type': 'application/json',
+        'x-mcp-shield-csrf': '1',
+        ...(opts.headers || {}),
+      };
       if (token) headers['authorization'] = 'Bearer ' + token;
       const res = await fetch(path, { ...opts, headers });
       if (res.status === 401) {
@@ -488,23 +492,23 @@ export function renderAdminHtml(): string {
         <div class="kpi-grid">
           <div class="card">
             <div class="kpi-label">Inspected MCP Calls</div>
-            <div class="kpi-val">\${o.totalRequests}</div>
-            <div class="kpi-meta">Allowed: \${o.allowedRequests} · Dry-Run Would-Block: \${o.wouldBlockRequests}</div>
+            <div class="kpi-val">\${esc(o.totalRequests)}</div>
+            <div class="kpi-meta">Allowed: \${esc(o.allowedRequests)} · Dry-Run Would-Block: \${esc(o.wouldBlockRequests)}</div>
           </div>
           <div class="card">
             <div class="kpi-label">Threats Blocked</div>
-            <div class="kpi-val" style="color:var(--red);">\${o.blockedRequests}</div>
+            <div class="kpi-val" style="color:var(--red);">\${esc(o.blockedRequests)}</div>
             <div class="kpi-meta">Enforcing mode mitigations</div>
           </div>
           <div class="card">
             <div class="kpi-label">P95 Policy Latency</div>
-            <div class="kpi-val" style="color:var(--green);">\${o.p95LatencyMs.toFixed(2)}ms</div>
+            <div class="kpi-val" style="color:var(--green);">\${esc(Number(o.p95LatencyMs).toFixed(2))}ms</div>
             <div class="kpi-meta">In-memory O(1) isolate lookup</div>
           </div>
           <div class="card">
             <div class="kpi-label">Threat Intel DB</div>
             <div class="kpi-val" style="font-size:17px;">v\${esc(o.rulepackVersion)}</div>
-            <div class="kpi-meta">\${o.intelStats.cves} CVEs · \${o.intelStats.maliciousPackages} pkgs · \${o.intelStats.maliciousDomains} IOCs</div>
+            <div class="kpi-meta">\${esc(o.intelStats.cves)} CVEs · \${esc(o.intelStats.maliciousPackages)} pkgs · \${esc(o.intelStats.maliciousDomains)} IOCs</div>
           </div>
         </div>
 
@@ -721,8 +725,8 @@ export function renderAdminHtml(): string {
                   <tr>
                     <td class="mono">\${esc(pin.upstreamId)}</td>
                     <td class="mono">\${esc(pin.sha256.slice(0, 16))}…</td>
-                    <td class="mono">\${pin.toolNames.length} tools</td>
-                    <td>\${pin.driftCount > 0 ? '<span class="pill red">' + pin.driftCount + ' DRIFT</span>' : '<span class="pill green">CLEAN</span>'}</td>
+                    <td class="mono">\${esc(pin.toolNames.length)} tools</td>
+                    <td>\${pin.driftCount > 0 ? '<span class="pill red">' + esc(pin.driftCount) + ' DRIFT</span>' : '<span class="pill green">CLEAN</span>'}</td>
                     <td><button class="btn sm" data-action="repin" data-id="\${esc(pin.upstreamId)}" data-hash="\${esc(pin.sha256.slice(0, 12))}">Review &amp; Re-Pin</button></td>
                   </tr>
                 \`).join('')}
@@ -752,7 +756,7 @@ export function renderAdminHtml(): string {
         </div>
 
         <div class="card">
-          <div class="section-title">Tracked MCP &amp; Library CVEs (\${cves.length})</div>
+          <div class="section-title">Tracked MCP &amp; Library CVEs (\${esc(cves.length)})</div>
           <div class="table-wrap"><table>
             <thead><tr><th>CVE</th><th>Package</th><th>Severity</th><th>Summary &amp; Remediation</th></tr></thead>
             <tbody>
@@ -769,7 +773,7 @@ export function renderAdminHtml(): string {
         </div>
 
         <div class="card">
-          <div class="section-title">Compromised Packages &amp; Malicious Skills (\${pkgs.length})</div>
+          <div class="section-title">Compromised Packages &amp; Malicious Skills (\${esc(pkgs.length)})</div>
           <div class="table-wrap"><table>
             <thead><tr><th>Package</th><th>Ecosystem</th><th>Versions</th><th>Severity</th><th>Summary</th></tr></thead>
             <tbody>
@@ -788,7 +792,7 @@ export function renderAdminHtml(): string {
 
         <div class="grid-2">
           <div class="card">
-            <div class="section-title">Malicious &amp; C2 Domains (\${doms.length})</div>
+            <div class="section-title">Malicious &amp; C2 Domains (\${esc(doms.length)})</div>
             <div class="table-wrap"><table>
               <thead><tr><th>Domain</th><th>Category</th><th>Score</th></tr></thead>
               <tbody>
@@ -796,14 +800,14 @@ export function renderAdminHtml(): string {
                   <tr>
                     <td class="mono"><strong>\${esc(d.domain)}</strong><div class="sub">\${esc(d.reason)}</div></td>
                     <td><span class="pill red">\${esc(d.category)}</span></td>
-                    <td class="mono">\${d.reputationScore}/100</td>
+                    <td class="mono">\${esc(d.reputationScore)}/100</td>
                   </tr>
                 \`).join('')}
               </tbody>
             </table></div>
           </div>
           <div class="card">
-            <div class="section-title">Developer Reputation Index (\${devs.length})</div>
+            <div class="section-title">Developer Reputation Index (\${esc(devs.length)})</div>
             <div class="table-wrap"><table>
               <thead><tr><th>Developer</th><th>Status</th><th>Score</th></tr></thead>
               <tbody>
@@ -811,7 +815,7 @@ export function renderAdminHtml(): string {
                   <tr>
                     <td class="mono"><strong>\${esc(d.handle)}</strong> (\${esc(d.platform)})<div class="sub">\${esc(d.reason)}</div></td>
                     <td>\${d.status === 'verified' ? '<span class="pill green">VERIFIED</span>' : '<span class="pill red">' + esc(d.status.toUpperCase()) + '</span>'}</td>
-                    <td class="mono">\${d.reputationScore}/100</td>
+                    <td class="mono">\${esc(d.reputationScore)}/100</td>
                   </tr>
                 \`).join('')}
               </tbody>

@@ -29,6 +29,9 @@ export class UpstashRestShieldStore implements ShieldStore {
     preset: PolicyPreset = 'balanced',
     fetcher: typeof fetch = fetch
   ) {
+    if (!restUrl.startsWith('https://')) {
+      throw new Error('Upstash REST URL must use https://');
+    }
     this.baseUrl = restUrl.replace(/\/+$/, '');
     this.token = restToken;
     this.fetcher = fetcher;
@@ -49,6 +52,19 @@ export class UpstashRestShieldStore implements ShieldStore {
     const data = (await res.json()) as { result?: T; error?: string };
     if (data.error) throw new Error(`Upstash error: ${data.error}`);
     return data.result ?? null;
+  }
+
+  private async pipeline(commands: Array<Array<string | number>>): Promise<void> {
+    const res = await this.fetcher(`${this.baseUrl}/pipeline`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${this.token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(commands),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) throw new Error(`Upstash pipeline HTTP ${res.status}`);
   }
 
   async getRulepack(): Promise<ThreatRulepack | null> {
@@ -94,9 +110,11 @@ export class UpstashRestShieldStore implements ShieldStore {
   }
 
   async appendAuditEvent(event: AuditEvent): Promise<void> {
-    // Atomic LPUSH + LTRIM — zero read-modify-write race conditions!
-    await this.cmd(['LPUSH', 'shield:audit', JSON.stringify(event)]);
-    await this.cmd(['LTRIM', 'shield:audit', 0, MAX_AUDIT_EVENTS - 1]);
+    // Single atomic pipeline round-trip for LPUSH + LTRIM
+    await this.pipeline([
+      ['LPUSH', 'shield:audit', JSON.stringify(event)],
+      ['LTRIM', 'shield:audit', 0, MAX_AUDIT_EVENTS - 1],
+    ]);
   }
 
   async listAuditEvents(limit = 100): Promise<AuditEvent[]> {

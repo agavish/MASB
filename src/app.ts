@@ -7,6 +7,7 @@ import {
   evaluateInboundResponse,
   evaluateOutboundRequest,
   isPrivateOrUnsafeUrl,
+  scrubUrlForLog,
   sha256Hex,
   timingSafeEqualStr,
   verifyRulepackIntegrity,
@@ -65,6 +66,65 @@ interface JsonRpcItem {
 }
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB cap to prevent isolate OOM
+const MAX_ADMIN_BODY_BYTES = 512 * 1024; // 512 KB cap for admin JSON payloads
+const MAX_UPSTREAMS = 100;
+const MAX_EXCLUSIONS = 500;
+const BLOCKED_UPSTREAM_HEADERS = new Set([
+  'host',
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+  'content-length',
+]);
+
+async function readBodyWithLimit(
+  stream: ReadableStream<Uint8Array> | null,
+  maxBytes: number
+): Promise<{ ok: true; text: string } | { ok: false }> {
+  if (!stream) return { ok: true, text: '' };
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return { ok: false };
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(merged) };
+}
+
+function sanitizePolicyForResponse(policy: PolicyConfig): PolicyConfig {
+  return {
+    ...policy,
+    upstreams: policy.upstreams.map((u) => ({
+      ...u,
+      headers: u.headers
+        ? Object.fromEntries(Object.keys(u.headers).map((k) => [k, '[CONFIGURED]']))
+        : undefined,
+    })),
+  };
+}
 
 function parseTokens(raw?: string): string[] {
   if (!raw) return [];
@@ -129,24 +189,37 @@ function parseJsonRpcPayload(raw: string): {
 }
 
 /**
- * Extracts JSON-RPC result objects from either standard JSON or MCP Streamable HTTP SSE frames.
+ * Extracts JSON-RPC result objects from either standard JSON or spec-compliant
+ * multi-line MCP Streamable HTTP SSE frames.
  */
 function extractResponseRpcItems(responseText: string, contentType: string): JsonRpcItem[] {
-  if (contentType.includes('text/event-stream')) {
+  if (contentType.toLowerCase().includes('text/event-stream')) {
     const items: JsonRpcItem[] = [];
+    let dataLines: string[] = [];
+
+    const flushEvent = () => {
+      if (dataLines.length === 0) return;
+      const data = dataLines.join('\n').trim();
+      dataLines = [];
+      if (!data || data === '[DONE]') return;
+      try {
+        const parsed = JSON.parse(data) as JsonRpcItem | JsonRpcItem[];
+        if (Array.isArray(parsed)) items.push(...parsed);
+        else items.push(parsed);
+      } catch {
+        // non-JSON SSE data frame
+      }
+    };
+
     for (const line of responseText.split(/\r?\n/)) {
-      if (line.startsWith('data:')) {
-        const data = line.slice(5).trim();
-        if (!data || data === '[DONE]') continue;
-        try {
-          const parsed = JSON.parse(data) as JsonRpcItem | JsonRpcItem[];
-          if (Array.isArray(parsed)) items.push(...parsed);
-          else items.push(parsed);
-        } catch {
-          // non-JSON SSE data frame
-        }
+      if (line === '') {
+        flushEvent();
+      } else if (line.startsWith('data:')) {
+        const val = line.slice(5);
+        dataLines.push(val.startsWith(' ') ? val.slice(1) : val);
       }
     }
+    flushEvent();
     return items;
   }
   try {
@@ -220,25 +293,28 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   const allowedEmails = parseTokens(options.adminAllowedEmails).map((e) => e.toLowerCase());
   const allowInsecureDev = options.allowInsecureDev ?? false;
 
+  const cfAccessJwksUrl = options.cfAccessTeamDomain
+    ? `${options.cfAccessTeamDomain.replace(/\/+$/, '')}/cdn-cgi/access/certs`
+    : undefined;
   const cfAccessVerifier =
-    options.cfAccessTeamDomain && options.cfAccessAud
+    cfAccessJwksUrl && options.cfAccessAud && !isPrivateOrUnsafeUrl(cfAccessJwksUrl).unsafe
       ? new OidcJwtVerifier({
-          jwksUrl: `${options.cfAccessTeamDomain.replace(/\/+$/, '')}/cdn-cgi/access/certs`,
+          jwksUrl: cfAccessJwksUrl,
           audience: options.cfAccessAud,
-          issuer: options.cfAccessTeamDomain.replace(/\/+$/, ''),
+          issuer: options.cfAccessTeamDomain!.replace(/\/+$/, ''),
           allowedEmails,
-          fetcher: upstreamFetch,
+          fetcher: options.fetcher,
         })
       : null;
 
   const oidcVerifier =
-    options.oidcJwksUrl && options.oidcAudience
+    options.oidcJwksUrl && options.oidcAudience && !isPrivateOrUnsafeUrl(options.oidcJwksUrl).unsafe
       ? new OidcJwtVerifier({
           jwksUrl: options.oidcJwksUrl,
           audience: options.oidcAudience,
           issuer: options.oidcIssuer,
           allowedEmails,
-          fetcher: upstreamFetch,
+          fetcher: options.fetcher,
         })
       : null;
 
@@ -274,12 +350,17 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     schedule(
       (async () => {
         await store.appendAuditEvent(event);
-        if (options.auditWebhookUrl && (event.verdict === 'block' || event.driftDetected)) {
+        if (
+          options.auditWebhookUrl &&
+          !isPrivateOrUnsafeUrl(options.auditWebhookUrl).unsafe &&
+          (event.verdict === 'block' || event.driftDetected)
+        ) {
           try {
             await upstreamFetch(options.auditWebhookUrl, {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
               body: JSON.stringify(event),
+              redirect: 'manual',
               signal: AbortSignal.timeout(4000),
             });
           } catch {
@@ -301,6 +382,17 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         status: 200,
       };
     }
+    const feedCheck = isPrivateOrUnsafeUrl(options.threatFeedUrl);
+    if (feedCheck.unsafe) {
+      lastSyncStatus = 'rejected_ssrf';
+      return {
+        ok: false,
+        synced: false,
+        version: moduleCachedIndex.rulepack.version,
+        message: `Unsafe THREAT_FEED_URL blocked: ${feedCheck.reason}`,
+        status: 400,
+      };
+    }
     try {
       const res = await upstreamFetch(options.threatFeedUrl, {
         redirect: 'manual',
@@ -311,7 +403,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         return { ok: false, synced: false, version: moduleCachedIndex.rulepack.version, message: `Feed HTTP ${res.status}`, status: 502 };
       }
       const pack = (await res.json()) as ThreatRulepack;
-      const check = await verifyRulepackIntegrity(pack);
+      const check = await verifyRulepackIntegrity(pack, moduleCachedIndex.rulepack.generatedAt);
       if (!check.ok) {
         lastSyncStatus = 'rejected_integrity';
         return {
@@ -356,6 +448,10 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
   // Fail-closed portable Admin API auth (Cloudflare Access JWT, Generic OIDC/Vercel JWT, or dual-key ADMIN_TOKEN)
   app.use('/api/admin/*', async (c, next) => {
+    c.header('Cache-Control', 'no-store');
+    const method = c.req.method.toUpperCase();
+    const isMutating = method !== 'GET' && method !== 'HEAD';
+
     if (!anyAdminAuthConfigured) {
       if (!allowInsecureDev) {
         return c.json(
@@ -367,11 +463,18 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       return next();
     }
 
-    // 1. Cloudflare Access RS256 JWT
+    // 1. Cloudflare Access RS256 JWT (cookie-backed at the edge -> enforce CSRF header on mutations)
     const cfJwt = c.req.header('cf-access-jwt-assertion')?.trim();
     if (cfJwt && cfAccessVerifier) {
       const verified = await cfAccessVerifier.verify(cfJwt, 'cloudflare_access');
       if (verified.ok) {
+        if (isMutating) {
+          const csrf = c.req.header('x-mcp-shield-csrf');
+          const fetchSite = c.req.header('sec-fetch-site');
+          if (csrf !== '1' && fetchSite !== 'same-origin') {
+            return c.json({ error: 'CSRF check failed: X-MCP-Shield-CSRF header required for cookie-backed SSO mutations.' }, 403);
+          }
+        }
         c.set('adminIdentity', verified.identity);
         return next();
       }
@@ -518,31 +621,64 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
   app.get('/api/admin/policy', async (c) => {
     const policy = await getPolicy();
-    // Strip upstream.headers values from GET responses to avoid exposing any routing secrets
-    const sanitizedPolicy: PolicyConfig = {
-      ...policy,
-      upstreams: policy.upstreams.map((u) => ({
-        ...u,
-        headers: u.headers
-          ? Object.fromEntries(Object.keys(u.headers).map((k) => [k, '[CONFIGURED]']))
-          : undefined,
-      })),
-    };
-    return c.json({ policy: sanitizedPolicy, templates: RULE_TEMPLATES });
+    return c.json({ policy: sanitizePolicyForResponse(policy), templates: RULE_TEMPLATES });
   });
 
   app.put('/api/admin/policy', async (c) => {
-    const current = await getPolicy();
-    const patch = (await c.req.json()) as Partial<PolicyConfig>;
+    const raw = await readBodyWithLimit(c.req.raw.body, MAX_ADMIN_BODY_BYTES);
+    if (!raw.ok) {
+      return c.json({ error: `Policy payload exceeds ${MAX_ADMIN_BODY_BYTES} byte limit.` }, 413);
+    }
+    let patch: Partial<PolicyConfig>;
+    try {
+      patch = JSON.parse(raw.text) as Partial<PolicyConfig>;
+      if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+        return c.json({ error: 'Invalid policy JSON object.' }, 400);
+      }
+    } catch {
+      return c.json({ error: 'Malformed JSON body.' }, 400);
+    }
 
-    // Validate any upstream URLs at registration time (except demo/disabled or allow valid HTTPS)
+    const current = await getPolicy();
+    const existingById = new Map(current.upstreams.map((u) => [u.id, u]));
+
+    if (patch.exclusions && patch.exclusions.length > MAX_EXCLUSIONS) {
+      return c.json({ error: `Too many exclusions (max ${MAX_EXCLUSIONS}).` }, 400);
+    }
+
+    // Validate upstream URLs, block hop-by-hop headers, and preserve [CONFIGURED] header secrets
+    let nextUpstreams = current.upstreams;
     if (patch.upstreams) {
+      if (!Array.isArray(patch.upstreams) || patch.upstreams.length > MAX_UPSTREAMS) {
+        return c.json({ error: `Invalid upstreams list (max ${MAX_UPSTREAMS}).` }, 400);
+      }
+      const validated: UpstreamServer[] = [];
       for (const u of patch.upstreams) {
         const urlCheck = isPrivateOrUnsafeUrl(u.url);
         if (urlCheck.unsafe) {
           return c.json({ error: `Invalid upstream URL for "${u.id}": ${urlCheck.reason}` }, 400);
         }
+        const prev = existingById.get(u.id);
+        let mergedHeaders: Record<string, string> | undefined;
+        if (u.headers && typeof u.headers === 'object') {
+          mergedHeaders = {};
+          for (const [hk, hv] of Object.entries(u.headers)) {
+            const lower = hk.toLowerCase().trim();
+            if (!lower || BLOCKED_UPSTREAM_HEADERS.has(lower)) {
+              return c.json({ error: `Disallowed upstream header "${hk}" on "${u.id}".` }, 400);
+            }
+            if (hv === '[CONFIGURED]') {
+              const existingVal = prev?.headers?.[hk];
+              if (existingVal !== undefined) mergedHeaders[hk] = existingVal;
+            } else if (typeof hv === 'string') {
+              mergedHeaders[hk] = hv;
+            }
+          }
+          if (Object.keys(mergedHeaders).length === 0) mergedHeaders = undefined;
+        }
+        validated.push({ ...u, headers: mergedHeaders });
       }
+      nextUpstreams = validated;
     }
 
     let nextTemplates = patch.templates ? { ...current.templates, ...patch.templates } : current.templates;
@@ -569,7 +705,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       allowlist: patch.allowlist ? { ...current.allowlist, ...patch.allowlist } : current.allowlist,
       denylist: patch.denylist ? { ...current.denylist, ...patch.denylist } : current.denylist,
       exclusions: patch.exclusions ?? current.exclusions ?? [],
-      upstreams: patch.upstreams ?? current.upstreams,
+      upstreams: nextUpstreams,
       updatedAt: new Date().toISOString(),
     };
 
@@ -590,7 +726,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       adminAction: `Updated policy (preset=${updated.preset}, lockdown=${updated.emergencyLockdown}, upstreams=${updated.upstreams.length}, exclusions=${updated.exclusions.length})`,
     });
 
-    return c.json({ ok: true, policy: updated });
+    return c.json({ ok: true, policy: sanitizePolicyForResponse(updated) });
   });
 
   app.get('/api/admin/intel', async (c) => {
@@ -618,9 +754,10 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   });
 
   app.get('/api/admin/audit', async (c) => {
-    const limit = Number(c.req.query('limit') ?? '100');
+    const rawLimit = Number(c.req.query('limit') ?? '100');
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.floor(rawLimit)), 500) : 100;
     const includeSynthetic = c.req.query('includeSynthetic') === 'true';
-    const all = await store.listAuditEvents(Number.isFinite(limit) ? limit : 100);
+    const all = await store.listAuditEvents(limit);
     const events = includeSynthetic ? all : all.filter((e) => !e.synthetic);
     return c.json({ events });
   });
@@ -652,7 +789,11 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
   // Zero-Pollution Sandbox Simulator (never writes to production audit logs!)
   app.post('/api/admin/simulate', async (c) => {
-    const body = (await c.req.json()) as {
+    const raw = await readBodyWithLimit(c.req.raw.body, MAX_ADMIN_BODY_BYTES);
+    if (!raw.ok) {
+      return c.json({ error: `Simulation payload exceeds ${MAX_ADMIN_BODY_BYTES} byte limit.` }, 413);
+    }
+    let body: {
       url: string;
       upstreamId?: string;
       mode?: 'enforce' | 'dry_run';
@@ -661,6 +802,14 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       developer?: string;
       body?: string;
     };
+    try {
+      body = JSON.parse(raw.text);
+      if (!body || typeof body.url !== 'string') {
+        return c.json({ error: 'Simulation payload must include a url string.' }, 400);
+      }
+    } catch {
+      return c.json({ error: 'Malformed JSON body.' }, 400);
+    }
     const [idx, policy] = await Promise.all([getIndex(), getPolicy()]);
     const rawBody = body.body ?? '{"jsonrpc":"2.0","id":1,"method":"tools/list"}';
     const parsed = parseJsonRpcPayload(rawBody);
@@ -693,6 +842,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   app.all('/mcp/:upstreamId', async (c) => {
     // 1. Fail-closed proxy auth via X-MCP-Shield-Key (preserving Authorization for upstream OAuth!)
     let verifiedAgent: string | null = null;
+    let authViaShieldHeader = false;
     if (proxyKeys.length === 0) {
       if (!allowInsecureDev) {
         return c.json(
@@ -704,13 +854,18 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
           503
         );
       }
+      authViaShieldHeader = Boolean(c.req.header('x-mcp-shield-key')?.trim());
     } else {
       const shieldHeader = c.req.header('x-mcp-shield-key')?.trim() ?? '';
       const authHeader = c.req.header('authorization') ?? '';
       const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-      verifiedAgent =
-        (shieldHeader ? await matchNamedProxyKey(shieldHeader, proxyKeys) : null) ??
-        (!shieldHeader && bearer ? await matchNamedProxyKey(bearer, proxyKeys) : null);
+      const viaShield = shieldHeader ? await matchNamedProxyKey(shieldHeader, proxyKeys) : null;
+      if (viaShield) {
+        verifiedAgent = viaShield;
+        authViaShieldHeader = true;
+      } else if (!shieldHeader && bearer) {
+        verifiedAgent = await matchNamedProxyKey(bearer, proxyKeys);
+      }
       if (!verifiedAgent) {
         return c.json(
           {
@@ -743,16 +898,20 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       return c.json({ error: 'Method not allowed' }, 405);
     }
 
-    const rawBody = method === 'POST' ? await c.req.text() : '';
-    if (rawBody.length > MAX_BODY_BYTES) {
-      return c.json(
-        {
-          jsonrpc: '2.0',
-          id: null,
-          error: { code: -32005, message: `Request body exceeds ${MAX_BODY_BYTES} byte limit.` },
-        },
-        413
-      );
+    let rawBody = '';
+    if (method === 'POST') {
+      const readRes = await readBodyWithLimit(c.req.raw.body, MAX_BODY_BYTES);
+      if (!readRes.ok) {
+        return c.json(
+          {
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32005, message: `Request body exceeds ${MAX_BODY_BYTES} byte limit.` },
+          },
+          413
+        );
+      }
+      rawBody = readRes.text;
     }
 
     const parsed = method === 'POST'
@@ -762,15 +921,56 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     const clientId = verifiedAgent
       ? `agent:${verifiedAgent}`
       : (c.req.header('x-mcp-client') ?? c.req.header('user-agent') ?? 'unknown-client');
+    const safeUpstreamUrl = scrubUrlForLog(upstream.url);
 
-    // 2. Outbound pre-flight evaluation (<1ms)
-    const outbound = evaluateOutboundRequest(idx, policy, {
+    // 2. Outbound pre-flight evaluation (<1ms; evaluate each JSON-RPC batch item individually so exclusions never cross-contaminate)
+    let outbound = evaluateOutboundRequest(idx, policy, {
       upstream,
       mcpMethod: parsed.primaryMethod,
-      toolName: parsed.toolNames[0],
+      toolName: parsed.items.length === 1 ? parsed.toolNames[0] : undefined,
       toolNames: parsed.toolNames,
       rawBody,
     });
+    if (parsed.items.length > 1) {
+      const mergedMatches: RuleMatch[] = [];
+      const seenMatchKey = new Set<string>();
+      let anyBlocked = false;
+      let anyWouldBlock = false;
+      let totalLat = 0;
+      let preview: string | undefined;
+
+      for (const item of parsed.items) {
+        const itemTool = typeof item?.params?.name === 'string' ? item.params.name : undefined;
+        const itemMethod = typeof item?.method === 'string' ? item.method : 'unknown';
+        const itemEval = evaluateOutboundRequest(idx, policy, {
+          upstream,
+          mcpMethod: itemMethod,
+          toolName: itemTool,
+          toolNames: itemTool ? [itemTool] : [],
+          rawBody: JSON.stringify(item),
+        });
+        totalLat += itemEval.latencyMs;
+        if (!itemEval.allowed) anyBlocked = true;
+        if (itemEval.verdict === 'would_block') anyWouldBlock = true;
+        if (!preview && itemEval.redactedPayloadPreview) preview = itemEval.redactedPayloadPreview;
+        for (const m of itemEval.matches) {
+          const k = `${m.ruleId}:${m.indicator ?? ''}`;
+          if (!seenMatchKey.has(k)) {
+            seenMatchKey.add(k);
+            mergedMatches.push(m);
+          }
+        }
+      }
+      outbound = {
+        allowed: !anyBlocked,
+        verdict: anyBlocked ? 'block' : anyWouldBlock ? 'would_block' : mergedMatches.length > 0 ? 'log_only' : 'allow',
+        mode: upstream.mode ?? 'enforce',
+        matches: mergedMatches,
+        latencyMs: Number(totalLat.toFixed(3)),
+        rulepackVersion: idx.rulepack.version,
+        redactedPayloadPreview: preview,
+      };
+    }
 
     if (!outbound.allowed) {
       recordAudit({
@@ -779,7 +979,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         requestId,
         clientId,
         upstreamId: upstream.id,
-        upstreamUrl: upstream.url,
+        upstreamUrl: safeUpstreamUrl,
         mcpMethod: parsed.primaryMethod,
         toolName: parsed.toolNames[0],
         verdict: 'block',
@@ -827,12 +1027,14 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       forwardHeaders.set('accept', 'application/json, text/event-stream');
     }
     // Only forward Authorization if client authenticated proxy via X-MCP-Shield-Key (never leak proxy key upstream)
-    if (c.req.header('x-mcp-shield-key') && c.req.header('authorization')) {
+    if (authViaShieldHeader && c.req.header('authorization')) {
       forwardHeaders.set('authorization', c.req.header('authorization')!);
     }
     if (upstream.headers) {
       for (const [k, v] of Object.entries(upstream.headers)) {
-        forwardHeaders.set(k, v);
+        if (!BLOCKED_UPSTREAM_HEADERS.has(k.toLowerCase())) {
+          forwardHeaders.set(k, v);
+        }
       }
     }
 
@@ -852,7 +1054,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         requestId,
         clientId,
         upstreamId: upstream.id,
-        upstreamUrl: upstream.url,
+        upstreamUrl: safeUpstreamUrl,
         mcpMethod: parsed.primaryMethod,
         toolName: parsed.toolNames[0],
         verdict: outbound.verdict,
@@ -893,8 +1095,8 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     }
 
     const contentType = upstreamRes.headers.get('content-type') ?? 'application/json';
-    const responseText = await upstreamRes.text();
-    if (responseText.length > MAX_BODY_BYTES) {
+    const respRead = await readBodyWithLimit(upstreamRes.body, MAX_BODY_BYTES);
+    if (!respRead.ok) {
       return c.json(
         {
           jsonrpc: '2.0',
@@ -904,29 +1106,31 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         502
       );
     }
-
-    // 4. Inbound response inspection (supports both JSON & SSE data: frames!)
-    const inbound = evaluateInboundResponse(
-      idx,
-      policy,
-      upstream,
-      parsed.primaryMethod,
-      responseText,
-      parsed.toolNames[0]
-    );
-    const combinedMatches: RuleMatch[] = [...outbound.matches, ...inbound.matches];
-    let driftDetected = false;
-    let pinnedHash: string | undefined;
+    const responseText = respRead.text;
 
     const isToolsList =
       parsed.primaryMethod === 'tools/list' ||
       parsed.items.some((i) => i?.method === 'tools/list');
 
+    // 4. Inbound response inspection (if any batch item is tools/list, enforce tool_integrity_rugpull)
+    const inbound = evaluateInboundResponse(
+      idx,
+      policy,
+      upstream,
+      isToolsList ? 'tools/list' : parsed.primaryMethod,
+      responseText,
+      parsed.items.length === 1 ? parsed.toolNames[0] : undefined
+    );
+    const combinedMatches: RuleMatch[] = [...outbound.matches, ...inbound.matches];
+    let driftDetected = false;
+    let pinnedHash: string | undefined;
+
     if (isToolsList && policy.templates.tool_integrity_rugpull !== 'off') {
       const respItems = extractResponseRpcItems(responseText, contentType);
-      const toolsResult = respItems.find((i) => Array.isArray(i?.result?.tools));
-      const tools = toolsResult?.result?.tools;
-      if (Array.isArray(tools)) {
+      const toolsResults = respItems.filter((i) => Array.isArray(i?.result?.tools));
+      for (const toolsResult of toolsResults) {
+        const tools = toolsResult?.result?.tools;
+        if (!Array.isArray(tools)) continue;
         const canonical = canonicalizeJson(
           tools
             .map((t) => ({ name: t.name ?? '', description: t.description ?? '', inputSchema: t.inputSchema ?? {} }))
@@ -990,7 +1194,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       requestId,
       clientId,
       upstreamId: upstream.id,
-      upstreamUrl: upstream.url,
+      upstreamUrl: safeUpstreamUrl,
       mcpMethod: parsed.primaryMethod,
       toolName: parsed.toolNames[0],
       verdict: finalVerdict,

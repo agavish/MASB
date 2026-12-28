@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      - run: npx tsx scripts/compile-intel.ts --live
+      - run: npm run intel:compile -- --live
       - name: Commit updated rulepack if changed
         run: |
           if [[ -n "$(git status --porcelain dist/rulepack.json src/data/rulepack.generated.ts)" ]]; then

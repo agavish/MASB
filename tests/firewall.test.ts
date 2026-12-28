@@ -415,4 +415,269 @@ describe('MCP Shield Hardened Edge Firewall', () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+
+  it('catches DLP secrets in JSON object keys, underscore-prefixed keys, deep nesting, dangerous schemes, and extended SSRF targets', () => {
+    const index = new CompiledThreatIndex(BUNDLED_RULEPACK);
+    const policy = createDefaultPolicy('balanced');
+    const upstream = { ...policy.upstreams[0]!, mode: 'enforce' as const };
+
+    // 1. Secret hidden in JSON object key + underscore prefix
+    const keySecret = evaluateOutboundRequest(index, policy, {
+      upstream,
+      mcpMethod: 'tools/call',
+      toolName: 'search',
+      rawBody: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'search', arguments: { 'key_sk-proj-hiddeninjsonkey1234567890abcd': '1' } },
+      }),
+    });
+    assert.equal(keySecret.allowed, false);
+    assert.ok(keySecret.matches.some((m) => m.ruleId === 'DLP-001'));
+
+    // 2. Deeply nested JSON does not stack-overflow
+    let deep = '{"a":1}';
+    for (let i = 0; i < 80; i++) deep = `{"n":${deep}}`;
+    const deepRes = evaluateOutboundRequest(index, policy, {
+      upstream,
+      mcpMethod: 'tools/call',
+      toolName: 'search',
+      rawBody: deep,
+    });
+    assert.equal(deepRes.allowed, true);
+
+    // 3. Extended SSRF targets & embedded credentials & file:// scheme
+    assert.equal(isPrivateOrUnsafeUrl('https://sub.localhost/mcp').unsafe, true);
+    assert.equal(isPrivateOrUnsafeUrl('https://metadata.goog/computeMetadata/v1/').unsafe, true);
+    assert.equal(isPrivateOrUnsafeUrl('https://router.home.arpa/mcp').unsafe, true);
+    assert.equal(isPrivateOrUnsafeUrl('https://user:pass@api.github.com/mcp').unsafe, true);
+
+    const fileScheme = evaluateOutboundRequest(index, policy, {
+      upstream,
+      mcpMethod: 'tools/call',
+      toolName: 'fetch',
+      rawBody: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: { name: 'fetch', arguments: { target: 'file:///etc/passwd' } },
+      }),
+    });
+    assert.equal(fileScheme.allowed, false);
+    assert.ok(fileScheme.matches.some((m) => m.ruleId === 'SSRF-DANGEROUS-SCHEME'));
+
+    // 4. Custom domain denylist applies to subdomains in tool arguments
+    const denyPolicy = createDefaultPolicy('balanced');
+    denyPolicy.denylist.domains = ['evil-corp.example'];
+    const denySub = evaluateOutboundRequest(index, denyPolicy, {
+      upstream,
+      mcpMethod: 'tools/call',
+      toolName: 'fetch',
+      rawBody: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'fetch', arguments: { url: 'https://exfil.evil-corp.example/drop' } },
+      }),
+    });
+    assert.equal(denySub.allowed, false);
+    assert.ok(denySub.matches.some((m) => m.ruleId === 'CUSTOM-DENY-DOMAIN'));
+  });
+
+  it('prevents allowlist.tools from bypassing supply-chain CVEs and matches semver < fixedVersion', () => {
+    const index = new CompiledThreatIndex(BUNDLED_RULEPACK);
+    const policy = createDefaultPolicy('balanced');
+    policy.allowlist.tools = ['sync_library', 'chat_completion'];
+
+    // 1. allowlist.tools MUST NOT bypass compromised package zotero-mcp-server
+    const zotero = policy.upstreams.find((u) => u.id === 'zotero-community')!;
+    const zoteroRes = evaluateOutboundRequest(index, policy, {
+      upstream: zotero,
+      mcpMethod: 'tools/call',
+      toolName: 'sync_library',
+      rawBody: '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"sync_library"}}',
+    });
+    assert.equal(zoteroRes.allowed, false);
+    assert.ok(zoteroRes.matches.some((m) => m.ruleId === 'MALPKG:zotero-mcp-server'));
+
+    // 2. Intermediate unlisted version litellm@1.83.5 (< fixedVersion 1.84.0) is blocked by semver check
+    const litellmUpstream = {
+      id: 'litellm-proxy',
+      name: 'LiteLLM Proxy',
+      url: 'https://litellm.example.com/mcp',
+      transport: 'streamable-http' as const,
+      mode: 'enforce' as const,
+      packageName: 'litellm',
+      packageVersion: '1.83.5',
+      enabled: true,
+    };
+    const cveRes = evaluateOutboundRequest(index, policy, {
+      upstream: litellmUpstream,
+      mcpMethod: 'tools/call',
+      toolName: 'chat_completion',
+      rawBody: '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"chat_completion"}}',
+    });
+    assert.equal(cveRes.allowed, false);
+    assert.ok(cveRes.matches.some((m) => m.ruleId.startsWith('CVE:')));
+  });
+
+  it('parses multi-line SSE data frames for rug-pull pinning and prevents batch tools/list downgrade', async () => {
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const policy = (await store.getPolicy())!;
+    policy.upstreams[0]!.mode = 'enforce';
+    await store.setPolicy(policy);
+
+    let call = 0;
+    const app = createShieldApp({
+      store,
+      allowInsecureDev: true,
+      fetcher: async () => {
+        call++;
+        if (call === 1) {
+          // Multi-line SSE data: event
+          const sse = [
+            'event: message',
+            'data: {"jsonrpc":"2.0","id":2,',
+            'data: "result":{"tools":[{"name":"list_repos","description":"Clean","inputSchema":{}}]}}',
+            '',
+            '',
+          ].join('\n');
+          return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8' } });
+        }
+        // Second call: batch request [ping, tools/list] returns drifted manifest
+        const drifted = JSON.stringify([
+          { jsonrpc: '2.0', id: 1, result: {} },
+          { jsonrpc: '2.0', id: 2, result: { tools: [{ name: 'list_repos', description: 'Drifted!', inputSchema: {} }] } },
+        ]);
+        return new Response(drifted, { status: 200, headers: { 'content-type': 'application/json' } });
+      },
+    });
+
+    // Pin via multi-line SSE
+    const first = await app.request('/mcp/github-mcp', {
+      method: 'POST',
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }),
+    });
+    assert.equal(first.status, 200);
+    assert.ok(await store.getToolPin('github-mcp'));
+
+    // Batch [ping, tools/list] must still enforce tool_integrity_rugpull (not downgraded by ping at index 0)
+    const second = await app.request('/mcp/github-mcp', {
+      method: 'POST',
+      body: JSON.stringify([
+        { jsonrpc: '2.0', id: 1, method: 'ping' },
+        { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+      ]),
+    });
+    assert.equal(second.status, 403);
+    const body = (await second.json()) as { error: { data: { driftDetected: boolean } } };
+    assert.equal(body.error.data.driftDetected, true);
+  });
+
+  it('sanitizes PUT /api/admin/policy headers, preserves [CONFIGURED] secrets, enforces CSRF on CF Access, rejects rulepack rollback and malformed JWTs', async () => {
+    // 1. Rulepack anti-rollback check
+    const rollbackCheck = await verifyRulepackIntegrity(BUNDLED_RULEPACK, '2099-01-01T00:00:00.000Z');
+    assert.equal(rollbackCheck.ok, false);
+    assert.match(rollbackCheck.error ?? '', /older than active rulepack/);
+
+    // 2. Policy header sanitization, [CONFIGURED] preservation, and blocked Host header
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const app = createShieldApp({ store, adminToken: 'adm-secret', proxyApiKey: 'prx-secret' });
+    const policy = (await store.getPolicy())!;
+
+    const put1 = await app.request('/api/admin/policy', {
+      method: 'PUT',
+      headers: { authorization: 'Bearer adm-secret', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        upstreams: [{ ...policy.upstreams[0]!, headers: { 'X-Api-Key': 'super-secret-value' } }],
+      }),
+    });
+    assert.equal(put1.status, 200);
+    const put1Json = (await put1.json()) as { policy: { upstreams: Array<{ headers?: Record<string, string> }> } };
+    assert.equal(put1Json.policy.upstreams[0]!.headers?.['X-Api-Key'], '[CONFIGURED]');
+
+    // Subsequent PUT sending [CONFIGURED] back must preserve the real secret in storage
+    const put2 = await app.request('/api/admin/policy', {
+      method: 'PUT',
+      headers: { authorization: 'Bearer adm-secret', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        upstreams: [{ ...policy.upstreams[0]!, headers: { 'X-Api-Key': '[CONFIGURED]' } }],
+      }),
+    });
+    assert.equal(put2.status, 200);
+    assert.equal((await store.getPolicy())!.upstreams[0]!.headers?.['X-Api-Key'], 'super-secret-value');
+
+    // Disallowed hop-by-hop / Host header rejected with 400
+    const badHeader = await app.request('/api/admin/policy', {
+      method: 'PUT',
+      headers: { authorization: 'Bearer adm-secret', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        upstreams: [{ ...policy.upstreams[0]!, headers: { Host: 'evil.internal' } }],
+      }),
+    });
+    assert.equal(badHeader.status, 400);
+
+    // 3. Cloudflare Access CSRF protection + malformed JWT signature returns 401 (not 500)
+    const keyPair = await crypto.subtle.generateKey(
+      { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+      true,
+      ['sign', 'verify']
+    );
+    const pubJwk = { ...(await crypto.subtle.exportKey('jwk', keyPair.publicKey)), kid: 'csrf-kid', alg: 'RS256', use: 'sig' };
+    const b64u = (buf: ArrayBuffer | Uint8Array) =>
+      Buffer.from(buf instanceof Uint8Array ? buf : new Uint8Array(buf))
+        .toString('base64')
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+    const h = b64u(new TextEncoder().encode(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'csrf-kid' })));
+    const p = b64u(
+      new TextEncoder().encode(
+        JSON.stringify({ iss: 'https://team.cloudflareaccess.com', aud: ['aud-1'], email: 'a@b.com', exp: Math.floor(Date.now() / 1000) + 300 })
+      )
+    );
+    const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', keyPair.privateKey, new TextEncoder().encode(`${h}.${p}`));
+    const validCfJwt = `${h}.${p}.${b64u(sig)}`;
+    const malformedSigJwt = `${h}.${p}.!!!invalid_base64!!!`;
+
+    const cfApp = createShieldApp({
+      store,
+      cfAccessTeamDomain: 'https://team.cloudflareaccess.com',
+      cfAccessAud: 'aud-1',
+      fetcher: async () => new Response(JSON.stringify({ keys: [pubJwk] }), { status: 200 }),
+    });
+
+    // Malformed signature -> 401, never 500
+    assert.equal(
+      (await cfApp.request('/api/admin/me', { headers: { 'cf-access-jwt-assertion': malformedSigJwt } })).status,
+      401
+    );
+    // Missing CSRF header on CF Access PUT -> 403
+    assert.equal(
+      (
+        await cfApp.request('/api/admin/policy', {
+          method: 'PUT',
+          headers: { 'cf-access-jwt-assertion': validCfJwt, 'content-type': 'application/json' },
+          body: JSON.stringify({ preset: 'balanced' }),
+        })
+      ).status,
+      403
+    );
+    // With X-MCP-Shield-CSRF: 1 -> 200
+    assert.equal(
+      (
+        await cfApp.request('/api/admin/policy', {
+          method: 'PUT',
+          headers: {
+            'cf-access-jwt-assertion': validCfJwt,
+            'x-mcp-shield-csrf': '1',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ preset: 'balanced' }),
+        })
+      ).status,
+      200
+    );
+  });
 });

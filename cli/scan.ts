@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { BUNDLED_RULEPACK } from '../src/data/rulepack.generated.ts';
@@ -10,6 +10,18 @@ import {
   scrubUrlForLog,
 } from '../src/engine/index.ts';
 import type { Severity } from '../src/types.ts';
+
+const MAX_SCAN_FILE_BYTES = 2 * 1024 * 1024;
+
+function safeReadRegularFile(file: string): string | null {
+  try {
+    const st = lstatSync(file);
+    if (st.isSymbolicLink() || !st.isFile() || st.size > MAX_SCAN_FILE_BYTES) return null;
+    return readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+}
 
 export interface ScanFinding {
   file: string;
@@ -90,10 +102,11 @@ function walkSkillFiles(dir: string, out: string[], depth = 0): void {
     if (name === 'node_modules' || name === '.git') continue;
     const full = join(dir, name);
     try {
-      const st = statSync(full);
+      const st = lstatSync(full);
+      if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) {
         walkSkillFiles(full, out, depth + 1);
-      } else if (name.toUpperCase() === 'SKILL.MD') {
+      } else if (st.isFile() && name.toUpperCase() === 'SKILL.MD') {
         out.push(full);
       }
     } catch {
@@ -114,7 +127,8 @@ export function scanTargets(explicitPaths: string[] = []): ScanReport {
     for (const raw of explicitPaths) {
       const full = resolve(cwd, raw);
       if (!existsSync(full)) continue;
-      const st = statSync(full);
+      const st = lstatSync(full);
+      if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) {
         const foundSkills: string[] = [];
         walkSkillFiles(full, foundSkills);
@@ -123,9 +137,9 @@ export function scanTargets(explicitPaths: string[] = []): ScanReport {
           const p = join(full, cand);
           if (existsSync(p)) mcpFiles.add(p);
         }
-      } else if (basename(full).toUpperCase() === 'SKILL.MD') {
+      } else if (st.isFile() && basename(full).toUpperCase() === 'SKILL.MD') {
         skillFiles.add(full);
-      } else if (full.endsWith('.json')) {
+      } else if (st.isFile() && full.endsWith('.json')) {
         mcpFiles.add(full);
       }
     }
@@ -146,12 +160,8 @@ export function scanTargets(explicitPaths: string[] = []): ScanReport {
 
   // 1. Audit MCP JSON configs
   for (const file of mcpFiles) {
-    let raw: string;
-    try {
-      raw = readFileSync(file, 'utf8');
-    } catch {
-      continue;
-    }
+    const raw = safeReadRegularFile(file);
+    if (raw === null) continue;
     let parsed: { mcpServers?: Record<string, McpServerEntry>; servers?: Record<string, McpServerEntry> };
     try {
       parsed = JSON.parse(raw) as typeof parsed;
@@ -249,12 +259,8 @@ export function scanTargets(explicitPaths: string[] = []): ScanReport {
 
   // 2. Audit SKILL.md files for prompt injection & exfil directives
   for (const file of skillFiles) {
-    let content: string;
-    try {
-      content = readFileSync(file, 'utf8');
-    } catch {
-      continue;
-    }
+    const content = safeReadRegularFile(file);
+    if (content === null) continue;
     skillsChecked++;
     const normalized = normalizeForInspection(content);
     for (const sig of index.poisoningRegexes) {

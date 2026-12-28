@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
-  "version": "2026.12.28-0132",
-  "generatedAt": "2026-12-28T01:32:21.472Z",
+  "version": "2026.12.28-0715",
+  "generatedAt": "2026-12-28T07:15:38.613Z",
   "sources": [
     "OSV.dev (Open Source Vulnerabilities)",
     "CISA KEV (Known Exploited Vulnerabilities)",
@@ -389,7 +389,7 @@
     {
       "id": "DLP-001",
       "name": "OpenAI / Anthropic API Key",
-      "pattern": "\\b(sk-(?:proj-|ant-api\\d{2}-)?[A-Za-z0-9_-]{20,})\\b",
+      "pattern": "(?<![A-Za-z0-9])(sk-(?:proj-|ant-api\\d{2}-)?[A-Za-z0-9_-]{20,})",
       "flags": "",
       "severity": "critical",
       "reason": "LLM API key detected in outbound MCP tool arguments."
@@ -397,7 +397,7 @@
     {
       "id": "DLP-002",
       "name": "GitHub Personal Access Token",
-      "pattern": "\\b(gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{30,})\\b",
+      "pattern": "(?<![A-Za-z0-9])(gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{30,})",
       "flags": "",
       "severity": "critical",
       "reason": "GitHub token detected in outbound MCP tool arguments."
@@ -405,7 +405,7 @@
     {
       "id": "DLP-003",
       "name": "AWS Access Key ID",
-      "pattern": "\\b(AKIA[0-9A-Z]{16})\\b",
+      "pattern": "(?<![A-Za-z0-9])(AKIA[0-9A-Z]{16})(?![A-Za-z0-9])",
       "flags": "",
       "severity": "critical",
       "reason": "AWS Access Key ID detected in outbound MCP tool arguments."
@@ -413,7 +413,7 @@
     {
       "id": "DLP-004",
       "name": "PEM Private Key Block",
-      "pattern": "-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
+      "pattern": "-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----",
       "flags": "",
       "severity": "critical",
       "reason": "Private key material detected in outbound MCP tool arguments."
@@ -421,7 +421,7 @@
     {
       "id": "DLP-005",
       "name": "Cloudflare / Stripe Live Secret",
-      "pattern": "\\b(sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,})\\b",
+      "pattern": "(?<![A-Za-z0-9])(sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,})",
       "flags": "",
       "severity": "critical",
       "reason": "Live payment/provider secret key detected in outbound MCP tool arguments."
@@ -429,11 +429,11 @@
     {
       "id": "DLP-006",
       "name": "JWT / OAuth Bearer Token",
-      "pattern": "\\beyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\b",
+      "pattern": "(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}",
       "flags": "",
       "severity": "high",
       "reason": "Signed JWT / OAuth bearer token detected in outbound MCP tool arguments."
     }
   ],
-  "sha256": "8a68aa4580bbcf5a20298d7bb2d5e1d5d0f367efcc246811fcd4c66d8d2dcbde"
+  "sha256": "dc58c404716951af9c385fa59d00a89a5ced9b13793ef9d6288e08958c2bf82d"
 }

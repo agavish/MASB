@@ -1,6 +1,6 @@
 import { createShieldApp } from '../app.ts';
 import { BUNDLED_RULEPACK } from '../data/rulepack.generated.ts';
-import { verifyRulepackIntegrity } from '../engine/index.ts';
+import { isPrivateOrUnsafeUrl, verifyRulepackIntegrity } from '../engine/index.ts';
 import { CloudflareKVShieldStore, MemoryShieldStore, type KVLike } from '../storage/store.ts';
 import type { PolicyPreset, ThreatRulepack } from '../types.ts';
 
@@ -30,6 +30,16 @@ function buildStore(env: CloudflareEnv) {
 
 export default {
   async fetch(request: Request, env: CloudflareEnv, ctx: ExecutionContext): Promise<Response> {
+    // Fail closed if persistent SHIELD_KV binding is missing in production
+    if (!env.SHIELD_KV && env.ALLOW_INSECURE_DEV !== 'true') {
+      return new Response(
+        JSON.stringify({
+          error: 'Storage not configured: bind SHIELD_KV in wrangler.jsonc (or set ALLOW_INSECURE_DEV=true for local dev).',
+        }),
+        { status: 503, headers: { 'content-type': 'application/json' } }
+      );
+    }
+
     // Bind env.SHIELD_KV and ctx.waitUntil fresh per request (Cloudflare Workers I/O isolation rule).
     // The heavy O(1) CompiledThreatIndex stays cached at module scope in src/app.ts!
     const app = createShieldApp({
@@ -52,7 +62,8 @@ export default {
   },
 
   async scheduled(_event: ScheduledEvent, env: CloudflareEnv, ctx: ExecutionContext): Promise<void> {
-    if (!env.THREAT_FEED_URL) return;
+    if (!env.THREAT_FEED_URL || !env.SHIELD_KV) return;
+    if (isPrivateOrUnsafeUrl(env.THREAT_FEED_URL).unsafe) return;
     const store = buildStore(env);
     ctx.waitUntil(
       (async () => {
@@ -62,7 +73,8 @@ export default {
         });
         if (!res.ok) return;
         const pack = (await res.json()) as ThreatRulepack;
-        const check = await verifyRulepackIntegrity(pack);
+        const existing = await store.getRulepack();
+        const check = await verifyRulepackIntegrity(pack, existing?.generatedAt);
         if (check.ok) {
           await store.setRulepack(pack);
         }

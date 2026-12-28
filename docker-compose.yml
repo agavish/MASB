@@ -2,13 +2,18 @@ services:
   great-wall-of-mcp:
     build: .
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       - PORT=8080
       - SHIELD_PRESET=balanced
-      - ADMIN_TOKEN=${ADMIN_TOKEN:-change-me-admin-token}
-      - PROXY_API_KEY=${PROXY_API_KEY:-dev-agent:change-me-proxy-key}
+      - ADMIN_TOKEN=${ADMIN_TOKEN:?ADMIN_TOKEN must be set}
+      - PROXY_API_KEY=${PROXY_API_KEY:?PROXY_API_KEY must be set}
       # Optional: connect Upstash/Redis for multi-instance persistence
       # - UPSTASH_REDIS_REST_URL=
       # - UPSTASH_REDIS_REST_TOKEN=
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped

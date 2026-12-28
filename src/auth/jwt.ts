@@ -56,26 +56,57 @@ function decodeJwtPart<T>(b64url: string): T | null {
   }
 }
 
+interface JwksCacheEntry {
+  keys: Map<string, CryptoKey>;
+  fetchedAtMs: number;
+  lastMissRefreshMs: number;
+}
+
+const JWKS_TTL_MS = 10 * 60_000;
+const JWKS_MISS_COOLDOWN_MS = 60_000;
+
+// Module-scope cache (pure JS CryptoKey map — safe across Cloudflare Workers requests)
+const moduleJwksCache = new Map<string, JwksCacheEntry>();
+
 /**
  * Pure Web Standards RS256 JWKS verifier (works identically on Cloudflare Workers & Vercel Edge).
- * Caches imported CryptoKeys in-isolate for 10 minutes to keep admin auth sub-millisecond.
+ * Caches imported CryptoKeys in-isolate for 10 minutes with a 60s unknown-kid refetch cooldown.
  */
 export class OidcJwtVerifier {
   private readonly config: OidcVerifierConfig;
   private readonly fetcher: typeof fetch;
-  private cachedKeys = new Map<string, CryptoKey>();
-  private cachedAtMs = 0;
+  private readonly useModuleCache: boolean;
+  private instanceCache: JwksCacheEntry | null = null;
 
   constructor(config: OidcVerifierConfig) {
     this.config = config;
     this.fetcher = config.fetcher ?? fetch;
+    this.useModuleCache = !config.fetcher;
+  }
+
+  private getCache(): JwksCacheEntry | null {
+    return this.useModuleCache ? (moduleJwksCache.get(this.config.jwksUrl) ?? null) : this.instanceCache;
+  }
+
+  private setCache(entry: JwksCacheEntry): void {
+    if (this.useModuleCache) {
+      moduleJwksCache.set(this.config.jwksUrl, entry);
+    } else {
+      this.instanceCache = entry;
+    }
   }
 
   private async getPublicKey(kid?: string): Promise<CryptoKey | null> {
     const now = Date.now();
-    if (this.cachedKeys.size > 0 && now - this.cachedAtMs < 10 * 60_000) {
-      if (kid && this.cachedKeys.has(kid)) return this.cachedKeys.get(kid)!;
-      if (!kid) return this.cachedKeys.values().next().value ?? null;
+    const cached = this.getCache();
+
+    if (cached && cached.keys.size > 0 && now - cached.fetchedAtMs < JWKS_TTL_MS) {
+      if (kid && cached.keys.has(kid)) return cached.keys.get(kid)!;
+      if (!kid) return cached.keys.values().next().value ?? null;
+      // Unknown kid: rate-limit upstream JWKS refetches to prevent outbound amplification DoS
+      if (now - cached.lastMissRefreshMs < JWKS_MISS_COOLDOWN_MS) {
+        return null;
+      }
     }
 
     const res = await this.fetcher(this.config.jwksUrl, {
@@ -88,6 +119,8 @@ export class OidcJwtVerifier {
 
     for (const key of jwks.keys ?? []) {
       if (key.kty !== 'RSA') continue;
+      if (key.use !== undefined && key.use !== 'sig') continue;
+      if (key.alg !== undefined && key.alg !== 'RS256') continue;
       try {
         const imported = await crypto.subtle.importKey(
           'jwk',
@@ -102,10 +135,14 @@ export class OidcJwtVerifier {
       }
     }
 
-    this.cachedKeys = next;
-    this.cachedAtMs = now;
-    if (kid) return this.cachedKeys.get(kid) ?? null;
-    return this.cachedKeys.values().next().value ?? null;
+    const entry: JwksCacheEntry = {
+      keys: next,
+      fetchedAtMs: now,
+      lastMissRefreshMs: kid && !next.has(kid) ? now : (cached?.lastMissRefreshMs ?? 0),
+    };
+    this.setCache(entry);
+    if (kid) return next.get(kid) ?? null;
+    return next.values().next().value ?? null;
   }
 
   async verify(
@@ -140,7 +177,12 @@ export class OidcJwtVerifier {
     const pubKey = await this.getPublicKey(header.kid);
     if (!pubKey) return { ok: false, error: 'Matching JWKS signing key not found' };
 
-    const sigBytes = base64UrlToUint8Array(sPart);
+    let sigBytes: Uint8Array;
+    try {
+      sigBytes = base64UrlToUint8Array(sPart);
+    } catch {
+      return { ok: false, error: 'Malformed JWT signature' };
+    }
     const dataBytes = new TextEncoder().encode(`${hPart}.${pPart}`);
     const valid = await crypto.subtle.verify(
       'RSASSA-PKCS1-v1_5',
