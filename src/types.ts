@@ -30,11 +30,21 @@ export interface CampaignRecord {
 }
 export interface SignatureRule { id: string; name: string; pattern: string; flags?: string; severity: Severity; reason: string }
 
+export interface FeedHealthRecord {
+  status: 'ok' | 'degraded' | 'stale';
+  lastSuccessAt?: string;
+  lastAttemptAt: string;
+  consecutiveFailures: number;
+  indicatorCount: number;
+  error?: string;
+}
+
 export interface ThreatRulepack {
   schemaVersion: '1.0'; version: string; generatedAt: string; sha256: string; sources: string[];
   stats: { cves: number; maliciousPackages: number; maliciousDomains: number; riskyDevelopers: number; campaigns: number; poisoningSignatures: number; dlpPatterns: number };
   cves: CveRecord[]; maliciousPackages: MaliciousPackageRecord[]; maliciousDomains: DomainThreatRecord[];
   riskyDevelopers: DeveloperReputationRecord[]; campaigns: CampaignRecord[]; poisoningSignatures: SignatureRule[]; dlpPatterns: SignatureRule[];
+  feedHealth?: Record<string, FeedHealthRecord>;
 }
 
 export interface UpstreamServer {
@@ -63,9 +73,15 @@ export interface PolicyConfig {
   denylist: { domains: string[]; packages: string[]; developers: string[]; tools: string[] };
   exclusions: ScopedExclusion[]; upstreams: UpstreamServer[]; updatedAt: string;
 }
+export interface McpTaxonomyTag {
+  owaspMcpId: 'MCP01' | 'MCP02' | 'MCP03' | 'MCP04' | 'MCP05' | 'MCP06' | 'MCP07' | 'MCP08' | 'MCP09' | 'MCP10';
+  weaknessTag: string;
+  cweId?: string;
+}
 export interface RuleMatch {
   ruleId: string; templateId: TemplateId; severity: Severity; action: RuleAction; title: string; reason: string;
   remediation?: string; cveId?: string; campaignId?: string; actor?: string; indicator?: string; referenceUrl?: string;
+  taxonomy?: McpTaxonomyTag;
 }
 export interface EvaluationResult {
   allowed: boolean; verdict: 'allow' | 'block' | 'would_block' | 'log_only'; mode: UpstreamMode;

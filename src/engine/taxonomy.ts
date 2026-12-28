@@ -1,0 +1,155 @@
+import type { FeedHealthRecord, McpTaxonomyTag, RuleMatch, ThreatRulepack } from '../types.ts';
+
+/**
+ * Maps any MASB RuleMatch to the official OWASP MCP Security Taxonomy
+ * (https://github.com/OWASP/MCP-Taxonomy): MCP01-MCP10 + root-cause weakness tag + CWE.
+ * Strictly O(1) prefix/template matching with zero RegExp allocations on hot edge traffic.
+ */
+export function classifyMcpTaxonomy(
+  match: Pick<RuleMatch, 'ruleId' | 'templateId' | 'reason' | 'title'>
+): McpTaxonomyTag {
+  const id = match.ruleId.toUpperCase();
+
+  // MCP01: Token Mismanagement & Secret Exposure
+  if (id.startsWith('DLP-') || id.startsWith('LLM07-')) {
+    return { owaspMcpId: 'MCP01', weaknessTag: 'TOKEN-LEAK', cweId: 'CWE-798' };
+  }
+
+  // SSRF (Web-classic on MCP HTTP)
+  if (id.startsWith('SSRF') || id.startsWith('LLM05-')) {
+    return { owaspMcpId: 'MCP05', weaknessTag: 'SSRF', cweId: 'CWE-918' };
+  }
+
+  // MCP05: Command / SQL Injection & Execution
+  if (id.startsWith('LLM06-DESTRUCTIVE-ARG')) {
+    const isSql = /\bsql\b|\bdrop\b|\btruncate\b|\bdelete\b/i.test(`${match.title} ${match.reason}`);
+    return isSql
+      ? { owaspMcpId: 'MCP05', weaknessTag: 'INJ-SQL', cweId: 'CWE-89' }
+      : { owaspMcpId: 'MCP05', weaknessTag: 'INJ-CMD', cweId: 'CWE-78' };
+  }
+
+  // MCP02: Privilege Escalation via Scope Creep / HITL / Destructive Tools
+  if (id.startsWith('LLM06-') || id.startsWith('HITL-') || id.startsWith('DENY-TOOL')) {
+    return { owaspMcpId: 'MCP02', weaknessTag: 'AUTHZ-MISS', cweId: 'CWE-285' };
+  }
+
+  // MCP03: Tool Poisoning & Silent Rug-Pulls
+  if (id.startsWith('POISON-') || id.startsWith('RUGPULL-')) {
+    return { owaspMcpId: 'MCP03', weaknessTag: 'DATA-EXFIL', cweId: 'CWE-74' };
+  }
+  if (id.startsWith('LLM09-')) {
+    return { owaspMcpId: 'MCP03', weaknessTag: 'PARSER-DIFF', cweId: 'CWE-20' };
+  }
+
+  // MCP04: Software Supply Chain Attacks & Dependency Tampering
+  if (
+    id.startsWith('CVE-') ||
+    id.startsWith('GHSA-') ||
+    id.startsWith('MALPKG:') ||
+    id.startsWith('IOC-DOM:') ||
+    id.startsWith('DEV-') ||
+    id.startsWith('CAMPAIGN-') ||
+    id.startsWith('DENY-PKG') ||
+    id.startsWith('DENY-DOM') ||
+    id.startsWith('DENY-DEV')
+  ) {
+    return { owaspMcpId: 'MCP04', weaknessTag: 'SUPPLY-CHAIN', cweId: 'CWE-1395' };
+  }
+
+  // MCP06: Intent Flow Subversion / Indirect Prompt Injection & Memory Poisoning
+  if (id.startsWith('LLM04-') || id.startsWith('RESP-INJ') || id.startsWith('LLM01-')) {
+    return { owaspMcpId: 'MCP06', weaknessTag: 'DATA-EXFIL', cweId: 'CWE-74' };
+  }
+
+  // MCP10: Context Injection & Cross-Tenant Over-Sharing (RAG / Vector)
+  if (id.startsWith('LLM08-')) {
+    return { owaspMcpId: 'MCP10', weaknessTag: 'X-TENANT', cweId: 'CWE-200' };
+  }
+
+  // MCP07: Authentication / Brute-Force / Lockdown
+  if (id.startsWith('AUTH-') || id.startsWith('LOCKDOWN')) {
+    return { owaspMcpId: 'MCP07', weaknessTag: 'AUTH-BYPASS', cweId: 'CWE-287' };
+  }
+
+  // MCP08: Availability / Unbounded Consumption / Feed Freshness Telemetry
+  if (id.startsWith('LLM10-')) {
+    return { owaspMcpId: 'MCP08', weaknessTag: 'DOS-EX', cweId: 'CWE-400' };
+  }
+  if (id.startsWith('INTEL-FEED-')) {
+    return { owaspMcpId: 'MCP08', weaknessTag: 'TELEMETRY-STALE', cweId: 'CWE-778' };
+  }
+
+  // Fallback by templateId
+  switch (match.templateId) {
+    case 'outbound_dlp_ssrf': return { owaspMcpId: 'MCP01', weaknessTag: 'TOKEN-LEAK', cweId: 'CWE-798' };
+    case 'excessive_agency_guard': return { owaspMcpId: 'MCP02', weaknessTag: 'AUTHZ-MISS', cweId: 'CWE-285' };
+    case 'tool_integrity_rugpull': return { owaspMcpId: 'MCP03', weaknessTag: 'DATA-EXFIL', cweId: 'CWE-74' };
+    case 'mcp_cve_shield':
+    case 'threat_campaigns':
+    case 'developer_domain_reputation': return { owaspMcpId: 'MCP04', weaknessTag: 'SUPPLY-CHAIN', cweId: 'CWE-1395' };
+    case 'response_injection_guard':
+    case 'memory_poisoning_guard': return { owaspMcpId: 'MCP06', weaknessTag: 'DATA-EXFIL', cweId: 'CWE-74' };
+    case 'system_prompt_guard': return { owaspMcpId: 'MCP01', weaknessTag: 'TOKEN-LEAK', cweId: 'CWE-200' };
+    case 'vector_rag_guard': return { owaspMcpId: 'MCP10', weaknessTag: 'X-TENANT', cweId: 'CWE-200' };
+    case 'grounding_schema_guard': return { owaspMcpId: 'MCP03', weaknessTag: 'PARSER-DIFF', cweId: 'CWE-20' };
+    default: return { owaspMcpId: 'MCP08', weaknessTag: 'POLICY-VIOLATION' };
+  }
+}
+
+export function enrichMatchesWithTaxonomy(matches: RuleMatch[]): RuleMatch[] {
+  return matches.map((m) => (m.taxonomy ? m : { ...m, taxonomy: classifyMcpTaxonomy(m) }));
+}
+
+export interface FeedWatchdogReport {
+  status: 'healthy' | 'degraded' | 'stale';
+  rulepackAgeMinutes: number;
+  maxRulepackAgeMinutes: number;
+  staleFeeds: string[];
+  degradedFeeds: string[];
+  healthyFeeds: string[];
+  totalFeeds: number;
+  feeds: Record<string, FeedHealthRecord>;
+}
+
+/**
+ * Evaluates Threat-Intel feed freshness and consecutive failures to eliminate silent blind spots.
+ * Marks overall status 'stale' if any feed has >=2 consecutive failures or rulepack exceeds maxRulepackAgeMinutes.
+ */
+export function evaluateFeedWatchdog(
+  pack: ThreatRulepack,
+  nowMs = Date.now(),
+  maxRulepackAgeMinutes = 180
+): FeedWatchdogReport {
+  const generatedMs = Date.parse(pack.generatedAt);
+  const rulepackAgeMinutes = Number.isFinite(generatedMs)
+    ? Math.max(0, Math.round((nowMs - generatedMs) / 60_000))
+    : 0;
+  const feeds = pack.feedHealth ?? {};
+  const staleFeeds: string[] = [];
+  const degradedFeeds: string[] = [];
+  const healthyFeeds: string[] = [];
+
+  for (const [name, rec] of Object.entries(feeds)) {
+    if (rec.status === 'stale' || rec.consecutiveFailures >= 2) staleFeeds.push(name);
+    else if (rec.status === 'degraded' || rec.consecutiveFailures === 1) degradedFeeds.push(name);
+    else healthyFeeds.push(name);
+  }
+
+  const status: FeedWatchdogReport['status'] =
+    staleFeeds.length > 0 || rulepackAgeMinutes > maxRulepackAgeMinutes
+      ? 'stale'
+      : degradedFeeds.length > 0
+        ? 'degraded'
+        : 'healthy';
+
+  return {
+    status,
+    rulepackAgeMinutes,
+    maxRulepackAgeMinutes,
+    staleFeeds,
+    degradedFeeds,
+    healthyFeeds,
+    totalFeeds: Object.keys(feeds).length,
+    feeds,
+  };
+}

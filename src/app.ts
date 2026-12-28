@@ -3,7 +3,7 @@ import { OidcJwtVerifier, type VerifiedAdminIdentity } from './auth/jwt.ts';
 import { mountScimRoutes, resolveScimAccess } from './auth/scim.ts';
 import { clearOAuthStateCookie, clearSessionCookie, createOAuthStateCookie, createSessionCookie, pkceChallengeS256, refreshSessionCookie, verifyOAuthStateCookie, verifySessionCookieDetail, type OAuthProviderKey } from './auth/session.ts';
 import { BUNDLED_RULEPACK } from './data/rulepack.generated.ts';
-import { canonicalizeJson, CompiledThreatIndex, detectPromptLeakage, evaluateInboundResponse, evaluateOutboundRequest, isPrivateOrUnsafeUrl, normalizeForInspection, rankAllUpstreams, scrubUrlForLog, sha256Hex, timingSafeEqualStr, verifyRulepackIntegrity } from './engine/index.ts';
+import { canonicalizeJson, CompiledThreatIndex, detectPromptLeakage, enrichMatchesWithTaxonomy, evaluateFeedWatchdog, evaluateInboundResponse, evaluateOutboundRequest, isPrivateOrUnsafeUrl, normalizeForInspection, rankAllUpstreams, scrubUrlForLog, sha256Hex, timingSafeEqualStr, verifyRulepackIntegrity } from './engine/index.ts';
 import { createDefaultPolicy, PRESET_TEMPLATES, RULE_TEMPLATES } from './presets.ts';
 import { MemoryShieldStore } from './storage/store.ts';
 import type { AuditEvent, PendingApproval, PolicyConfig, PolicyPreset, RuleMatch, ScimDirectory, SessionTaintTrace, ShieldStore, ThreatRulepack, UpstreamImpact, UpstreamReadiness, UpstreamServer } from './types.ts';
@@ -216,7 +216,10 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
   let auditQueue: Promise<void> = Promise.resolve();
   function recordAudit(event: AuditEvent) {
-    const sanitizedEvent: AuditEvent = options.auditStorePayloadPreview === false ? { ...event, redactedPreview: undefined } : { ...event };
+    const enrichedMatches = enrichMatchesWithTaxonomy(event.matches ?? []);
+    const sanitizedEvent: AuditEvent = options.auditStorePayloadPreview === false
+      ? { ...event, matches: enrichedMatches, redactedPreview: undefined }
+      : { ...event, matches: enrichedMatches };
     const task = auditQueue.then(async () => {
       const seq = ++auditSeq, prevHash = lastAuditHash;
       const eventHash = await sha256Hex(`${seq}|${prevHash}|${sanitizedEvent.ts}|${sanitizedEvent.verdict}|${sanitizedEvent.clientId}|${sanitizedEvent.upstreamId}|${sanitizedEvent.mcpMethod}|${sanitizedEvent.adminAction ?? ''}`);
@@ -256,6 +259,19 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       moduleLastRulepackCheckMs = Date.now();
       lastSyncStatus = 'synced';
       lastSyncAt = new Date().toISOString();
+      const watchdog = evaluateFeedWatchdog(pack);
+      if (watchdog.status === 'stale') {
+        recordAudit({
+          id: crypto.randomUUID(), ts: new Date().toISOString(), requestId: 'cron-watchdog', clientId: 'intel-watchdog',
+          upstreamId: 'threat-intel', upstreamUrl: scrubUrlForLog(options.threatFeedUrl), mcpMethod: 'intel/watchdog',
+          verdict: 'admin_change', adminAction: 'intel_feed_stale', latencyMs: 0, rulepackVersion: pack.version,
+          matches: [{
+            ruleId: 'INTEL-FEED-STALE', templateId: 'threat_campaigns', severity: 'high', action: 'log',
+            title: 'Threat-Intel Feed Freshness Watchdog Alert',
+            reason: `Stale feeds detected (${watchdog.staleFeeds.join(', ') || 'rulepack age ' + watchdog.rulepackAgeMinutes + 'm'}).`,
+          }],
+        });
+      }
       return { ok: true, synced: true, version: pack.version, message: `Verified & synced rulepack v${pack.version}`, status: 200 };
     } catch (err) {
       lastSyncStatus = 'error_network';
@@ -386,10 +402,11 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
   app.get('/api/health', async (c) => {
     const idx = await getIndex(), ageSeconds = Math.max(0, Math.floor((Date.now() - Date.parse(idx.rulepack.generatedAt)) / 1000));
+    const intelWatchdog = evaluateFeedWatchdog(idx.rulepack);
     return c.json({
       status: 'ok', service: 'masb', product: 'MASB: MCP Access Security Broker',
       rulepackVersion: idx.rulepack.version, rulepackAgeSeconds: Number.isFinite(ageSeconds) ? ageSeconds : 0,
-      lastSyncStatus, lastSyncAt,
+      lastSyncStatus, lastSyncAt, intelWatchdog,
       authEnforced: { admin: anyAdminAuthConfigured, sso: Boolean(cfAccessVerifier || oidcVerifier), proxy: proxyKeys.length > 0 },
     });
   });

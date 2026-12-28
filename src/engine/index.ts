@@ -16,6 +16,9 @@ import type {
   UpstreamRiskRank,
   UpstreamServer,
 } from '../types.ts';
+import { enrichMatchesWithTaxonomy } from './taxonomy.ts';
+export { classifyMcpTaxonomy, enrichMatchesWithTaxonomy, evaluateFeedWatchdog } from './taxonomy.ts';
+export type { FeedWatchdogReport } from './taxonomy.ts';
 
 interface CompiledRegex {
   id: string;
@@ -621,7 +624,7 @@ export function evaluateOutboundRequest(index: CompiledThreatIndex, policy: Poli
     allowed: verdict !== 'block',
     verdict,
     mode,
-    matches: filteredMatches,
+    matches: enrichMatchesWithTaxonomy(filteredMatches),
     latencyMs: Number((performance.now() - t0).toFixed(3)),
     rulepackVersion: index.rulepack.version,
     redactedPayloadPreview: filteredMatches.length > 0 ? redactSecrets(normalizedBody, index).slice(0, 280) : undefined,
@@ -657,7 +660,7 @@ export function evaluateInboundResponse(
   const hasBlock = matches.some((m) => m.action === 'block');
   const mode = upstream.mode ?? 'enforce';
   const verdict: EvaluationResult['verdict'] = hasBlock && mode === 'enforce' ? 'block' : hasBlock && mode === 'dry_run' ? 'would_block' : matches.length > 0 ? 'log_only' : 'allow';
-  return { allowed: verdict !== 'block', verdict, mode, matches, latencyMs: Number((performance.now() - t0).toFixed(3)), rulepackVersion: index.rulepack.version };
+  return { allowed: verdict !== 'block', verdict, mode, matches: enrichMatchesWithTaxonomy(matches), latencyMs: Number((performance.now() - t0).toFixed(3)), rulepackVersion: index.rulepack.version };
 }
 
 export function computeUpstreamRiskRank(index: CompiledThreatIndex, policy: PolicyConfig, upstream: UpstreamServer, pin?: ToolPinRecord | null): UpstreamRiskRank {

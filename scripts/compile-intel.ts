@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import type { CveRecord, DomainThreatRecord, MaliciousPackageRecord, Severity, ThreatRulepack } from '../src/types.ts';
+import type { CveRecord, DomainThreatRecord, FeedHealthRecord, MaliciousPackageRecord, Severity, ThreatRulepack } from '../src/types.ts';
 
 type CuratedInput = Pick<ThreatRulepack, 'sources' | 'cves' | 'maliciousPackages' | 'maliciousDomains' | 'riskyDevelopers' | 'campaigns' | 'poisoningSignatures' | 'dlpPatterns'>;
 
@@ -308,25 +308,63 @@ async function main() {
   ]));
 
   const distPath = resolve(root, 'dist/rulepack.json'), tsPath = resolve(root, 'src/data/rulepack.generated.ts');
+  let prevPack: ThreatRulepack | null = null;
+  try { prevPack = JSON.parse(await readFile(distPath, 'utf8')) as ThreatRulepack; } catch {}
+
+  const now = new Date(), nowIso = now.toISOString();
+  const buildFeedHealth = (): Record<string, FeedHealthRecord> => {
+    const prev = prevPack?.feedHealth ?? {};
+    const record = (key: string, ok: boolean, indicatorCount: number, error?: string): FeedHealthRecord => {
+      const prior = prev[key];
+      if (ok) return { status: 'ok', lastSuccessAt: nowIso, lastAttemptAt: nowIso, consecutiveFailures: 0, indicatorCount };
+      const consecutiveFailures = (prior?.consecutiveFailures ?? 0) + 1;
+      return {
+        status: consecutiveFailures >= 2 ? 'stale' : 'degraded',
+        lastSuccessAt: prior?.lastSuccessAt,
+        lastAttemptAt: nowIso,
+        consecutiveFailures,
+        indicatorCount: 0,
+        error: error ?? 'No indicators returned or upstream unreachable',
+      };
+    };
+    if (!isLive()) {
+      return {
+        ...prev,
+        curated_local: { status: 'ok', lastSuccessAt: nowIso, lastAttemptAt: nowIso, consecutiveFailures: 0, indicatorCount: curated.cves.length + curated.maliciousPackages.length + curated.maliciousDomains.length },
+      };
+    }
+    return {
+      cisa_kev: record('cisa_kev', kevIds.size > 0, kevIds.size),
+      google_osv: record('google_osv', osvCves.length > 0, osvCves.length),
+      github_ghsa: record('github_ghsa', ghsa.cves.length > 0 || ghsa.malware.length > 0, ghsa.cves.length),
+      openssf_malware: record('openssf_malware', ghsa.malware.length > 0, ghsa.malware.length),
+      first_epss: record('first_epss', epssCount > 0, epssCount),
+      google_deps_dev: record('google_deps_dev', depsDevCount > 0, depsDevCount),
+      abusech_urlhaus: record('abusech_urlhaus', urlhausDomains.length > 0, urlhausDomains.length),
+      abusech_threatfox: record('abusech_threatfox', threatFoxDomains.length > 0, threatFoxDomains.length),
+      mitre_atlas: record('mitre_atlas', atlasSoftware.length > 0, atlasSoftware.length),
+      cloudflare_1112: record('cloudflare_1112', cfDns.checked > 0, cfDns.blocked),
+    };
+  };
+  const feedHealth = buildFeedHealth();
+
   const contentPayload = { sources, cves, maliciousPackages, maliciousDomains, riskyDevelopers: curated.riskyDevelopers, campaigns: curated.campaigns, poisoningSignatures: curated.poisoningSignatures, dlpPatterns: curated.dlpPatterns };
   const contentHash = createHash('sha256').update(JSON.stringify(contentPayload)).digest('hex');
-  if (process.argv.includes('--skip-if-unchanged')) {
-    try {
-      const prev = JSON.parse(await readFile(distPath, 'utf8')) as ThreatRulepack;
-      const prevHash = createHash('sha256').update(JSON.stringify({ sources: prev.sources, cves: prev.cves, maliciousPackages: prev.maliciousPackages, maliciousDomains: prev.maliciousDomains, riskyDevelopers: prev.riskyDevelopers, campaigns: prev.campaigns, poisoningSignatures: prev.poisoningSignatures, dlpPatterns: prev.dlpPatterns })).digest('hex');
-      if (prevHash === contentHash) {
-        console.log(`[masb] Rulepack unchanged (contentHash=${contentHash.slice(0, 12)}), skipping rewrite.`);
-        return;
-      }
-    } catch {}
+  if (process.argv.includes('--skip-if-unchanged') && prevPack) {
+    const prevHash = createHash('sha256').update(JSON.stringify({ sources: prevPack.sources, cves: prevPack.cves, maliciousPackages: prevPack.maliciousPackages, maliciousDomains: prevPack.maliciousDomains, riskyDevelopers: prevPack.riskyDevelopers, campaigns: prevPack.campaigns, poisoningSignatures: prevPack.poisoningSignatures, dlpPatterns: prevPack.dlpPatterns })).digest('hex');
+    const hasDegradedFeed = Object.values(feedHealth).some((f) => f.status !== 'ok');
+    if (prevHash === contentHash && !hasDegradedFeed) {
+      console.log(`[masb] Rulepack unchanged (contentHash=${contentHash.slice(0, 12)}), skipping rewrite.`);
+      return;
+    }
   }
 
-  const now = new Date();
-  const version = `${now.toISOString().slice(0, 10).replace(/-/g, '.')}-${String(now.getUTCHours()).padStart(2, '0')}${String(now.getUTCMinutes()).padStart(2, '0')}`;
+  const version = `${nowIso.slice(0, 10).replace(/-/g, '.')}-${String(now.getUTCHours()).padStart(2, '0')}${String(now.getUTCMinutes()).padStart(2, '0')}`;
   const body = {
-    schemaVersion: '1.0' as const, version, generatedAt: now.toISOString(), sources,
+    schemaVersion: '1.0' as const, version, generatedAt: nowIso, sources,
     stats: { cves: cves.length, maliciousPackages: maliciousPackages.length, maliciousDomains: maliciousDomains.length, riskyDevelopers: curated.riskyDevelopers.length, campaigns: curated.campaigns.length, poisoningSignatures: curated.poisoningSignatures.length, dlpPatterns: curated.dlpPatterns.length },
     cves, maliciousPackages, maliciousDomains, riskyDevelopers: curated.riskyDevelopers, campaigns: curated.campaigns, poisoningSignatures: curated.poisoningSignatures, dlpPatterns: curated.dlpPatterns,
+    feedHealth,
   };
   const sha256 = createHash('sha256').update(JSON.stringify(body)).digest('hex');
   let signature: string | undefined;
@@ -340,7 +378,10 @@ async function main() {
   await mkdir(dirname(tsPath), { recursive: true });
   await writeFile(distPath, JSON.stringify(rulepack) + '\n', 'utf8');
   await writeFile(tsPath, `// AUTO-GENERATED by scripts/compile-intel.ts - do not edit by hand.\nimport type { ThreatRulepack } from '../types.ts';\nexport const BUNDLED_RULEPACK: ThreatRulepack = ${JSON.stringify(rulepack)};\n`, 'utf8');
-  console.log(`[masb] Compiled rulepack v${rulepack.version} (${cves.length} CVEs, ${maliciousPackages.length} malware pkgs, ${maliciousDomains.length} domains, ${epssCount} EPSS, ${cfDns.checked} CF-1.1.1.2 checked/${cfDns.blocked} blocked, ${depsDevCount} deps.dev scored${signature ? ', Ed25519 signed' : ''}, ${(Buffer.byteLength(JSON.stringify(rulepack), 'utf8') / 1024).toFixed(1)} KB, sha256=${sha256.slice(0, 12)}...) -> dist/rulepack.json`);
+  const staleFeeds = Object.entries(feedHealth).filter(([, r]) => r.status === 'stale').map(([k]) => k);
+  const degradedFeeds = Object.entries(feedHealth).filter(([, r]) => r.status === 'degraded').map(([k]) => k);
+  const watchdogNote = staleFeeds.length ? `, WATCHDOG STALE=[${staleFeeds.join(',')}]` : degradedFeeds.length ? `, WATCHDOG DEGRADED=[${degradedFeeds.join(',')}]` : ', watchdog=healthy';
+  console.log(`[masb] Compiled rulepack v${rulepack.version} (${cves.length} CVEs, ${maliciousPackages.length} malware pkgs, ${maliciousDomains.length} domains, ${epssCount} EPSS, ${cfDns.checked} CF-1.1.1.2 checked/${cfDns.blocked} blocked, ${depsDevCount} deps.dev scored${signature ? ', Ed25519 signed' : ''}${watchdogNote}, ${(Buffer.byteLength(JSON.stringify(rulepack), 'utf8') / 1024).toFixed(1)} KB, sha256=${sha256.slice(0, 12)}...) -> dist/rulepack.json`);
 }
 
 main().catch((err) => { console.error('[masb] Rulepack compilation failed:', err); process.exit(1); });

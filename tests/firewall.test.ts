@@ -5,7 +5,9 @@ import { isPrivateResolvedIp } from '../src/adapters/node.ts';
 import { createShieldApp } from '../src/app.ts';
 import { BUNDLED_RULEPACK } from '../src/data/rulepack.generated.ts';
 import {
+  classifyMcpTaxonomy,
   CompiledThreatIndex,
+  evaluateFeedWatchdog,
   evaluateOutboundRequest,
   isPrivateOrUnsafeUrl,
   normalizeForInspection,
@@ -1646,5 +1648,64 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     assert.equal(rsi.bypassesFound, 0);
     assert.equal(rsi.falsePositives, 0);
     assert.equal(rsi.resilienceScore, 100);
+  });
+
+  it('tags detections and audit events with OWASP MCP Security Taxonomy and reports Threat-Intel Feed Freshness Watchdog on /api/health', async () => {
+    // 1. Direct taxonomy classification across core rule families
+    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'DLP-001', templateId: 'outbound_dlp_ssrf', title: 'OpenAI Key', reason: 'secret' }), { owaspMcpId: 'MCP01', weaknessTag: 'TOKEN-LEAK', cweId: 'CWE-798' });
+    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'SSRF-001', templateId: 'outbound_dlp_ssrf', title: 'SSRF', reason: 'metadata' }), { owaspMcpId: 'MCP05', weaknessTag: 'SSRF', cweId: 'CWE-918' });
+    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'LLM06-DESTRUCTIVE-ARG', templateId: 'excessive_agency_guard', title: 'SQL Drop', reason: 'DROP TABLE' }), { owaspMcpId: 'MCP05', weaknessTag: 'INJ-SQL', cweId: 'CWE-89' });
+    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'LLM06-DESTRUCTIVE-ARG', templateId: 'excessive_agency_guard', title: 'Shell Exec', reason: 'rm -rf /' }), { owaspMcpId: 'MCP05', weaknessTag: 'INJ-CMD', cweId: 'CWE-78' });
+    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'LLM08-CROSS-TENANT-LEAK', templateId: 'vector_rag_guard', title: 'Tenant Leak', reason: 'cross-tenant' }), { owaspMcpId: 'MCP10', weaknessTag: 'X-TENANT', cweId: 'CWE-200' });
+    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'CVE-2025-6514', templateId: 'mcp_cve_shield', title: 'CVE', reason: 'vuln' }), { owaspMcpId: 'MCP04', weaknessTag: 'SUPPLY-CHAIN', cweId: 'CWE-1395' });
+
+    // 2. Live blocked MCP call includes taxonomy on JSON-RPC error + persisted audit event
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const pol = (await store.getPolicy())!;
+    pol.upstreams[0]!.mode = 'enforce';
+    await store.setPolicy(pol);
+    const app = createShieldApp({ store, adminToken: 'adm-tax', proxyApiKey: 'tax-key', allowInsecureDev: true, fetcher: async () => new Response('{"jsonrpc":"2.0","id":77,"result":{}}', { status: 200 }) });
+    const blocked = await app.request('/mcp/github-mcp', {
+      method: 'POST',
+      headers: { 'x-masb-key': 'tax-key', 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 77, method: 'tools/call', params: { name: 'create_issue', arguments: { body: 'key=sk-proj-abcdefghijklmnopqrstuvwxyz1234567890' } } }),
+    });
+    assert.equal(blocked.status, 403);
+    const errJson = (await blocked.json()) as { error: { data: { matches: Array<{ ruleId: string; taxonomy?: { owaspMcpId: string; weaknessTag: string; cweId?: string } }> } } };
+    assert.equal(errJson.error.data.matches[0]?.taxonomy?.owaspMcpId, 'MCP01');
+    assert.equal(errJson.error.data.matches[0]?.taxonomy?.weaknessTag, 'TOKEN-LEAK');
+
+    await new Promise((r) => setTimeout(r, 25));
+    const events = await store.listAuditEvents(10);
+    const blockEvt = events.find((e) => e.verdict === 'block');
+    assert.equal(blockEvt?.matches[0]?.taxonomy?.owaspMcpId, 'MCP01');
+    assert.equal(blockEvt?.matches[0]?.taxonomy?.cweId, 'CWE-798');
+
+    // 3. Feed Freshness Watchdog: healthy -> degraded -> stale detection + /api/health exposure
+    const nowIso = new Date().toISOString();
+    const healthyReport = evaluateFeedWatchdog({
+      ...BUNDLED_RULEPACK,
+      generatedAt: nowIso,
+      feedHealth: { google_osv: { status: 'ok', lastSuccessAt: nowIso, lastAttemptAt: nowIso, consecutiveFailures: 0, indicatorCount: 40 } },
+    });
+    assert.equal(healthyReport.status, 'healthy');
+    assert.deepEqual(healthyReport.staleFeeds, []);
+
+    const staleReport = evaluateFeedWatchdog({
+      ...BUNDLED_RULEPACK,
+      generatedAt: nowIso,
+      feedHealth: {
+        google_osv: { status: 'ok', lastSuccessAt: nowIso, lastAttemptAt: nowIso, consecutiveFailures: 0, indicatorCount: 40 },
+        abusech_urlhaus: { status: 'stale', lastAttemptAt: nowIso, consecutiveFailures: 2, indicatorCount: 0, error: 'HTTP 503' },
+      },
+    });
+    assert.equal(staleReport.status, 'stale');
+    assert.deepEqual(staleReport.staleFeeds, ['abusech_urlhaus']);
+
+    const healthRes = await app.request('/api/health');
+    assert.equal(healthRes.status, 200);
+    const healthJson = (await healthRes.json()) as { intelWatchdog: { status: string; rulepackAgeMinutes: number } };
+    assert.ok(['healthy', 'degraded', 'stale'].includes(healthJson.intelWatchdog.status));
+    assert.equal(typeof healthJson.intelWatchdog.rulepackAgeMinutes, 'number');
   });
 });

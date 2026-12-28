@@ -48,3 +48,7 @@ Instead of disabling a rule globally, narrow exclusions can be added via `PUT /a
   ]
 }
 ```
+
+## 5. Feed Freshness Watchdog & OWASP MCP Security Taxonomy
+- **Zero Silent Blind Spots (`intelWatchdog`):** `scripts/compile-intel.ts` records per-feed `feedHealth` (`status`, `lastSuccessAt`, `consecutiveFailures`, `indicatorCount`) inside every signed rulepack. `GET /api/health` exposes `intelWatchdog` (`healthy` / `degraded` / `stale`), and `/api/cron/sync-intel` emits an `INTEL-FEED-STALE` audit event and SIEM webhook if any upstream feed fails 2+ consecutive sync cycles or rulepack age exceeds 180 minutes.
+- **OWASP MCP Security Taxonomy Tagging:** Every `RuleMatch` on blocked JSON-RPC responses, audit logs, and SIEM webhooks includes `taxonomy: { owaspMcpId, weaknessTag, cweId }` aligned with [`OWASP/MCP-Taxonomy`](https://github.com/OWASP/MCP-Taxonomy) (for example `MCP01 / TOKEN-LEAK / CWE-798`, `MCP05 / SSRF / CWE-918`, `MCP05 / INJ-CMD / CWE-78`, `MCP10 / X-TENANT / CWE-200`).
