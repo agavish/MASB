@@ -205,6 +205,10 @@ function computeReadiness(upstreams: UpstreamServer[], events: AuditEvent[]): Up
   });
 }
 
+// Module-scope O(1) compiled threat index (pure JS, safe across Cloudflare Workers requests!)
+let moduleCachedIndex: CompiledThreatIndex = new CompiledThreatIndex(BUNDLED_RULEPACK);
+let moduleLastRulepackCheckMs = 0;
+
 export function createShieldApp(options: ShieldAppOptions = {}) {
   const store: ShieldStore = options.store ?? new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
   const upstreamFetch = options.fetcher ?? fetch;
@@ -240,23 +244,24 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
   const anyAdminAuthConfigured = Boolean(cfAccessVerifier || oidcVerifier || adminTokens.length > 0);
 
-  // Isolate-level O(1) compiled rulepack cache with 30s TTL check
-  let cachedIndex: CompiledThreatIndex = new CompiledThreatIndex(BUNDLED_RULEPACK);
-  let lastRulepackCheckMs = 0;
   let lastSyncStatus = 'bundled';
   let lastSyncAt = BUNDLED_RULEPACK.generatedAt;
 
   async function getIndex(forceRefresh = false): Promise<CompiledThreatIndex> {
     const now = Date.now();
-    if (!forceRefresh && now - lastRulepackCheckMs < 30_000) {
-      return cachedIndex;
+    if (!forceRefresh && now - moduleLastRulepackCheckMs < 30_000) {
+      return moduleCachedIndex;
     }
-    lastRulepackCheckMs = now;
-    const pack = (await store.getRulepack()) ?? BUNDLED_RULEPACK;
-    if (pack.version !== cachedIndex.rulepack.version) {
-      cachedIndex = new CompiledThreatIndex(pack);
+    moduleLastRulepackCheckMs = now;
+    try {
+      const pack = (await store.getRulepack()) ?? BUNDLED_RULEPACK;
+      if (pack.version !== moduleCachedIndex.rulepack.version) {
+        moduleCachedIndex = new CompiledThreatIndex(pack);
+      }
+    } catch {
+      // Fallback safely to last known-good in-memory index if KV read transiently fails
     }
-    return cachedIndex;
+    return moduleCachedIndex;
   }
 
   async function getPolicy(): Promise<PolicyConfig> {
@@ -303,7 +308,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       });
       if (!res.ok) {
         lastSyncStatus = `error_http_${res.status}`;
-        return { ok: false, synced: false, version: cachedIndex.rulepack.version, message: `Feed HTTP ${res.status}`, status: 502 };
+        return { ok: false, synced: false, version: moduleCachedIndex.rulepack.version, message: `Feed HTTP ${res.status}`, status: 502 };
       }
       const pack = (await res.json()) as ThreatRulepack;
       const check = await verifyRulepackIntegrity(pack);
@@ -312,14 +317,14 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         return {
           ok: false,
           synced: false,
-          version: cachedIndex.rulepack.version,
+          version: moduleCachedIndex.rulepack.version,
           message: `Rulepack integrity check failed: ${check.error}`,
           status: 400,
         };
       }
       await store.setRulepack(pack);
-      cachedIndex = new CompiledThreatIndex(pack);
-      lastRulepackCheckMs = Date.now();
+      moduleCachedIndex = new CompiledThreatIndex(pack);
+      moduleLastRulepackCheckMs = Date.now();
       lastSyncStatus = 'synced';
       lastSyncAt = new Date().toISOString();
       return { ok: true, synced: true, version: pack.version, message: `Verified & synced rulepack v${pack.version}`, status: 200 };
@@ -328,7 +333,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       return {
         ok: false,
         synced: false,
-        version: cachedIndex.rulepack.version,
+        version: moduleCachedIndex.rulepack.version,
         message: `Sync error: ${(err as Error).message}`,
         status: 502,
       };
@@ -580,7 +585,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       mcpMethod: 'ADMIN_POLICY_UPDATE',
       verdict: 'admin_change',
       latencyMs: 0,
-      rulepackVersion: cachedIndex.rulepack.version,
+      rulepackVersion: moduleCachedIndex.rulepack.version,
       matches: [],
       adminAction: `Updated policy (preset=${updated.preset}, lockdown=${updated.emergencyLockdown}, upstreams=${updated.upstreams.length}, exclusions=${updated.exclusions.length})`,
     });
@@ -638,7 +643,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       mcpMethod: 'ADMIN_REPIN_APPROVED',
       verdict: 'admin_change',
       latencyMs: 0,
-      rulepackVersion: cachedIndex.rulepack.version,
+      rulepackVersion: moduleCachedIndex.rulepack.version,
       matches: [],
       adminAction: `Reset tools/list manifest pin for upstream "${upstreamId}"`,
     });
