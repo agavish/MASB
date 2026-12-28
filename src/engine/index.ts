@@ -478,7 +478,7 @@ export function evaluateOutboundRequest(index: CompiledThreatIndex, policy: Poli
   if (agencyAction !== 'off') {
     const allowTools = new Set(policy.allowlist.tools.map((t) => t.toLowerCase()));
     const DESTRUCTIVE_TOOL_RE = /(?:^|[._-])(delete|destroy|drop|truncate|purge|wipe|rm|remove|exec|shell|eval|run_command|transfer|wire|payout|send_email|grant_admin)(?:$|[._-])/i;
-    const DANGEROUS_ARG_RE = /\b(DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE|DELETE\s+FROM\s+\w+\s*(?:;|$)|rm\s+-rf\s+\/|chmod\s+777|curl\s+[^|\n]+\|\s*(?:ba)?sh)\b/i;
+    const DANGEROUS_ARG_RE = /\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE|DELETE\s+FROM\s+\w+\s*(?:;|$)|rm\s+-rf\s+\/|chmod\s+777|(?:curl|wget)\s+[^|\n]+\|\s*(?:ba)?sh)/i;
     for (const tn of allToolNames) {
       if (DESTRUCTIVE_TOOL_RE.test(tn) && !allowTools.has(tn.toLowerCase())) {
         matches.push({ ruleId: 'LLM06-DESTRUCTIVE-TOOL', templateId: 'excessive_agency_guard', severity: 'high', action: agencyAction, title: `Excessive Agency: Destructive Tool "${tn}"`, reason: `Tool "${tn}" performs a high-impact destructive or financial action and is not explicitly allowlisted.`, remediation: `Add "${tn}" to policy.allowlist.tools or add a scoped exclusion if this agent requires it.`, indicator: tn });

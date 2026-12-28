@@ -94,20 +94,20 @@ AI agents talk directly to third-party MCP servers with access to your OAuth tok
 
 ## Threats Stopped
 
-Mapped to the [**OWASP MCP Top 10**](https://owasp.org/projects/mcp-top-10) and [**OWASP Top 10 for LLM Applications (2025)**](https://genai.owasp.org/llm-top-10/):
+Mapped to the [**OWASP Top 10 for LLM Applications (2026)**](https://genai.owasp.org/top-10-for-llm-applications-2026/), [**OWASP Top 10 for Agentic Applications (2026)**](https://genai.owasp.org/top-10-for-agentic-applications-2026/), and [**OWASP MCP Top 10**](https://owasp.org/projects/mcp-top-10):
 
-| OWASP Risk | Real-World Incident | How MASB Stops It |
+| OWASP 2026 Risk | Agentic / MCP Mapping | How MASB Stops It |
 | :--- | :--- | :--- |
-| [**MCP04 / LLM03 · Supply Chain**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP04-2025%E2%80%93Software-Supply-Chain-Attacks&Dependency-Tampering) | `zotero-mcp-server@0.18.1` hijacked maintainer infostealer | Blocks OpenSSF `MAL-*` malware packages, hijacked handles, CVEs, and URLhaus C2 hosts |
-| [**MCP03 / LLM01 · Prompt Injection**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP03-2025%E2%80%93Tool-Poisoning) | `postmark-mcp` &amp; `skills.sh` silent rug-pull swaps | Scans `tools/list` &amp; responses (JSON + SSE, Unicode-normalized) and pins canonical SHA-256 digests |
-| [**MCP01 / LLM02 · Secret Exposure**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP01-2025-Token-Mismanagement-and-Secret-Exposure) | Third-party AI OAuth token pivot breaches | Redacts and blocks keys, JWTs, and PEMs (even Unicode-escaped) + Emergency Lockdown |
-| [**LLM04 · Data &amp; Memory Poisoning**](https://genai.owasp.org/llmrisk/llm042025-data-and-model-poisoning/) | Poisoned instructions written to agent memory / KB | Scans memory/KB writes (`LLM04-POISONED-WRITE`) + Session Taint Graph stops lethal-trifecta chains |
-| [**MCP05 / LLM05 · SSRF &amp; Injection**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP05-2025%E2%80%93Command-Injection&Execution) | `mcp-remote` `CVE-2025-6514` · `MCP Inspector` `CVE-2025-49596` | HTTPS-only; blocks RFC1918, `169.254.169.254`, dangerous URI schemes, DNS rebinding, and `302` chains |
-| [**LLM06 · Excessive Agency**](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) | Autonomous `delete_*`, `DROP TABLE`, or `rm -rf` tool calls | Blocks destructive tools &amp; SQL/shell payloads unless allowlisted or approved via SHA-256 HITL gate |
-| [**LLM07 · System Prompt Leakage**](https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/) | Prompt extraction leaked via tool args or `/v1/*` completions | Canary tokens + hashed 6-gram prompt shingles across MCP and LLM Gateway (`/v1/chat/completions`, `/v1/messages`) |
-| [**LLM08 · Vector &amp; RAG Weaknesses**](https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/) | Cross-tenant vector DB retrieval &amp; unbounded `topK` | Enforces per-agent tenant/namespace isolation (`LLM08-CROSS-TENANT-LEAK`) and `maxTopK` bounds |
-| [**LLM09 · Misinformation**](https://genai.owasp.org/llmrisk/llm092025-misinformation/) | Hallucinated tool parameters &amp; fabricated resource IDs | Validates calls against pinned `inputSchema` (`LLM09-SCHEMA-MISMATCH`) + session entity provenance |
-| [**LLM10 · Unbounded Consumption**](https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/) | Stuck agent loops &amp; denial-of-wallet API spikes | O(1) per-agent/MCP rate limiter, token budget, &amp; runaway-loop circuit breaker (`429` + `Retry-After`) |
+| [**LLM01:2026 · Prompt Injection**](https://genai.owasp.org/top-10-for-llm-applications-2026/) | `ASI01` Goal Hijack · `MCP03` | Scans `tools/list` &amp; responses (JSON + SSE, Unicode/role-delimiter normalized) + SHA-256 pinning |
+| [**LLM02:2026 · Sensitive Info Disclosure**](https://genai.owasp.org/top-10-for-llm-applications-2026/) | `ASI03` Privilege Abuse · `MCP01` | Redacts and blocks keys, JWTs, PEMs, and DB URIs (even Unicode-escaped) + Emergency Lockdown |
+| [**LLM03:2026 · Excessive Agency**](https://genai.owasp.org/top-10-for-llm-applications-2026/) | `ASI02` Tool Misuse · `ASI05` RCE · `ASI09` | Blocks destructive tools &amp; SQL/shell payloads (`DROP TABLE`, `rm -rf`, `curl\|sh`) + SHA-256 HITL Approval Gate |
+| [**LLM04:2026 · Supply Chain**](https://genai.owasp.org/top-10-for-llm-applications-2026/) | `ASI04` Agentic Supply Chain · `MCP04` | Blocks OpenSSF `MAL-*` malware, hijacked handles, OSV/GHSA/EPSS/CISA KEV CVEs, and URLhaus C2 hosts |
+| [**LLM05:2026 · Data &amp; Model Poisoning**](https://genai.owasp.org/top-10-for-llm-applications-2026/) | `ASI06` Memory Poisoning · `ASI10` | Scans memory/KB writes (`LLM04-POISONED-WRITE`) + Session Taint Graph stops lethal-trifecta chains |
+| [**LLM06:2026 · Unbounded Consumption**](https://genai.owasp.org/top-10-for-llm-applications-2026/) | `ASI08` Cascading Failures | O(1) per-agent/MCP rate limiter, LLM token budget, &amp; runaway-loop circuit breaker (`429` + `Retry-After`) |
+| [**LLM07:2026 · Misinformation**](https://genai.owasp.org/top-10-for-llm-applications-2026/) | `ASI02` Tool Misuse | Validates calls against pinned `inputSchema` (`LLM09-SCHEMA-MISMATCH`) + session entity provenance |
+| [**LLM08:2026 · Hidden Context Exposure**](https://genai.owasp.org/top-10-for-llm-applications-2026/) | `ASI03` Identity / Context | Canary tokens + hashed 6-gram prompt shingles across MCP and LLM Gateway (`/v1/chat/completions`, `/v1/messages`) |
+| [**LLM09:2026 · Vector &amp; Embedding Weaknesses**](https://genai.owasp.org/top-10-for-llm-applications-2026/) | `ASI06` Context Poisoning | Enforces per-agent tenant/namespace isolation (`LLM08-CROSS-TENANT-LEAK`) and `maxTopK` bounds |
+| [**LLM10:2026 · Improper Output Handling**](https://genai.owasp.org/top-10-for-llm-applications-2026/) | `ASI05` RCE · `ASI07` · `MCP05` | HTTPS-only; blocks RFC1918, `169.254.169.254`, dangerous URI schemes, DNS rebinding, and `302` chains |
 
 ---
 

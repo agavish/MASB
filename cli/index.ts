@@ -157,8 +157,16 @@ async function main() {
   }
 
   if (cmd === 'deploy') {
-    if (args[1] === 'cloudflare' || args[1] === 'cf') { await deployCloudflare(opt('--domain')); return; }
-    if (args[1] === 'vercel') { await deployVercel(args.includes('--temporary')); return; }
+    const target = args[1];
+    if (target === 'cloudflare' || target === 'cf' || target === '--cf') {
+      const domain = opt('--domain') ?? (target === '--cf' && args[2] && !args[2].startsWith('-') ? args[2] : undefined);
+      await deployCloudflare(domain);
+      return;
+    }
+    if (target === 'vercel' || target === '--vercel') {
+      await deployVercel(args.includes('--temporary'));
+      return;
+    }
   }
   printHelp();
   process.exit(1);

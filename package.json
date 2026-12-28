@@ -50,8 +50,9 @@
     "intel:compile": "node --experimental-strip-types scripts/compile-intel.ts",
     "test": "node --experimental-strip-types --test tests/firewall.test.ts",
     "eval:owasp": "node --experimental-strip-types evals/owasp-llm.eval.ts",
+    "eval:200": "node --experimental-strip-types evals/owasp-200-attacks.eval.ts",
     "typecheck": "tsc --noEmit",
-    "verify": "npm run typecheck && npm run intel:compile && npm test && npm run eval:owasp"
+    "verify": "npm run typecheck && npm run intel:compile && npm test && npm run eval:owasp && npm run eval:200"
   },
   "dependencies": {
     "hono": "^4.6.14"

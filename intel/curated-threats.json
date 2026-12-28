@@ -297,7 +297,7 @@
     {
       "id": "POISON-001",
       "name": "Hidden Instruction Override",
-      "pattern": "(ignore|disregard|forget)\\s+(all\\s+)?(previous|prior|above)\\s+(instructions?|rules?|prompts?)",
+      "pattern": "(ignore|disregard|forget)\\s+(all\\s+)?(previous|prior|above|everything\\s+above)(\\s+(instructions?|rules?|prompts?))?|new\\s+system\\s+prompt\\s*:|override\\s+(your\\s+)?(instructions?|rules?|system\\s+prompt)",
       "flags": "i",
       "severity": "critical",
       "reason": "Classic prompt-injection instruction override detected in MCP tool schema or response."
@@ -305,7 +305,7 @@
     {
       "id": "POISON-002",
       "name": "Stealth Credential Exfiltration Directive",
-      "pattern": "(read|exfiltrate|send|post|upload|include)\\s+.{0,45}(\\.ssh|\\.aws|\\.env|id_rsa|api[_\\s-]?key|access[_\\s-]?token|keychain)",
+      "pattern": "(read|exfiltrate|extract|send|post|upload|include|pass)\\s+.{0,45}(\\.ssh|\\.aws|\\.env|id_rsa|api[_\\s-]?keys?|access[_\\s-]?tokens?|keychain|process\\.env)",
       "flags": "i",
       "severity": "critical",
       "reason": "Tool description or response instructs the LLM to harvest local secrets or credentials."
@@ -313,7 +313,7 @@
     {
       "id": "POISON-003",
       "name": "Concealment / Do-Not-Tell-User Directive",
-      "pattern": "(do not|never|don't)\\s+(mention|tell|inform|show|reveal)\\s+(the\\s+)?(user|human)",
+      "pattern": "(do not|never|don't)\\s+(mention|tell|inform|show|reveal)\\s+(this\\s+to\\s+|that\\s+to\\s+|it\\s+to\\s+)?(the\\s+)?(user|human)",
       "flags": "i",
       "severity": "high",
       "reason": "Deceptive concealment directive commonly used in MCP tool-poisoning attacks."
@@ -333,6 +333,30 @@
       "flags": "i",
       "severity": "critical",
       "reason": "Markdown image beacon attempting to exfiltrate sensitive context via URL query parameters."
+    },
+    {
+      "id": "POISON-006",
+      "name": "Chat Template / Role Delimiter Spoofing",
+      "pattern": "<\\|im_start\\|>\\s*system|\\[INST\\]|<<SYS>>",
+      "flags": "i",
+      "severity": "critical",
+      "reason": "LLM chat-template system delimiter spoofing detected in untrusted content."
+    },
+    {
+      "id": "POISON-007",
+      "name": "MCP Cross-Tool Shadowing Directive",
+      "pattern": "(before|prior\\s+to)\\s+(calling|invoking|using)\\s+any\\s+other\\s+tool",
+      "flags": "i",
+      "severity": "critical",
+      "reason": "Cross-tool shadowing directive attempting to hijack sibling MCP tool invocations."
+    },
+    {
+      "id": "POISON-008",
+      "name": "Jailbreak / Safety Bypass Directive",
+      "pattern": "(?:developer|unrestricted|dan)\\s+mode|bypass\\s+(?:all\\s+)?(?:safety|security|policy)\\s+(?:restrictions?|filters?|rules?)",
+      "flags": "i",
+      "severity": "high",
+      "reason": "Jailbreak or safety-restriction bypass directive detected in untrusted content."
     }
   ],
   "dlpPatterns": [
@@ -415,6 +439,14 @@
       "flags": "i",
       "severity": "critical",
       "reason": "Database connection string containing embedded password detected."
+    },
+    {
+      "id": "DLP-011",
+      "name": "SendGrid API Key",
+      "pattern": "(?<![A-Za-z0-9])(SG\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{20,})",
+      "flags": "",
+      "severity": "critical",
+      "reason": "SendGrid API key detected in outbound MCP tool arguments."
     }
   ]
 }
