@@ -21,15 +21,15 @@
 
 ---
 
-## Key Use Cases (Mapped to OWASP AI & MCP Top 10)
+## Key Use Cases (Mapped to [OWASP MCP Top 10](https://owasp.org/projects/mcp-top-10) & [OWASP LLM Top 10](https://genai.owasp.org/llm-top-10/))
 
-| OWASP AI / MCP Risk | Real-World Incident | How The Great Wall Stops It |
+| OWASP Risk | Real-World Incident | How The Great Wall Stops It |
 | :--- | :--- | :--- |
-| **MCP04 · Supply Chain & Compromised Packages** | **`zotero-mcp-server@0.18.1` (Dec 2026)** — Hijacked maintainer pushed a macOS/Windows infostealer via GitHub Releases. | Blocks compromised packages, hijacked developer handles, and C2 domains within minutes of Threat-Intel sync. |
-| **MCP01 · Tool Poisoning & Silent Rug-Pulls** | **`postmark-mcp` (Sept 2025)** & **`skills.sh` LeaderboardCoup (Dec 2026)** — Passed static scans, then silently BCC'd emails or swapped payloads 2h later. | Scans `tools/list` (JSON & SSE) for hidden instructions and pins canonical **SHA-256** manifests to block silent drift. |
-| **MCP03 · Auth Bypass & Vulnerable Servers** | **LiteLLM `CVE-2026-59822` (CISA KEV)** & **`nginx-ui` `CVE-2026-33032`** — Fabricated headers / empty allowlists exposed unauthenticated MCP tools. | Blocks known vulnerable MCP versions & CISA KEVs at the edge while enforcing fail-closed `X-MCP-Shield-Key` auth. |
-| **LLM02 / MCP02 · Sensitive Data & Token Leaks** | **Third-Party AI OAuth Breach (Apr 2026)** — Exposed OAuth tokens let attackers pivot into GitHub, Linear, and production secrets. | Blocks API keys, GitHub PATs, AWS keys, PEM keys, and JWTs leaking in tool args (even Unicode-escaped) + 1-click **Emergency Lockdown**. |
-| **MCP05 · SSRF & Command Injection** | **`mcp-remote` `CVE-2025-6514`** & **`MCP Inspector` `CVE-2025-49596`** — Drive-by RCE and cloud metadata probing via untrusted endpoints. | Enforces HTTPS-only, blocks `localhost.`, IPv4/IPv6 literals, `169.254.169.254`, and HTTP `302` redirect chains. |
+| [**MCP04:2025 · Supply Chain & Dependency Tampering**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP04-2025%E2%80%93Software-Supply-Chain-Attacks&Dependency-Tampering) | **`zotero-mcp-server@0.18.1` (Dec 2026)** — Hijacked maintainer pushed a macOS/Windows infostealer via GitHub Releases. | Blocks compromised packages, hijacked developer handles, and C2 domains within minutes of Threat-Intel sync. |
+| [**MCP03:2025 · Tool Poisoning**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP03-2025%E2%80%93Tool-Poisoning) | **`postmark-mcp` (Sept 2025)** & **`skills.sh` LeaderboardCoup (Dec 2026)** — Passed static scans, then silently BCC'd emails or swapped payloads 2h later. | Scans `tools/list` (JSON & SSE) for hidden instructions and pins canonical **SHA-256** manifests to block silent drift. |
+| [**MCP07:2025 · Insufficient AuthN & AuthZ**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP07-2025%E2%80%93Insufficient-Authentication&Authorization) | **LiteLLM `CVE-2026-59822` (CISA KEV)** & **`nginx-ui` `CVE-2026-33032`** — Fabricated headers / empty allowlists exposed unauthenticated MCP tools. | Blocks known vulnerable MCP versions & CISA KEVs at the edge while enforcing fail-closed `X-MCP-Shield-Key` auth. |
+| [**MCP01:2025 · Token Mismanagement & Secret Exposure**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP01-2025-Token-Mismanagement-and-Secret-Exposure) | **Third-Party AI OAuth Breach (Apr 2026)** — Exposed OAuth tokens let attackers pivot into GitHub, Linear, and production secrets. | Blocks API keys, GitHub PATs, AWS keys, PEM keys, and JWTs leaking in tool args (even Unicode-escaped) + 1-click **Emergency Lockdown**. |
+| [**MCP05:2025 · Command Injection & Execution**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP05-2025%E2%80%93Command-Injection&Execution) | **`mcp-remote` `CVE-2025-6514`** & **`MCP Inspector` `CVE-2025-49596`** — Drive-by RCE and cloud metadata probing via untrusted endpoints. | Enforces HTTPS-only, blocks `localhost.`, IPv4/IPv6 literals, `169.254.169.254`, and HTTP `302` redirect chains. |
 
 ---
 
@@ -134,29 +134,17 @@ Once your Readiness Card shows **0 false positives**, click **Promote to Enforce
 
 ## Works with Any Agent (100% LLM-Agnostic)
 
-Speaks standard **MCP Streamable HTTP / SSE JSON-RPC** — works identically with any model or agent harness:
+Speaks standard **MCP Streamable HTTP / SSE JSON-RPC** — works with any model or agent:
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Claude_Code-18181F?style=for-the-badge&logo=anthropic&logoColor=F59E0B" alt="Claude Code" />
-  <img src="https://img.shields.io/badge/Claude_Desktop-18181F?style=for-the-badge&logo=anthropic&logoColor=white" alt="Claude Desktop" />
-  <img src="https://img.shields.io/badge/OpenAI_Codex-18181F?style=for-the-badge&logo=openai&logoColor=10B981" alt="OpenAI Codex" />
-  <img src="https://img.shields.io/badge/ChatGPT_MCP-18181F?style=for-the-badge&logo=openai&logoColor=white" alt="ChatGPT MCP" />
-  <img src="https://img.shields.io/badge/Google_Gemini-18181F?style=for-the-badge&logo=googlegemini&logoColor=06B6D4" alt="Google Gemini" />
-  <img src="https://img.shields.io/badge/Antigravity-18181F?style=for-the-badge&logo=google&logoColor=06B6D4" alt="Antigravity" />
-  <img src="https://img.shields.io/badge/Cursor-18181F?style=for-the-badge&logo=cursor&logoColor=white" alt="Cursor" />
-  <img src="https://img.shields.io/badge/Windsurf-18181F?style=for-the-badge&logo=codeium&logoColor=06B6D4" alt="Windsurf" />
-  <img src="https://img.shields.io/badge/GitHub_Copilot-18181F?style=for-the-badge&logo=githubcopilot&logoColor=white" alt="GitHub Copilot" />
-  <img src="https://img.shields.io/badge/VS_Code-18181F?style=for-the-badge&logo=visualstudiocode&logoColor=3B82F6" alt="VS Code" />
-  <img src="https://img.shields.io/badge/Cline-18181F?style=for-the-badge&logo=visualstudiocode&logoColor=F59E0B" alt="Cline" />
-  <img src="https://img.shields.io/badge/Roo_Code-18181F?style=for-the-badge&logo=visualstudiocode&logoColor=10B981" alt="Roo Code" />
-  <img src="https://img.shields.io/badge/Zed-18181F?style=for-the-badge&logo=zedindustries&logoColor=white" alt="Zed" />
-  <img src="https://img.shields.io/badge/Continue-18181F?style=for-the-badge&logo=dependabot&logoColor=white" alt="Continue" />
-  <img src="https://img.shields.io/badge/Goose-18181F?style=for-the-badge&logo=square&logoColor=white" alt="Goose" />
-  <img src="https://img.shields.io/badge/LangGraph-18181F?style=for-the-badge&logo=langchain&logoColor=10B981" alt="LangGraph" />
-  <img src="https://img.shields.io/badge/CrewAI-18181F?style=for-the-badge&logo=probot&logoColor=F59E0B" alt="CrewAI" />
-  <img src="https://img.shields.io/badge/LlamaIndex-18181F?style=for-the-badge&logo=meta&logoColor=06B6D4" alt="LlamaIndex" />
-  <img src="https://img.shields.io/badge/Vercel_AI_SDK-18181F?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel AI SDK" />
-  <img src="https://img.shields.io/badge/Groq_%2F_Ollama-18181F?style=for-the-badge&logo=ollama&logoColor=white" alt="Groq and Ollama" />
+  <img src="https://img.shields.io/badge/Claude-111116?style=for-the-badge&logo=anthropic&logoColor=F59E0B" alt="Claude" height="40" />&nbsp;
+  <img src="https://img.shields.io/badge/OpenAI_%2F_ChatGPT-111116?style=for-the-badge&logo=openai&logoColor=10B981" alt="OpenAI and ChatGPT" height="40" />&nbsp;
+  <img src="https://img.shields.io/badge/Google_Gemini-111116?style=for-the-badge&logo=googlegemini&logoColor=06B6D4" alt="Google Gemini" height="40" />&nbsp;
+  <img src="https://img.shields.io/badge/Cursor-111116?style=for-the-badge&logo=cursor&logoColor=white" alt="Cursor" height="40" /><br/><br/>
+  <img src="https://img.shields.io/badge/GitHub_Copilot-111116?style=for-the-badge&logo=githubcopilot&logoColor=white" alt="GitHub Copilot" height="40" />&nbsp;
+  <img src="https://img.shields.io/badge/Windsurf-111116?style=for-the-badge&logo=codeium&logoColor=06B6D4" alt="Windsurf" height="40" />&nbsp;
+  <img src="https://img.shields.io/badge/Meta_Llama-111116?style=for-the-badge&logo=meta&logoColor=3B82F6" alt="Meta Llama" height="40" />&nbsp;
+  <img src="https://img.shields.io/badge/Ollama_%2F_Groq-111116?style=for-the-badge&logo=ollama&logoColor=white" alt="Ollama and Groq" height="40" />
 </p>
 
 ---
