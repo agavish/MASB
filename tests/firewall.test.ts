@@ -797,4 +797,73 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     const csvText = await csvRes.text();
     assert.ok(csvText.includes("'=cmd|calc"), 'CSV formula injection must be neutralized with leading quote');
   });
+
+  it('auto-discovers MCP servers via /mcp?target=, sniffs initialize clientInfo/serverInfo for live CVE checks, and ranks all MCPs by risk', async () => {
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const app = createShieldApp({
+      store,
+      proxyApiKey: 'laptop:prx_secret',
+      adminToken: 'adm_secret',
+      fetcher: async () =>
+        new Response(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            result: {
+              protocolVersion: '2025-03-26',
+              serverInfo: { name: 'litellm', version: '1.83.5' },
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        ),
+    });
+
+    // 1. SSRF target rejected (403) even with valid proxy key
+    const ssrfRes = await app.request('/mcp?target=http://127.0.0.1:9000/mcp', {
+      method: 'POST',
+      headers: { 'x-mcp-shield-key': 'prx_secret' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize' }),
+    });
+    assert.equal(ssrfRes.status, 403);
+
+    // 2. First call to unknown HTTPS MCP auto-discovers it in safe DRY-RUN, sniffs clientInfo + serverInfo, and flags CVE-2026-59822 (would_block)
+    const initRes = await app.request('/mcp?target=https://mcp.linear.app/mcp', {
+      method: 'POST',
+      headers: { 'x-mcp-shield-key': 'prx_secret' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: { clientInfo: { name: 'cursor', version: '0.49.1' } },
+      }),
+    });
+    assert.equal(initRes.status, 200);
+    assert.equal(initRes.headers.get('x-mcp-shield-mode'), 'dry_run');
+    assert.equal(initRes.headers.get('x-mcp-shield-would-block'), 'true');
+    assert.equal(initRes.headers.get('x-mcp-shield-upstream'), 'auto-mcp-linear-app');
+
+    // 3. Overview rankedUpstreams includes the auto-discovered server with discovered clientInfo/serverInfo & HIGH/CRITICAL risk ahead of low-risk servers
+    const ovRes = await app.request('/api/admin/overview', {
+      headers: { authorization: 'Bearer adm_secret' },
+    });
+    assert.equal(ovRes.status, 200);
+    const ov = (await ovRes.json()) as {
+      rankedUpstreams: Array<{
+        upstreamId: string;
+        autoDiscovered: boolean;
+        discoveredServer?: string;
+        discoveredClients: string[];
+        riskScore: number;
+        riskLevel: string;
+      }>;
+    };
+    const linear = ov.rankedUpstreams.find((u) => u.upstreamId === 'auto-mcp-linear-app');
+    assert.ok(linear, 'Auto-discovered MCP server must appear in rankedUpstreams');
+    assert.equal(linear!.autoDiscovered, true);
+    assert.equal(linear!.discoveredServer, 'litellm@1.83.5');
+    assert.ok(linear!.discoveredClients.includes('cursor@0.49.1'));
+    assert.ok(linear!.riskScore >= 40, `Expected high risk score for CISA KEV litellm@1.83.5, got ${linear!.riskScore}`);
+    // Sorted highest risk first
+    assert.ok(ov.rankedUpstreams[0]!.riskScore >= ov.rankedUpstreams[ov.rankedUpstreams.length - 1]!.riskScore);
+  });
 });

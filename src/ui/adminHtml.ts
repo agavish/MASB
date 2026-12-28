@@ -963,6 +963,7 @@ export function renderAdminHtml(): string {
       });
 
       // Right Upstream Nodes & Outbound Signals (Firewall -> Upstream)
+      const rankMap = new Map((o.rankedUpstreams || []).map(r => [r.upstreamId, r]));
       upstreams.forEach((u, idx) => {
         const y = Math.round(upStep * (idx + 1));
         const uEvents = traffic.filter(e => e.upstreamId === u.id);
@@ -970,6 +971,7 @@ export function renderAdminHtml(): string {
         const wouldBlock = uEvents.filter(e => e.verdict === 'would_block').length;
         const allowed = uEvents.filter(e => e.verdict === 'allow').length;
         const posture = getUpstreamPosture(u, p);
+        const rank = rankMap.get(u.id);
         const hasBlocks = blocked > 0 || p.emergencyLockdown;
         const signalColor = hasBlocks && allowed === 0 ? '#ef4444' : posture.color;
 
@@ -990,18 +992,19 @@ export function renderAdminHtml(): string {
           pathsHtml += '<path class="topo-signal ' + (uEvents.length > 0 ? '' : 'slow') + '" d="' + d + '" stroke="' + signalColor + '" />';
         }
 
+        const riskTag = rank ? ('risk ' + rank.riskScore) : 'risk —';
         const statsLine = blocked > 0
-          ? blocked + ' blocked · ' + allowed + ' ok'
+          ? riskTag + ' · ' + blocked + ' blocked'
           : wouldBlock > 0
-            ? wouldBlock + ' would-block · ' + allowed + ' ok'
+            ? riskTag + ' · ' + wouldBlock + ' would-block'
             : uEvents.length > 0
-              ? allowed + ' allowed'
-              : '0 calls · waiting';
+              ? riskTag + ' · ' + allowed + ' ok'
+              : riskTag + (u.autoDiscovered ? ' · AUTO' : ' · idle');
 
         nodesHtml += \`
           <g class="topo-node" data-action="goto-tab" data-tab="upstreams">
-            <rect class="node-box" x="\${rightX}" y="\${y - 24}" width="\${rightW}" height="48" rx="8" fill="#121218" stroke="\${hasBlocks ? 'rgba(239,68,68,0.55)' : '#272730'}" stroke-width="1.2" />
-            <text x="\${rightX + 12}" y="\${y - 5}" fill="#f4f4f5" font-size="12" font-weight="600" font-family="var(--sans)">\${esc(u.id.slice(0, 20))}</text>
+            <rect class="node-box" x="\${rightX}" y="\${y - 24}" width="\${rightW}" height="48" rx="8" fill="#121218" stroke="\${(rank && rank.riskLevel === 'critical') || hasBlocks ? 'rgba(239,68,68,0.6)' : '#272730'}" stroke-width="1.2" />
+            <text x="\${rightX + 12}" y="\${y - 5}" fill="#f4f4f5" font-size="12" font-weight="600" font-family="var(--sans)">\${esc(u.id.slice(0, 19))}</text>
             <rect x="\${rightX + rightW - 76}" y="\${y - 17}" width="66" height="16" rx="8" fill="\${posture.color}" fill-opacity="0.18" stroke="\${posture.color}" stroke-opacity="0.55" stroke-width="1" />
             <text x="\${rightX + rightW - 43}" y="\${y - 6}" text-anchor="middle" fill="\${posture.color}" font-size="9.5" font-weight="700" font-family="var(--mono)">\${esc(posture.label)}</text>
             <text x="\${rightX + 12}" y="\${y + 13}" fill="#a1a1aa" font-size="10.5" font-family="var(--mono)">\${esc(statsLine)}</text>
@@ -1047,6 +1050,13 @@ export function renderAdminHtml(): string {
       \`;
     }
 
+    function pillForRisk(level, score) {
+      if (level === 'critical') return '<span class="pill red">CRITICAL · ' + esc(score) + '</span>';
+      if (level === 'high') return '<span class="pill amber">HIGH · ' + esc(score) + '</span>';
+      if (level === 'medium') return '<span class="pill blue">MEDIUM · ' + esc(score) + '</span>';
+      return '<span class="pill green">LOW · ' + esc(score) + '</span>';
+    }
+
     function getClientSnippet(client) {
       const origin = location.origin;
       const sample = {
@@ -1072,6 +1082,7 @@ export function renderAdminHtml(): string {
       if (!o || !p) return;
       const mitigations = state.audit.filter(e => e.verdict === 'block' || e.verdict === 'would_block' || e.verdict === 'log_only');
       const impacted = o.impactedUpstreams || [];
+      const ranked = o.rankedUpstreams || [];
       const showSetup = !state.setupDismissed && o.totalRequests === 0;
 
       const setupStrip = showSetup ? \`
@@ -1082,7 +1093,7 @@ export function renderAdminHtml(): string {
           </div>
           <div class="grid-2">
             <div>
-              <div class="sub" style="margin-bottom:8px;">1. Pick your agent client and paste into its MCP config:</div>
+              <div class="sub" style="margin-bottom:8px;">1. Pick your agent client and paste into its MCP config (or use <code>/mcp?target=https://...</code> for zero-config auto-discovery):</div>
               <div class="chip-bar" style="margin-bottom:10px;">
                 \${[['claude','Claude Desktop'],['cursor','Cursor'],['codex','Codex'],['antigravity','Antigravity']].map(([k, lbl]) => \`
                   <button class="chip \${state.setupClient === k ? 'active' : ''}" data-action="pick-client" data-client="\${k}">\${lbl}</button>
@@ -1111,7 +1122,7 @@ export function renderAdminHtml(): string {
       const impactBanner = impacted.length > 0 ? \`
         <div class="card highlight-red">
           <div class="section-title">
-            <span>Threat Intel Impact Check: <span class="pill red">\${esc(impacted.length)} of \${esc(p.upstreams.length)} upstreams affected</span></span>
+            <span>Threat Intel Impact Check: <span class="pill red">\${esc(impacted.length)} of \${esc(p.upstreams.length)} MCP servers affected</span></span>
             <button class="btn sm" data-action="goto-tab" data-tab="intel">View Threat DB</button>
           </div>
           \${impacted.map(imp => \`
@@ -1126,7 +1137,7 @@ export function renderAdminHtml(): string {
         </div>
       \` : \`
         <div class="card highlight-green" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-          <div><span class="status-dot"></span><strong>Threat Intel Impact Check:</strong> 0 of your \${esc(p.upstreams.length)} registered upstreams are affected by tracked CVEs or active campaigns.</div>
+          <div><span class="status-dot"></span><strong>Threat Intel Impact Check:</strong> 0 of your \${esc(p.upstreams.length)} MCP servers are affected by tracked CVEs or active campaigns.</div>
           <span class="mono" style="color:var(--muted);">v\${esc(o.rulepackVersion)} · updated \${esc(formatAge(o.rulepackAgeSeconds))}</span>
         </div>
       \`;
@@ -1159,15 +1170,32 @@ export function renderAdminHtml(): string {
         </div>
 
         <div class="card">
-          <div class="section-title">Dry-Run Deployment Readiness <span class="sub">Validate zero false positives before flipping an upstream to Enforce</span></div>
+          <div class="section-title">
+            <span>MCP Risk Ranking &amp; Dry-Run Readiness <span class="sub" style="margin-left:6px;">Sorted highest risk first by active breaches, CVEs, and tool drift</span></span>
+            <button class="btn sm" data-action="goto-tab" data-tab="upstreams">Manage MCP Servers</button>
+          </div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Upstream</th><th>Status</th><th>Traffic &amp; Signal Summary</th><th>Action</th></tr></thead>
+            <thead><tr><th>Risk Rank</th><th>MCP Server &amp; Discovered Agents</th><th>Risk Factors &amp; References</th><th>Status</th><th>Action</th></tr></thead>
             <tbody>
-              \${(o.readiness || []).map((r, i) => \`
+              \${ranked.map((r, i) => \`
                 <tr class="stagger-row" style="animation-delay:\${Math.min(i * 35, 210)}ms">
-                  <td><strong>\${esc(r.upstreamName)}</strong><div class="mono" style="color:var(--muted);">\${esc(r.upstreamId)}</div></td>
+                  <td>\${pillForRisk(r.riskLevel, r.riskScore)}</td>
+                  <td>
+                    <strong>\${esc(r.upstreamName)}</strong> \${r.autoDiscovered ? '<span class="pill blue" style="font-size:10px;">AUTO</span>' : ''}
+                    <div class="mono" style="color:var(--muted);">/mcp/\${esc(r.upstreamId)} \${r.discoveredServer ? '· ' + esc(r.discoveredServer) : ''}</div>
+                    \${r.discoveredClients.length ? '<div class="mono" style="color:var(--cyan);font-size:11px;">Clients: ' + esc(r.discoveredClients.join(', ')) + '</div>' : ''}
+                  </td>
+                  <td>
+                    \${r.factors.length === 0
+                      ? '<span class="sub">No active CVEs, breaches, or drift detected.</span>'
+                      : r.factors.slice(0, 3).map(f => \`
+                          <div style="margin-bottom:4px;">
+                            <span class="mono" style="font-weight:600;">[\${esc(f.ruleId)}]</span> \${esc(f.title)}
+                            \${getMatchRefLinks(f) ? '<div class="ref-row">' + getMatchRefLinks(f) + '</div>' : ''}
+                          </div>
+                        \`).join('')}
+                  </td>
                   <td>\${r.mode === 'enforce' ? '<span class="pill green">ENFORCED</span>' : '<span class="pill amber">DRY-RUN</span>'}</td>
-                  <td>\${esc(r.summary)}</td>
                   <td>
                     \${r.mode === 'dry_run'
                       ? '<button class="btn primary sm" data-action="set-mode" data-id="' + esc(r.upstreamId) + '" data-mode="enforce">Promote to Enforce</button>'
@@ -1384,25 +1412,53 @@ export function renderAdminHtml(): string {
 
     function renderUpstreams() {
       const p = state.policy;
+      const o = state.overview;
       if (!p) return;
+      const rankById = new Map(((o && o.rankedUpstreams) || []).map(r => [r.upstreamId, r]));
+      const sortedUpstreams = [...p.upstreams].sort((a, b) => {
+        const ra = rankById.get(a.id)?.riskScore ?? 0;
+        const rb = rankById.get(b.id)?.riskScore ?? 0;
+        return rb - ra || a.name.localeCompare(b.name);
+      });
       document.getElementById('view-upstreams').innerHTML = \`
+        <div class="card highlight-green" style="padding:12px 16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div>
+              <strong>Zero-Config Auto-Discovery Active</strong>
+              <div class="sub">Route any HTTPS MCP server via <code>\${esc(location.origin)}/mcp?target=https://...</code> (with <code>X-MCP-Shield-Key</code>) or run <code>npm run setup:sync</code> — new MCP servers and LLM clients are auto-discovered in safe <strong>Dry-Run</strong> mode and ranked by risk automatically.</div>
+            </div>
+            <span class="pill blue">HTTP HANDSHAKE SNIFFING ON</span>
+          </div>
+        </div>
+
         <div class="card">
-          <div class="section-title">Configured MCP Servers &amp; APIs</div>
+          <div class="section-title">Configured &amp; Auto-Discovered MCP Servers (\${esc(sortedUpstreams.length)}) <span class="sub">Sorted highest risk first</span></div>
           <div class="table-wrap"><table>
-            <thead><tr><th>MCP Server</th><th>Status</th><th>Endpoint &amp; Package</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Risk Rank</th><th>MCP Server</th><th>Status</th><th>Endpoint, Package &amp; Discovered Info</th><th>Actions</th></tr></thead>
             <tbody>
-              \${p.upstreams.map(u => \`
-                <tr>
-                  <td><strong>\${esc(u.name)}</strong><div class="mono" style="color:var(--muted);">/mcp/\${esc(u.id)}</div></td>
-                  <td>\${u.mode === 'enforce' ? '<span class="pill green">ENFORCED</span>' : '<span class="pill amber">DRY-RUN</span>'}</td>
-                  <td class="mono">\${esc(u.url)}<div style="color:var(--muted);">\${esc(u.packageName || '—')}@\${esc(u.packageVersion || '*')} · dev: \${esc(u.developer || 'unknown')}</div></td>
-                  <td style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <button class="btn sm" data-action="set-mode" data-id="\${esc(u.id)}" data-mode="\${u.mode === 'enforce' ? 'dry_run' : 'enforce'}">\${u.mode === 'enforce' ? 'Dry-Run' : 'Enforce'}</button>
-                    <button class="btn sm" data-action="copy-mcp" data-id="\${esc(u.id)}">Copy Config</button>
-                    <button class="btn danger sm" data-action="delete-upstream" data-id="\${esc(u.id)}">Remove</button>
-                  </td>
-                </tr>
-              \`).join('')}
+              \${sortedUpstreams.map(u => {
+                const rank = rankById.get(u.id);
+                return \`
+                  <tr>
+                    <td>\${rank ? pillForRisk(rank.riskLevel, rank.riskScore) : '<span class="pill">—</span>'}</td>
+                    <td>
+                      <strong>\${esc(u.name)}</strong> \${u.autoDiscovered ? '<span class="pill blue" style="font-size:10px;">AUTO</span>' : ''}
+                      <div class="mono" style="color:var(--muted);">/mcp/\${esc(u.id)}</div>
+                    </td>
+                    <td>\${u.mode === 'enforce' ? '<span class="pill green">ENFORCED</span>' : '<span class="pill amber">DRY-RUN</span>'}</td>
+                    <td class="mono">
+                      \${esc(u.url)}
+                      <div style="color:var(--muted);">\${esc(u.packageName || u.discoveredServerName || '—')}@\${esc(u.packageVersion || u.discoveredServerVersion || '*')} · dev: \${esc(u.developer || 'unknown')}</div>
+                      \${(u.discoveredClients && u.discoveredClients.length) ? '<div style="color:var(--cyan);font-size:11px;">Agents: ' + esc(u.discoveredClients.join(', ')) + '</div>' : ''}
+                    </td>
+                    <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                      <button class="btn sm" data-action="set-mode" data-id="\${esc(u.id)}" data-mode="\${u.mode === 'enforce' ? 'dry_run' : 'enforce'}">\${u.mode === 'enforce' ? 'Dry-Run' : 'Enforce'}</button>
+                      <button class="btn sm" data-action="copy-mcp" data-id="\${esc(u.id)}">Copy Config</button>
+                      <button class="btn danger sm" data-action="delete-upstream" data-id="\${esc(u.id)}">Remove</button>
+                    </td>
+                  </tr>
+                \`;
+              }).join('')}
             </tbody>
           </table></div>
         </div>

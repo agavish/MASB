@@ -119,6 +119,37 @@ export interface UpstreamServer {
   tags?: string[];
   /** Non-secret static routing headers only */
   headers?: Record<string, string>;
+  /** Populated automatically from live HTTP initialize handshakes or CLI sync */
+  autoDiscovered?: boolean;
+  discoveredServerName?: string;
+  discoveredServerVersion?: string;
+  discoveredClients?: string[];
+  lastSeenAt?: string;
+}
+
+export interface UpstreamRiskFactor {
+  ruleId: string;
+  severity: Severity;
+  title: string;
+  reason: string;
+  points: number;
+  cveId?: string;
+  campaignId?: string;
+  referenceUrl?: string;
+}
+
+export interface UpstreamRiskRank {
+  upstreamId: string;
+  upstreamName: string;
+  url: string;
+  mode: UpstreamMode;
+  autoDiscovered: boolean;
+  discoveredServer?: string;
+  discoveredClients: string[];
+  riskScore: number; // 0 (safest) to 100 (critical active breach)
+  riskLevel: Severity;
+  driftCount: number;
+  factors: UpstreamRiskFactor[];
 }
 
 export interface ScopedExclusion {

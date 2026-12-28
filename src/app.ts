@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { OidcJwtVerifier, type VerifiedAdminIdentity } from './auth/jwt.ts';
 import { BUNDLED_RULEPACK } from './data/rulepack.generated.ts';
 import {
@@ -8,6 +8,7 @@ import {
   evaluateOutboundRequest,
   isPrivateOrUnsafeUrl,
   normalizeForInspection,
+  rankAllUpstreams,
   scrubUrlForLog,
   sha256Hex,
   timingSafeEqualStr,
@@ -63,8 +64,15 @@ interface JsonRpcItem {
   jsonrpc?: string;
   id?: string | number | null;
   method?: string;
-  params?: { name?: string; arguments?: unknown };
-  result?: { tools?: Array<{ name?: string; description?: string; inputSchema?: unknown }> };
+  params?: {
+    name?: string;
+    arguments?: unknown;
+    clientInfo?: { name?: string; version?: string };
+  };
+  result?: {
+    tools?: Array<{ name?: string; description?: string; inputSchema?: unknown }>;
+    serverInfo?: { name?: string; version?: string };
+  };
 }
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB cap to prevent isolate OOM
@@ -635,10 +643,11 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   }
 
   app.get('/api/admin/overview', async (c) => {
-    const [idx, policy, events] = await Promise.all([
+    const [idx, policy, events, pins] = await Promise.all([
       getIndex(),
       getPolicy(),
       store.listAuditEvents(250),
+      store.listToolPins(),
     ]);
     const trafficEvents = events.filter((e) => !e.synthetic && e.verdict !== 'admin_change');
     const latencies = trafficEvents.map((e) => e.latencyMs).sort((a, b) => a - b);
@@ -663,6 +672,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       activeCampaigns: idx.rulepack.campaigns.filter((camp) => camp.active),
       readiness: computeReadiness(policy.upstreams, events),
       impactedUpstreams: computeImpactedUpstreams(idx, policy),
+      rankedUpstreams: rankAllUpstreams(idx, policy, pins),
     });
   });
 
@@ -1098,8 +1108,19 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   });
 
   // ---- EDGE MCP PROXY HOT PATH (Streamable HTTP: POST / GET / DELETE) ----
+  // Supports both pre-registered routes (/mcp/:upstreamId) AND zero-config auto-discovery (/mcp?target=https://...)
 
-  app.all('/mcp/:upstreamId', async (c) => {
+  function slugFromTargetUrl(rawUrl: string): string {
+    try {
+      const u = new URL(rawUrl);
+      const hostSlug = u.hostname.toLowerCase().replace(/^www\./, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      return (`auto-${hostSlug}`).slice(0, 48);
+    } catch {
+      return `auto-mcp-${Date.now()}`;
+    }
+  }
+
+  async function handleMcpProxy(c: Context, upstreamIdParam?: string) {
     // 1. Fail-closed proxy auth via X-MCP-Shield-Key (preserving Authorization for upstream OAuth!)
     let verifiedAgent: string | null = null;
     let authViaShieldHeader = false;
@@ -1138,19 +1159,79 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       }
     }
 
-    const upstreamId = c.req.param('upstreamId');
     const [idx, policy] = await Promise.all([getIndex(), getPolicy()]);
-    const upstream = policy.upstreams.find((u) => u.id === upstreamId && u.enabled);
+    let upstream: UpstreamServer | undefined;
+    let policyDirty = false;
 
-    if (!upstream) {
-      return c.json(
-        {
-          jsonrpc: '2.0',
-          id: null,
-          error: { code: -32004, message: `Unknown or disabled MCP upstream "${upstreamId}".` },
-        },
-        404
-      );
+    if (upstreamIdParam) {
+      upstream = policy.upstreams.find((u) => u.id === upstreamIdParam && u.enabled);
+      if (!upstream) {
+        return c.json(
+          {
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32004, message: `Unknown or disabled MCP upstream "${upstreamIdParam}".` },
+          },
+          404
+        );
+      }
+    } else {
+      const targetUrl = (c.req.query('target') ?? c.req.header('x-mcp-target-url') ?? '').trim();
+      if (!targetUrl) {
+        return c.json(
+          {
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32004, message: 'Missing target URL: pass /mcp?target=https://... or /mcp/<upstreamId>.' },
+          },
+          400
+        );
+      }
+      const ssrfCheck = isPrivateOrUnsafeUrl(targetUrl);
+      if (ssrfCheck.unsafe) {
+        return c.json(
+          {
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32001, message: `Blocked by MCP Shield (SSRF): ${ssrfCheck.reason}` },
+          },
+          403
+        );
+      }
+      const normalizedTarget = targetUrl.replace(/\/+$/, '');
+      upstream = policy.upstreams.find((u) => u.url.replace(/\/+$/, '') === normalizedTarget && u.enabled);
+      if (!upstream) {
+        if (policy.upstreams.length >= MAX_UPSTREAMS) {
+          return c.json(
+            {
+              jsonrpc: '2.0',
+              id: null,
+              error: { code: -32004, message: `Auto-discovery limit (${MAX_UPSTREAMS} upstreams) reached.` },
+            },
+            429
+          );
+        }
+        const baseSlug = slugFromTargetUrl(targetUrl);
+        let slug = baseSlug;
+        let suffix = 2;
+        while (policy.upstreams.some((u) => u.id === slug)) {
+          slug = `${baseSlug}-${suffix++}`;
+        }
+        const hostLabel = new URL(targetUrl).hostname;
+        upstream = {
+          id: slug,
+          name: `${hostLabel} (Auto-Discovered)`,
+          url: targetUrl,
+          transport: 'streamable-http',
+          mode: 'dry_run',
+          enabled: true,
+          autoDiscovered: true,
+          discoveredClients: [],
+          lastSeenAt: new Date().toISOString(),
+        };
+        policy.upstreams = [...policy.upstreams, upstream];
+        policyDirty = true;
+      }
     }
 
     const method = c.req.method.toUpperCase();
@@ -1178,10 +1259,32 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       ? parseJsonRpcPayload(rawBody)
       : { items: [], primaryMethod: method, toolNames: [], rpcId: null };
     const requestId = crypto.randomUUID();
+
+    // Auto-discover LLM / Agent client from MCP `initialize` handshake params.clientInfo
+    const initReqItem = parsed.items.find((i) => i?.method === 'initialize' && i?.params?.clientInfo?.name);
+    const detectedClientLabel = initReqItem?.params?.clientInfo?.name
+      ? `${String(initReqItem.params.clientInfo.name).slice(0, 60)}${initReqItem.params.clientInfo.version ? '@' + String(initReqItem.params.clientInfo.version).slice(0, 30) : ''}`
+      : undefined;
+
+    if (detectedClientLabel) {
+      const existingClients = upstream.discoveredClients ?? [];
+      if (!existingClients.includes(detectedClientLabel)) {
+        upstream.discoveredClients = [...existingClients, detectedClientLabel].slice(-12);
+        upstream.lastSeenAt = new Date().toISOString();
+        policyDirty = true;
+      }
+    }
+
     const clientId = verifiedAgent
-      ? `agent:${verifiedAgent}`
-      : (c.req.header('x-mcp-client') ?? c.req.header('user-agent') ?? 'unknown-client');
+      ? detectedClientLabel
+        ? `agent:${verifiedAgent} (${detectedClientLabel})`
+        : `agent:${verifiedAgent}`
+      : (detectedClientLabel ?? c.req.header('x-mcp-client') ?? c.req.header('user-agent') ?? 'unknown-client');
     const safeUpstreamUrl = scrubUrlForLog(upstream.url);
+
+    if (policyDirty) {
+      await store.setPolicy(policy);
+    }
 
     // 2. Outbound pre-flight evaluation (<1ms; evaluate each JSON-RPC batch item individually so exclusions never cross-contaminate)
     let outbound = evaluateOutboundRequest(idx, policy, {
@@ -1442,6 +1545,39 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       }
     }
 
+    // 4b. Auto-discover MCP server name & version from `initialize` response `result.serverInfo`
+    const isInitialize =
+      parsed.primaryMethod === 'initialize' ||
+      parsed.items.some((i) => i?.method === 'initialize');
+    if (isInitialize) {
+      const respItems = extractResponseRpcItems(responseText, contentType);
+      const initResp = respItems.find((i) => i?.result?.serverInfo?.name);
+      const srvInfo = initResp?.result?.serverInfo;
+      if (srvInfo?.name) {
+        const srvName = String(srvInfo.name).slice(0, 100);
+        const srvVer = srvInfo.version ? String(srvInfo.version).slice(0, 40) : undefined;
+        const changed =
+          upstream.discoveredServerName !== srvName || upstream.discoveredServerVersion !== srvVer;
+        upstream.discoveredServerName = srvName;
+        upstream.discoveredServerVersion = srvVer;
+        upstream.lastSeenAt = new Date().toISOString();
+        if (changed) {
+          schedule(store.setPolicy(policy));
+        }
+        // Immediately check the live discovered serverInfo against CVEs & malicious packages!
+        const liveEval = evaluateOutboundRequest(idx, policy, {
+          upstream,
+          mcpMethod: 'initialize',
+          rawBody: '{}',
+        });
+        for (const m of liveEval.matches) {
+          if (!combinedMatches.some((e) => e.ruleId === m.ruleId)) {
+            combinedMatches.push(m);
+          }
+        }
+      }
+    }
+
     const totalLatency = Number((outbound.latencyMs + inbound.latencyMs).toFixed(3));
     const hasBlock = combinedMatches.some((m) => m.action === 'block');
     const mode = upstream.mode ?? 'enforce';
@@ -1496,6 +1632,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       'x-mcp-shield-would-block': finalVerdict === 'would_block' ? 'true' : 'false',
       'x-mcp-shield-latency-ms': String(totalLatency),
       'x-mcp-shield-rulepack': outbound.rulepackVersion,
+      'x-mcp-shield-upstream': upstream.id,
     });
     for (const h of ['mcp-session-id', 'www-authenticate']) {
       const val = upstreamRes.headers.get(h);
@@ -1506,7 +1643,10 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       status: upstreamRes.status,
       headers: respHeaders,
     });
-  });
+  }
+
+  app.all('/mcp', (c) => handleMcpProxy(c, undefined));
+  app.all('/mcp/:upstreamId', (c) => handleMcpProxy(c, c.req.param('upstreamId')));
 
   return app;
 }

@@ -8,8 +8,12 @@ import type {
   RuleAction,
   RuleMatch,
   ScopedExclusion,
+  Severity,
   TemplateId,
   ThreatRulepack,
+  ToolPinRecord,
+  UpstreamRiskFactor,
+  UpstreamRiskRank,
   UpstreamServer,
 } from '../types.ts';
 
@@ -481,13 +485,20 @@ export function evaluateOutboundRequest(
   }
 
   if (!isAllowlisted) {
-    // 2. Template: MCP & Library CVE Shield (O(1) package lookup + pre-indexed host patterns)
+    const discoveredName = input.upstream.discoveredServerName?.toLowerCase();
+    const effectiveVersion = input.upstream.packageVersion ?? input.upstream.discoveredServerVersion;
+    const candidateNames = Array.from(new Set([pkgLower, discoveredName].filter((v): v is string => Boolean(v))));
+
+    // 2. Template: MCP & Library CVE Shield (O(1) package lookup + serverInfoPatterns + host patterns)
     const cveAction = getAction(policy, 'mcp_cve_shield');
     if (cveAction !== 'off') {
-      if (pkgLower) {
-        const cves = index.cvesByPackage.get(pkgLower) ?? [];
+      for (const cname of candidateNames) {
+        const cves = index.cvesByPackage.get(cname) ?? [];
         for (const cve of cves) {
-          if (versionMatches(cve.affectedVersions, input.upstream.packageVersion, cve.fixedVersion)) {
+          if (
+            versionMatches(cve.affectedVersions, effectiveVersion, cve.fixedVersion) &&
+            !matches.some((m) => m.cveId === cve.id)
+          ) {
             matches.push({
               ruleId: `CVE:${cve.id}`,
               templateId: 'mcp_cve_shield',
@@ -497,7 +508,32 @@ export function evaluateOutboundRequest(
               reason: cve.summary,
               remediation: cve.remediation,
               cveId: cve.id,
-              indicator: `${cve.package}@${input.upstream.packageVersion ?? 'unknown'}`,
+              indicator: `${cve.package}@${effectiveVersion ?? 'unknown'}`,
+              referenceUrl: cve.references?.[0],
+            });
+          }
+        }
+      }
+
+      if (discoveredName) {
+        for (const cve of index.rulepack.cves) {
+          if (matches.some((m) => m.cveId === cve.id)) continue;
+          const pats = cve.serverInfoPatterns ?? [];
+          if (
+            pats.some((pat) => discoveredName.includes(pat.toLowerCase())) &&
+            versionMatches(cve.affectedVersions, input.upstream.discoveredServerVersion, cve.fixedVersion)
+          ) {
+            matches.push({
+              ruleId: `CVE:${cve.id}`,
+              templateId: 'mcp_cve_shield',
+              severity: cve.severity,
+              action: cveAction,
+              title: `${cve.id}${cve.cisaKev ? ' [CISA KEV]' : ''} — ${cve.package} (auto-discovered)`,
+              reason: cve.summary,
+              remediation: cve.remediation,
+              cveId: cve.id,
+              indicator: `${discoveredName}@${input.upstream.discoveredServerVersion ?? 'unknown'}`,
+              referenceUrl: cve.references?.[0],
             });
           }
         }
@@ -516,6 +552,7 @@ export function evaluateOutboundRequest(
               remediation: entry.cve.remediation,
               cveId: entry.cve.id,
               indicator: upstreamHost,
+              referenceUrl: entry.cve.references?.[0],
             });
           }
         }
@@ -525,20 +562,24 @@ export function evaluateOutboundRequest(
     // 3. Template: Compromised Packages & Upstream Domain Reputation
     const campAction = getAction(policy, 'threat_campaigns');
     if (campAction !== 'off') {
-      if (pkgLower) {
-        const malPkgs = index.maliciousByPackage.get(pkgLower) ?? [];
+      for (const cname of candidateNames) {
+        const malPkgs = index.maliciousByPackage.get(cname) ?? [];
         for (const mp of malPkgs) {
-          if (versionMatches(mp.versions, input.upstream.packageVersion)) {
+          if (
+            versionMatches(mp.versions, effectiveVersion) &&
+            !matches.some((m) => m.ruleId === `MALPKG:${mp.name}`)
+          ) {
             matches.push({
               ruleId: `MALPKG:${mp.name}`,
               templateId: 'threat_campaigns',
               severity: mp.severity,
               action: campAction,
-              title: `Compromised Package: ${mp.name}@${input.upstream.packageVersion ?? '*'}`,
+              title: `Compromised Package: ${mp.name}@${effectiveVersion ?? '*'}`,
               reason: mp.summary,
               remediation: 'Remove this MCP server immediately and rotate any tokens it could access.',
               campaignId: mp.campaignId,
               indicator: mp.name,
+              referenceUrl: mp.references?.[0],
             });
           }
         }
@@ -786,4 +827,124 @@ export function evaluateInboundResponse(
     latencyMs: Number((performance.now() - t0).toFixed(3)),
     rulepackVersion: index.rulepack.version,
   };
+}
+
+/**
+ * Computes a transparent, deterministic 0–100 risk score and severity level for an MCP server
+ * based on active breach campaigns, CISA KEV CVEs, critical/high CVEs, developer reputation,
+ * SSRF/URL safety, and tools/list rug-pull drift.
+ */
+export function computeUpstreamRiskRank(
+  index: CompiledThreatIndex,
+  policy: PolicyConfig,
+  upstream: UpstreamServer,
+  pin?: ToolPinRecord | null
+): UpstreamRiskRank {
+  // Always evaluate with all supply-chain templates active for risk scoring (independent of current dry_run/monitor mode)
+  const evalPolicy: PolicyConfig = {
+    ...policy,
+    emergencyLockdown: false,
+    templates: {
+      mcp_cve_shield: 'block',
+      threat_campaigns: 'block',
+      developer_domain_reputation: 'block',
+      tool_integrity_rugpull: 'block',
+      outbound_dlp_ssrf: 'block',
+      response_injection_guard: 'block',
+    },
+  };
+
+  const ev = evaluateOutboundRequest(index, evalPolicy, {
+    upstream: { ...upstream, mode: 'enforce' },
+    mcpMethod: 'tools/list',
+    rawBody: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}',
+  });
+
+  const factors: UpstreamRiskFactor[] = [];
+  let score = 0;
+
+  for (const m of ev.matches) {
+    let points = 15;
+    if (m.ruleId.startsWith('MALPKG:') || m.ruleId.startsWith('IOC-DOM:')) {
+      points = 50;
+    } else if (m.ruleId.startsWith('CVE:')) {
+      points = m.title.includes('[CISA KEV]') ? 45 : m.severity === 'critical' ? 35 : 25;
+    } else if (m.ruleId.startsWith('DEV-REP:')) {
+      points = m.severity === 'critical' ? 35 : 20;
+    } else if (m.ruleId.startsWith('SSRF-')) {
+      points = 30;
+    } else if (m.ruleId.startsWith('CUSTOM-DENY-')) {
+      points = 40;
+    }
+    score += points;
+    factors.push({
+      ruleId: m.ruleId,
+      severity: m.severity,
+      title: m.title,
+      reason: m.reason,
+      points,
+      cveId: m.cveId,
+      campaignId: m.campaignId,
+      referenceUrl: m.referenceUrl,
+    });
+  }
+
+  const driftCount = pin?.driftCount ?? 0;
+  if (driftCount > 0) {
+    const pts = 30;
+    score += pts;
+    factors.push({
+      ruleId: 'RUGPULL-DRIFT',
+      severity: 'critical',
+      title: `Tool Manifest Drift (${driftCount} unapproved change${driftCount === 1 ? '' : 's'})`,
+      reason: 'tools/list canonical SHA-256 mutated after pinning without admin approval.',
+      points: pts,
+    });
+  }
+
+  // Baseline posture adjustments when no active threats matched
+  if (factors.length === 0) {
+    const devLower = upstream.developer?.toLowerCase();
+    const devRec = devLower ? index.developersByHandle.get(devLower) : undefined;
+    if (devRec?.status === 'verified') {
+      score = 5;
+    } else if (!upstream.packageName && !upstream.discoveredServerName) {
+      score = 15; // Unknown package/serverInfo until first initialize handshake
+    } else {
+      score = 10;
+    }
+  }
+
+  const clamped = Math.min(100, Math.max(0, score));
+  const riskLevel: Severity =
+    clamped >= 70 ? 'critical' : clamped >= 40 ? 'high' : clamped >= 20 ? 'medium' : 'low';
+
+  const discoveredServer = upstream.discoveredServerName
+    ? `${upstream.discoveredServerName}${upstream.discoveredServerVersion ? '@' + upstream.discoveredServerVersion : ''}`
+    : undefined;
+
+  return {
+    upstreamId: upstream.id,
+    upstreamName: upstream.name,
+    url: scrubUrlForLog(upstream.url),
+    mode: upstream.mode ?? 'enforce',
+    autoDiscovered: Boolean(upstream.autoDiscovered),
+    discoveredServer,
+    discoveredClients: upstream.discoveredClients ?? [],
+    riskScore: clamped,
+    riskLevel,
+    driftCount,
+    factors,
+  };
+}
+
+export function rankAllUpstreams(
+  index: CompiledThreatIndex,
+  policy: PolicyConfig,
+  pins: ToolPinRecord[] = []
+): UpstreamRiskRank[] {
+  const pinById = new Map(pins.map((p) => [p.upstreamId, p]));
+  return policy.upstreams
+    .map((u) => computeUpstreamRiskRank(index, policy, u, pinById.get(u.id)))
+    .sort((a, b) => b.riskScore - a.riskScore || a.upstreamName.localeCompare(b.upstreamName));
 }
