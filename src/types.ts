@@ -62,7 +62,7 @@ export interface UpstreamRiskRank {
 export interface ScopedExclusion { id: string; upstreamId: string; ruleId: string; toolName?: string; reason: string; createdAt: string; expiresAt?: string }
 
 export interface PolicyConfig {
-  preset: PolicyPreset | 'custom'; emergencyLockdown: boolean; reputationThreshold: number;
+  preset: PolicyPreset | 'custom'; emergencyLockdown: boolean; masbOnlyMode?: boolean; reputationThreshold: number;
   templates: Record<TemplateId, RuleAction>;
   rateLimit?: { maxCallsPerMinute: number; loopThreshold?: number; maxTokensPerMinute?: number };
   promptGuard?: { canaryTokens?: string[]; promptShingles?: string[]; minShingleMatches?: number };

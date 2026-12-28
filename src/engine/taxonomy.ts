@@ -66,6 +66,14 @@ export function classifyMcpTaxonomy(
     return { owaspMcpId: 'MCP10', weaknessTag: 'X-TENANT', cweId: 'CWE-200' };
   }
 
+  // MCP09: Shadow MCP Servers / MASB-Only Mode Enforcement
+  if (id.startsWith('MASB-ONLY-UNREGISTERED')) {
+    return { owaspMcpId: 'MCP09', weaknessTag: 'SHADOW-MCP', cweId: 'CWE-1059' };
+  }
+  if (id.startsWith('MASB-ONLY-CLIENT-CRED')) {
+    return { owaspMcpId: 'MCP01', weaknessTag: 'TOKEN-LEAK', cweId: 'CWE-522' };
+  }
+
   // MCP07: Authentication / Brute-Force / Lockdown
   if (id.startsWith('AUTH-') || id.startsWith('LOCKDOWN')) {
     return { owaspMcpId: 'MCP07', weaknessTag: 'AUTH-BYPASS', cweId: 'CWE-287' };

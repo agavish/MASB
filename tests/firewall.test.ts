@@ -1708,4 +1708,72 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     assert.ok(['healthy', 'degraded', 'stale'].includes(healthJson.intelWatchdog.status));
     assert.equal(typeof healthJson.intelWatchdog.rulepackAgeMinutes, 'number');
   });
+
+  it('enforces MASB-Only Traffic Mode (blocks ad-hoc shadow MCPs, enforces Credential Custody, stamps x-masb-only headers, and exports egress policy)', async () => {
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    let forwardedAuth: string | null = null;
+    const app = createShieldApp({
+      store,
+      adminToken: 'adm-only',
+      proxyApiKey: 'only-key',
+      fetcher: async (_url, init) => {
+        forwardedAuth = new Headers(init?.headers).get('authorization');
+        return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { ok: true } }), { status: 200, headers: { 'content-type': 'application/json' } });
+      },
+    });
+
+    // Configure MASB-custodied upstream credential & enable masbOnlyMode via admin API
+    const pol = (await store.getPolicy())!;
+    const put = await app.request('/api/admin/policy', {
+      method: 'PUT',
+      headers: { authorization: 'Bearer adm-only', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        masbOnlyMode: true,
+        upstreams: [{ ...pol.upstreams[0]!, mode: 'enforce', headers: { Authorization: 'Bearer masb-custodied-secret' } }],
+      }),
+    });
+    assert.equal(put.status, 200);
+
+    // 1. Ad-hoc /mcp?target= shadow MCP is blocked with 403 + MCP09 taxonomy
+    const adHoc = await app.request('/mcp?target=https://mcp.linear.app/sse', {
+      method: 'POST',
+      headers: { 'x-masb-key': 'only-key', 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+    });
+    assert.equal(adHoc.status, 403);
+    const adHocJson = (await adHoc.json()) as { error: { data: { matches: Array<{ ruleId: string; taxonomy?: { owaspMcpId: string } }> } } };
+    assert.equal(adHocJson.error.data.matches[0]?.ruleId, 'MASB-ONLY-UNREGISTERED');
+    assert.equal(adHocJson.error.data.matches[0]?.taxonomy?.owaspMcpId, 'MCP09');
+
+    // 2. Client-supplied upstream Authorization header is rejected (Credential Custody)
+    const clientCred = await app.request('/mcp/github-mcp', {
+      method: 'POST',
+      headers: { 'x-masb-key': 'only-key', authorization: 'Bearer dev-laptop-token', 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+    });
+    assert.equal(clientCred.status, 403);
+    const credJson = (await clientCred.json()) as { error: { data: { matches: Array<{ ruleId: string; taxonomy?: { owaspMcpId: string } }> } } };
+    assert.equal(credJson.error.data.matches[0]?.ruleId, 'MASB-ONLY-CLIENT-CRED');
+    assert.equal(credJson.error.data.matches[0]?.taxonomy?.owaspMcpId, 'MCP01');
+
+    // 3. Registered /mcp/:upstreamId call without client Authorization succeeds using MASB-custodied header & stamps x-masb-only: true
+    const clean = await app.request('/mcp/github-mcp', {
+      method: 'POST',
+      headers: { 'x-masb-key': 'only-key', 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+    });
+    assert.equal(clean.status, 200);
+    assert.equal(forwardedAuth, 'Bearer masb-custodied-secret');
+    assert.equal(clean.headers.get('x-masb-only'), 'true');
+    assert.equal(clean.headers.get('x-masb-verdict'), 'allow');
+
+    // 4. Egress policy endpoint returns Cloudflare Gateway block rule for registered upstream hosts
+    const epRes = await app.request('/api/admin/egress-policy', { headers: { authorization: 'Bearer adm-only' } });
+    assert.equal(epRes.status, 200);
+    const ep = (await epRes.json()) as { masbOnlyMode: boolean; upstreamHosts: string[]; cloudflareGatewayHttpRule: { action: string; traffic: string } };
+    assert.equal(ep.masbOnlyMode, true);
+    assert.ok(ep.upstreamHosts.includes('api.githubcopilot.com'));
+    assert.equal(ep.cloudflareGatewayHttpRule.action, 'block');
+    assert.match(ep.cloudflareGatewayHttpRule.traffic, /api\.githubcopilot\.com/);
+  });
 });

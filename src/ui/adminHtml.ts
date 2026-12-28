@@ -782,6 +782,10 @@ document.getElementById('view-rules').innerHTML = \`
 <button class="btn \${p.preset === pr ? 'primary' : ''}" data-action="preset" data-preset="\${pr}">\${pr.toUpperCase()}</button>
 \`).join('')}
 </div></div><div class="sub">Switch globally between Strict, Balanced (recommended), or Monitor (Audit log-only). Per-server Dry-Run mode can also be set on the MCP Servers page.</div></div>
+<div class="card"><div class="section-title"><span>MASB-Only Traffic Mode (Zero-Bypass) \${p.masbOnlyMode ? '<span class="pill green">ENFORCED</span>' : '<span class="pill">FLEXIBLE</span>'}</span><div style="display:flex;gap:8px;flex-wrap:wrap;">
+<button class="btn \${p.masbOnlyMode ? 'danger' : 'primary'} sm" data-action="toggle-masb-only">\${p.masbOnlyMode ? 'Disable MASB-Only Mode' : 'Enable MASB-Only Mode'}</button>
+<button class="btn sm" data-action="copy-egress-policy">Copy Cloudflare Egress Policy</button>
+</div></div><div class="sub">When enabled: (1) blocks unregistered <code>/mcp?target=</code> shadow MCP calls (<code>MCP09</code>), (2) rejects client-supplied upstream <code>Authorization</code> headers so credentials stay inside MASB (<code>MCP01</code>), and (3) stamps <code>x-masb-only: true</code> proof headers. Pair with the Cloudflare Gateway egress rule to block direct external MCP access.</div></div>
 <div class="card"><div class="section-title"><span>OWASP 10/10 Guardrails, HITL &amp; Unified LLM Gateway</span><span class="pill blue">/v1/chat/completions · /v1/messages</span></div>
 <div class="grid-2"><div>
 <div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input id="gr-hitl" type="checkbox" style="width:auto;" \${hitl.enabled ? 'checked' : ''} /> Enable HITL Approval Gate (SHA-256 argument hash lock)</label></div>
@@ -1319,6 +1323,22 @@ await api('/api/admin/approvals/' + encodeURIComponent(id) + '/' + encodeURIComp
 toast('Approval ' + dec + 'd');
 await loadAll();
 });
+} else if (action === 'toggle-masb-only') {
+const next = !state.policy.masbOnlyMode;
+askConfirm(
+next ? 'Enable MASB-Only Traffic Mode?' : 'Disable MASB-Only Traffic Mode?',
+next
+? 'Blocks ad-hoc /mcp?target= shadow MCP calls and rejects client-supplied upstream Authorization headers (Credential Custody). Make sure upstream tokens are configured in MASB (/admin/mcps) first.'
+: 'Re-enables ad-hoc /mcp?target= auto-discovery and client-passed upstream Authorization headers.',
+async () => {
+await api('/api/admin/policy', { method: 'PUT', body: JSON.stringify({ masbOnlyMode: next }) });
+toast('MASB-Only Traffic Mode ' + (next ? 'ENABLED' : 'DISABLED'));
+await loadAll();
+}
+);
+} else if (action === 'copy-egress-policy') {
+const ep = await api('/api/admin/egress-policy');
+await copyText(JSON.stringify(ep.cloudflareGatewayHttpRule, null, 2), 'Copied Cloudflare Gateway Egress Rule JSON');
 } else if (action === 'save-guardrails') {
 const split = v => v.split(',').map(s => s.trim()).filter(Boolean);
 const hitlApprovals = { ...(state.policy.hitlApprovals || { ttlSeconds: 900 }), enabled: !!document.getElementById('gr-hitl').checked };

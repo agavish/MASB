@@ -792,8 +792,35 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       exclusions: patch.exclusions ?? current.exclusions ?? [], upstreams: nextUpstreams, updatedAt: new Date().toISOString(),
     };
     await store.setPolicy(updated);
-    logAdminChange(c, 'control-plane', '/api/admin/policy', 'ADMIN_POLICY_UPDATE', `Updated policy (preset=${updated.preset}, lockdown=${updated.emergencyLockdown}, upstreams=${updated.upstreams.length}, exclusions=${updated.exclusions.length})`);
+    logAdminChange(c, 'control-plane', '/api/admin/policy', 'ADMIN_POLICY_UPDATE', `Updated policy (preset=${updated.preset}, lockdown=${updated.emergencyLockdown}, masbOnly=${Boolean(updated.masbOnlyMode)}, upstreams=${updated.upstreams.length}, exclusions=${updated.exclusions.length})`);
     return c.json({ ok: true, policy: sanitizePolicyForResponse(updated) });
+  });
+
+  app.get('/api/admin/egress-policy', async (c) => {
+    const policy = await getPolicy();
+    const origin = canonicalOrigin(c);
+    let masbHost = 'masb.yourdomain.ai';
+    try { masbHost = new URL(origin).hostname; } catch {}
+    const upstreamHosts = Array.from(new Set(policy.upstreams.filter((u) => u.enabled).map((u) => { try { return new URL(u.url).hostname.toLowerCase(); } catch { return ''; } }).filter(Boolean))).sort();
+    const hostExpr = upstreamHosts.map((h) => `"${h}"`).join(' ');
+    return c.json({
+      masbOnlyMode: Boolean(policy.masbOnlyMode),
+      masbHost,
+      masbOrigin: origin,
+      upstreamHosts,
+      wrapCommand: `npx masb-cli wrap --proxy ${origin}`,
+      cloudflareGatewayHttpRule: {
+        name: 'MASB-Only: Block Direct External MCP Egress',
+        action: 'block',
+        traffic: upstreamHosts.length ? `http.request.host in {${hostExpr}}` : 'http.request.uri.path contains "/mcp"',
+        description: `Force all external MCP traffic through ${origin}. Allow egress only from MASB Worker/NAT IP.`,
+      },
+      enforcedControls: [
+        'Blocks unregistered /mcp?target= ad-hoc shadow MCP routing (MCP09)',
+        'Rejects client-supplied upstream Authorization headers to enforce MASB Credential Custody (MCP01)',
+        'Stamps x-masb-only: true proof headers on every proxied MCP response',
+      ],
+    });
   });
 
   app.get('/api/admin/intel', async (c) => c.json((await getIndex()).rulepack));
@@ -1095,6 +1122,22 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       if (!upstream) return rpcErr(c, 404, -32004, `Unknown or disabled MCP upstream "${upstreamIdParam}".`);
     } else {
       const targetUrl = (c.req.query('target') ?? c.req.header('x-mcp-target-url') ?? '').trim();
+      if (policy.masbOnlyMode) {
+        const match: RuleMatch = {
+          ruleId: 'MASB-ONLY-UNREGISTERED', templateId: 'excessive_agency_guard', severity: 'high', action: 'block',
+          title: 'MASB-Only Mode: Unregistered Shadow MCP Blocked',
+          reason: 'Ad-hoc /mcp?target= routing is disabled while MASB-Only Mode is enabled. Route exclusively through registered /mcp/<upstreamId> endpoints.',
+          remediation: 'Register this MCP server in /admin/mcps and connect via /mcp/<upstreamId>.',
+        };
+        const enriched = enrichMatchesWithTaxonomy([match]);
+        recordAudit({
+          id: crypto.randomUUID(), ts: new Date().toISOString(), requestId: crypto.randomUUID(),
+          clientId: verifiedAgent ? `agent:${verifiedAgent}` : 'unknown-client',
+          upstreamId: 'unregistered-target', upstreamUrl: scrubUrlForLog(targetUrl || 'missing'), mcpMethod: c.req.method.toUpperCase(),
+          verdict: 'block', mode: 'enforce', latencyMs: 0, rulepackVersion: idx.rulepack.version, matches: enriched,
+        });
+        return rpcErr(c, 403, -32001, `Blocked by MASB-Only Mode: ad-hoc /mcp?target= routing is disabled. Register the MCP server in /admin/mcps and use /mcp/<upstreamId>.`, null, { matches: enriched });
+      }
       if (!targetUrl) return rpcErr(c, 400, -32004, 'Missing target URL: pass /mcp?target=https://... or /mcp/<upstreamId>.');
       const ssrfCheck = isPrivateOrUnsafeUrl(targetUrl);
       if (ssrfCheck.unsafe) return rpcErr(c, 403, -32001, `Blocked by MASB (SSRF): ${ssrfCheck.reason}`);
@@ -1235,6 +1278,18 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       return rpcErr(c, 403, -32001, `Blocked by MASB (${outbound.matches.length} policy violation${outbound.matches.length === 1 ? '' : 's'}): ${summary}`, parsed.rpcId, { requestId, rulepackVersion: outbound.rulepackVersion, latencyMs: outbound.latencyMs, matches: outbound.matches });
     }
 
+    if (policy.masbOnlyMode && authViaShieldHeader && c.req.header('authorization')) {
+      const match: RuleMatch = {
+        ruleId: 'MASB-ONLY-CLIENT-CRED', templateId: 'outbound_dlp_ssrf', severity: 'high', action: 'block',
+        title: 'MASB-Only Mode: Client Upstream Credential Rejected',
+        reason: 'Client-supplied upstream Authorization headers are disallowed in MASB-Only Mode. Store upstream credentials inside MASB (/admin/mcps) so agents cannot bypass MASB directly.',
+        remediation: 'Remove the upstream Authorization header from mcp.json and configure it under MASB upstream headers.',
+      };
+      const enriched = enrichMatchesWithTaxonomy([match]);
+      recordAudit({ ...baseAudit, verdict: 'block', mode: 'enforce', latencyMs: outbound.latencyMs, matches: enriched });
+      return rpcErr(c, 403, -32001, `Blocked by MASB-Only Mode: client-supplied upstream Authorization headers are disabled. Store upstream tokens inside MASB (/admin/mcps).`, parsed.rpcId, { requestId, matches: enriched });
+    }
+
     // 3. Forward upstream (redirect: 'manual' anti-SSRF + timeout)
     const forwardHeaders = new Headers();
     for (const h of ['content-type', 'accept', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id']) { const v = c.req.header(h); if (v) forwardHeaders.set(h, v); }
@@ -1333,7 +1388,10 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     }
 
     const respHeaders = new Headers({
-      'content-type': contentType, 'x-mcp-shield-mode': mode, 'x-mcp-shield-verdict': finalVerdict,
+      'content-type': contentType,
+      'x-masb-only': policy.masbOnlyMode ? 'true' : 'false',
+      'x-masb-mode': mode, 'x-masb-verdict': finalVerdict, 'x-masb-rulepack': outbound.rulepackVersion,
+      'x-mcp-shield-mode': mode, 'x-mcp-shield-verdict': finalVerdict,
       'x-mcp-shield-would-block': finalVerdict === 'would_block' ? 'true' : 'false', 'x-mcp-shield-latency-ms': String(totalLatency),
       'x-mcp-shield-rulepack': outbound.rulepackVersion, 'x-mcp-shield-upstream': upstream.id,
     });

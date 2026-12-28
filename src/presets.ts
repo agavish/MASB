@@ -32,6 +32,7 @@ export function createDefaultPolicy(preset: PolicyPreset = 'balanced'): PolicyCo
   return {
     preset,
     emergencyLockdown: false,
+    masbOnlyMode: false,
     reputationThreshold: preset === 'strict' ? 60 : 40,
     templates: { ...PRESET_TEMPLATES[preset] },
     rateLimit: { maxCallsPerMinute: 120, loopThreshold: 12, maxTokensPerMinute: 250_000 },
