@@ -16,8 +16,8 @@ import { basename, join, resolve } from "node:path";
 // src/data/rulepack.generated.ts
 var BUNDLED_RULEPACK = {
   "schemaVersion": "1.0",
-  "version": "2026.12.28-0849",
-  "generatedAt": "2026-12-28T08:49:09.150Z",
+  "version": "2026.12.28-0924",
+  "generatedAt": "2026-12-28T09:24:05.428Z",
   "sources": [
     "OSV.dev (Open Source Vulnerabilities)",
     "CISA KEV (Known Exploited Vulnerabilities)",
@@ -527,7 +527,7 @@ var BUNDLED_RULEPACK = {
       "reason": "Database connection string containing embedded password detected."
     }
   ],
-  "sha256": "d1f8e2c78d6e5ae9a1000d8fc65cca07dad172a64977cbf7cfbef994799cd645"
+  "sha256": "1283e6d311f34f2b0928c96c0818f33fd6954d6d8176034eef1610a7f015ad64"
 };
 
 // src/engine/index.ts

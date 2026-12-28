@@ -1,5 +1,14 @@
 import { Hono, type Context } from 'hono';
 import { OidcJwtVerifier, type VerifiedAdminIdentity } from './auth/jwt.ts';
+import {
+  clearOAuthStateCookie,
+  clearSessionCookie,
+  createOAuthStateCookie,
+  createSessionCookie,
+  pkceChallengeS256,
+  verifyOAuthStateCookie,
+  verifySessionCookie,
+} from './auth/session.ts';
 import { BUNDLED_RULEPACK } from './data/rulepack.generated.ts';
 import {
   canonicalizeJson,
@@ -28,6 +37,7 @@ import type {
   UpstreamServer,
 } from './types.ts';
 import { renderAdminHtml } from './ui/adminHtml.ts';
+import { renderLoginHtml } from './ui/loginHtml.ts';
 
 export interface ShieldAppOptions {
   store?: ShieldStore;
@@ -44,6 +54,16 @@ export interface ShieldAppOptions {
   oidcIssuer?: string;
   /** Optional comma-separated allowlist of verified admin emails */
   adminAllowedEmails?: string;
+  /** Optional secret for signing HttpOnly masb_session cookies (defaults to derived key from ADMIN_TOKEN / OAuth secret) */
+  sessionSecret?: string;
+  /** GitHub OAuth App credentials for "Continue with GitHub" */
+  githubClientId?: string;
+  githubClientSecret?: string;
+  /** Comma-separated allowlist of GitHub usernames (e.g. "agavish,sec-lead") */
+  adminAllowedGithubUsers?: string;
+  /** Google OAuth 2.0 credentials for "Continue with Google" */
+  googleClientId?: string;
+  googleClientSecret?: string;
   /** Secret for /api/cron/sync-intel */
   cronSecret?: string;
   /** Must be explicitly true to allow unauthenticated local/sandbox dev */
@@ -514,7 +534,19 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     );
   });
 
-  // Fail-closed portable Admin API auth + RBAC (admin / secops / auditor) + scoped SIEM_READ_TOKEN
+  const sessionSigningSecret =
+    options.sessionSecret?.trim() ||
+    adminTokens[0] ||
+    options.githubClientSecret?.trim() ||
+    options.googleClientSecret?.trim() ||
+    '';
+  const githubOAuthEnabled = Boolean(options.githubClientId?.trim() && options.githubClientSecret?.trim());
+  const googleOAuthEnabled = Boolean(options.googleClientId?.trim() && options.googleClientSecret?.trim());
+  const allowedEmailsList = parseTokens(options.adminAllowedEmails).map((e) => e.toLowerCase());
+  const allowedGithubUsers = parseTokens(options.adminAllowedGithubUsers).map((u) => u.toLowerCase());
+  const anyBrowserAuthConfigured = anyAdminAuthConfigured || githubOAuthEnabled || googleOAuthEnabled;
+
+  // Fail-closed portable Admin API auth + RBAC (admin / secops / auditor) + HttpOnly session + scoped SIEM_READ_TOKEN
   app.use('/api/admin/*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
     const method = c.req.method.toUpperCase();
@@ -538,10 +570,10 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       return c.json({ error: `Forbidden: role "${role}" does not have permission for ${method} ${path}.` }, 403);
     };
 
-    if (!anyAdminAuthConfigured && siemReadTokens.length === 0) {
+    if (!anyBrowserAuthConfigured && siemReadTokens.length === 0) {
       if (!allowInsecureDev) {
         return c.json(
-          { error: 'Service misconfigured: configure CF_ACCESS_*, OIDC_*, or ADMIN_TOKEN (fail-closed).' },
+          { error: 'Service misconfigured: configure GitHub/Google OAuth, CF_ACCESS_*, OIDC_*, or ADMIN_TOKEN (fail-closed).' },
           503
         );
       }
@@ -561,7 +593,25 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       return next();
     }
 
-    // 1. Cloudflare Access RS256 JWT (cookie-backed at the edge -> enforce strict CSRF header on mutations)
+    // 1. Signed HttpOnly masb_session cookie (from GitHub OAuth, Google OAuth, or /auth/login)
+    if (sessionSigningSecret) {
+      const cookieIdentity = await verifySessionCookie(c.req.header('cookie'), sessionSigningSecret);
+      if (cookieIdentity) {
+        if (isMutating) {
+          const csrf = c.req.header('x-masb-csrf') ?? c.req.header('x-mcp-shield-csrf');
+          const fetchSite = c.req.header('sec-fetch-site');
+          if (csrf !== '1' || (fetchSite && fetchSite !== 'same-origin')) {
+            return c.json({ error: 'CSRF check failed: X-MASB-CSRF header required for cookie-backed session mutations.' }, 403);
+          }
+        }
+        const denied = enforceRbac(cookieIdentity);
+        if (denied) return denied;
+        c.set('adminIdentity', cookieIdentity);
+        return next();
+      }
+    }
+
+    // 2. Cloudflare Access RS256 JWT (cookie-backed at the edge -> enforce strict CSRF header on mutations)
     const cfJwt = c.req.header('cf-access-jwt-assertion')?.trim();
     if (cfJwt && cfAccessVerifier) {
       const verified = await cfAccessVerifier.verify(cfJwt, 'cloudflare_access');
@@ -583,7 +633,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
     const vercelOidc = c.req.header('x-vercel-oidc-token')?.trim() ?? '';
 
-    // 2. Portable OIDC / Vercel / Okta / Auth0 / Clerk / Google RS256 JWT
+    // 3. Portable OIDC / Vercel / Okta / Auth0 / Clerk / Google RS256 JWT
     const oidcCandidate = vercelOidc || (bearer.split('.').length === 3 ? bearer : '');
     if (oidcCandidate && oidcVerifier) {
       const verified = await oidcVerifier.verify(oidcCandidate, 'oidc_jwt');
@@ -598,13 +648,13 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       }
     }
 
-    // 3. Static / Dual-key ADMIN_TOKEN fallback (disabled when REQUIRE_SSO_ONLY=true)
+    // 4. Headless CLI / API ADMIN_TOKEN Bearer fallback (disabled when REQUIRE_SSO_ONLY=true)
     if (!options.requireSsoOnly && bearer && (await matchesAnyToken(bearer, adminTokens))) {
       c.set('adminIdentity', { subject: 'admin-bearer-token', provider: 'bearer_token', role: 'admin' });
       return next();
     }
 
-    return c.json({ error: 'Unauthorized: valid SSO JWT or Admin Bearer token required.' }, 401);
+    return c.json({ error: 'Unauthorized: sign in via /admin or pass a valid SSO JWT / Admin Bearer token.' }, 401);
   });
 
   // Healthcheck with feed freshness telemetry
@@ -699,10 +749,315 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     return c.json(result, result.status as 200 | 400 | 502);
   });
 
-  // Embedded Admin Panel UI (supports deep-linked routes: /admin/overview, /admin/mcps, /admin/rules, /admin/intel, /admin/audit)
-  app.get('/', (c) => c.html(renderAdminHtml()));
-  app.get('/admin', (c) => c.html(renderAdminHtml()));
-  app.get('/admin/*', (c) => c.html(renderAdminHtml()));
+  // ---- AUTHENTICATION ROUTES (GitHub OAuth · Google OAuth · HttpOnly Session Login · Logout) ----
+  const isSecureReq = (c: Context) => {
+    try {
+      return new URL(c.req.url).protocol === 'https:' || c.req.header('x-forwarded-proto') === 'https';
+    } catch {
+      return true;
+    }
+  };
+
+  async function resolveBrowserSession(c: Context): Promise<VerifiedAdminIdentity | null> {
+    if (allowInsecureDev && !anyBrowserAuthConfigured) {
+      return { subject: 'dev-sandbox', provider: 'dev_bypass', role: 'admin' };
+    }
+    if (sessionSigningSecret) {
+      const s = await verifySessionCookie(c.req.header('cookie'), sessionSigningSecret);
+      if (s) return s;
+    }
+    const cfJwt = c.req.header('cf-access-jwt-assertion')?.trim();
+    if (cfJwt && cfAccessVerifier) {
+      const verified = await cfAccessVerifier.verify(cfJwt, 'cloudflare_access');
+      if (verified.ok) return verified.identity;
+    }
+    return null;
+  }
+
+  function renderGatedLogin(c: Context, error?: string, status: 200 | 401 | 403 = 200) {
+    c.header('Cache-Control', 'no-store');
+    return c.html(
+      renderLoginHtml({
+        githubEnabled: githubOAuthEnabled,
+        googleEnabled: googleOAuthEnabled,
+        tokenLoginEnabled: adminTokens.length > 0,
+        ssoOnly: Boolean(options.requireSsoOnly),
+        error,
+      }),
+      status
+    );
+  }
+
+  app.post('/auth/login', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    if (options.requireSsoOnly || adminTokens.length === 0 || !sessionSigningSecret) {
+      return renderGatedLogin(c, 'Bootstrap key sign-in is disabled; use SSO.', 403);
+    }
+    let token = '';
+    const ct = (c.req.header('content-type') ?? '').toLowerCase();
+    if (ct.includes('application/json')) {
+      try {
+        const body = (await c.req.json()) as { token?: string };
+        token = String(body.token ?? '').trim();
+      } catch {
+        token = '';
+      }
+    } else {
+      const form = await c.req.parseBody();
+      token = String(form.token ?? '').trim();
+    }
+
+    if (!token || !(await matchesAnyToken(token, adminTokens))) {
+      return renderGatedLogin(c, 'Invalid admin key. Please check your ADMIN_TOKEN and try again.', 401);
+    }
+
+    const cookie = await createSessionCookie(
+      { sub: 'admin-session', provider: 'session_login', role: 'admin' },
+      sessionSigningSecret,
+      isSecureReq(c)
+    );
+    const idx = await getIndex();
+    recordAudit({
+      id: crypto.randomUUID(),
+      ts: new Date().toISOString(),
+      requestId: crypto.randomUUID(),
+      clientId: 'admin-session',
+      upstreamId: 'control-plane',
+      upstreamUrl: 'internal://auth/login',
+      mcpMethod: 'ADMIN_LOGIN',
+      verdict: 'admin_change',
+      latencyMs: 0,
+      rulepackVersion: idx.rulepack.version,
+      matches: [],
+      adminAction: 'Session login via HttpOnly cookie',
+    });
+
+    if (ct.includes('application/json')) {
+      c.header('Set-Cookie', cookie);
+      return c.json({ ok: true });
+    }
+    return new Response(null, {
+      status: 303,
+      headers: {
+        location: '/admin/overview',
+        'set-cookie': cookie,
+        'cache-control': 'no-store',
+      },
+    });
+  });
+
+  app.post('/auth/logout', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const cookie = clearSessionCookie(isSecureReq(c));
+    c.header('Set-Cookie', cookie);
+    return c.json({ ok: true });
+  });
+
+  app.get('/auth/github', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    if (!githubOAuthEnabled || !sessionSigningSecret) {
+      return renderGatedLogin(c, 'GitHub OAuth is not configured on this instance.', 403);
+    }
+    const { cookie, state } = await createOAuthStateCookie('github', sessionSigningSecret, isSecureReq(c));
+    const origin = new URL(c.req.url).origin;
+    const params = new URLSearchParams({
+      client_id: options.githubClientId!.trim(),
+      redirect_uri: `${origin}/auth/github/callback`,
+      scope: 'read:user user:email',
+      state,
+    });
+    return new Response(null, {
+      status: 302,
+      headers: {
+        location: `https://github.com/login/oauth/authorize?${params.toString()}`,
+        'set-cookie': cookie,
+        'cache-control': 'no-store',
+      },
+    });
+  });
+
+  app.get('/auth/github/callback', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    if (!githubOAuthEnabled || !sessionSigningSecret) {
+      return renderGatedLogin(c, 'GitHub OAuth is not configured.', 403);
+    }
+    const secure = isSecureReq(c);
+    const clearState = clearOAuthStateCookie(secure);
+    const code = c.req.query('code');
+    const returnedState = c.req.query('state');
+    const verifiedState = await verifyOAuthStateCookie(c.req.header('cookie'), 'github', returnedState, sessionSigningSecret);
+    if (!code || !verifiedState) {
+      c.header('Set-Cookie', clearState);
+      return renderGatedLogin(c, 'GitHub OAuth state expired or invalid. Please try signing in again.', 401);
+    }
+    if (allowedEmailsList.length === 0 && allowedGithubUsers.length === 0) {
+      c.header('Set-Cookie', clearState);
+      return renderGatedLogin(
+        c,
+        'OAuth fail-closed: configure ADMIN_ALLOWED_GITHUB_USERS or ADMIN_ALLOWED_EMAILS before enabling GitHub sign-in.',
+        403
+      );
+    }
+    try {
+      const origin = new URL(c.req.url).origin;
+      const tokenRes = await upstreamFetch('https://github.com/login/oauth/access_token', {
+        method: 'POST',
+        headers: { accept: 'application/json', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          client_id: options.githubClientId!.trim(),
+          client_secret: options.githubClientSecret!.trim(),
+          code,
+          redirect_uri: `${origin}/auth/github/callback`,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const tokenJson = (await tokenRes.json()) as { access_token?: string };
+      if (!tokenJson.access_token) {
+        c.header('Set-Cookie', clearState);
+        return renderGatedLogin(c, 'GitHub token exchange failed.', 401);
+      }
+      const ghHeaders = {
+        authorization: `Bearer ${tokenJson.access_token}`,
+        accept: 'application/vnd.github+json',
+        'user-agent': 'masb-auth',
+      };
+      const userRes = await upstreamFetch('https://api.github.com/user', { headers: ghHeaders, signal: AbortSignal.timeout(8000) });
+      const userJson = (await userRes.json()) as { login?: string; email?: string };
+      const login = (userJson.login ?? '').toLowerCase();
+
+      let verifiedEmail = '';
+      const emailsRes = await upstreamFetch('https://api.github.com/user/emails', { headers: ghHeaders, signal: AbortSignal.timeout(8000) });
+      if (emailsRes.ok) {
+        const emails = (await emailsRes.json()) as Array<{ email?: string; primary?: boolean; verified?: boolean }>;
+        const match = emails.find((e) => e.verified && e.email && allowedEmailsList.includes(e.email.toLowerCase()));
+        const primary = emails.find((e) => e.verified && e.primary && e.email);
+        verifiedEmail = (match?.email ?? primary?.email ?? '').toLowerCase();
+      }
+
+      const authorized =
+        (login && allowedGithubUsers.includes(login)) ||
+        (verifiedEmail && allowedEmailsList.includes(verifiedEmail));
+      if (!authorized) {
+        c.header('Set-Cookie', clearState);
+        return renderGatedLogin(c, `GitHub user "${login || 'unknown'}" is not authorized for MASB Admin.`, 403);
+      }
+
+      const sessionCookie = await createSessionCookie(
+        { sub: login || verifiedEmail, email: verifiedEmail || undefined, provider: 'github_oauth', role: 'admin' },
+        sessionSigningSecret,
+        secure
+      );
+      const headers = new Headers({ location: '/admin/overview', 'cache-control': 'no-store' });
+      headers.append('set-cookie', clearState);
+      headers.append('set-cookie', sessionCookie);
+      return new Response(null, { status: 303, headers });
+    } catch {
+      c.header('Set-Cookie', clearState);
+      return renderGatedLogin(c, 'GitHub OAuth handshake failed. Please try again.', 401);
+    }
+  });
+
+  app.get('/auth/google', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    if (!googleOAuthEnabled || !sessionSigningSecret) {
+      return renderGatedLogin(c, 'Google OAuth is not configured on this instance.', 403);
+    }
+    const { cookie, state, codeVerifier } = await createOAuthStateCookie('google', sessionSigningSecret, isSecureReq(c));
+    const challenge = await pkceChallengeS256(codeVerifier);
+    const origin = new URL(c.req.url).origin;
+    const params = new URLSearchParams({
+      client_id: options.googleClientId!.trim(),
+      redirect_uri: `${origin}/auth/google/callback`,
+      response_type: 'code',
+      scope: 'openid email profile',
+      state,
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      prompt: 'select_account',
+    });
+    return new Response(null, {
+      status: 302,
+      headers: {
+        location: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
+        'set-cookie': cookie,
+        'cache-control': 'no-store',
+      },
+    });
+  });
+
+  app.get('/auth/google/callback', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    if (!googleOAuthEnabled || !sessionSigningSecret) {
+      return renderGatedLogin(c, 'Google OAuth is not configured.', 403);
+    }
+    const secure = isSecureReq(c);
+    const clearState = clearOAuthStateCookie(secure);
+    const code = c.req.query('code');
+    const returnedState = c.req.query('state');
+    const verifiedState = await verifyOAuthStateCookie(c.req.header('cookie'), 'google', returnedState, sessionSigningSecret);
+    if (!code || !verifiedState) {
+      c.header('Set-Cookie', clearState);
+      return renderGatedLogin(c, 'Google OAuth state expired or invalid. Please try again.', 401);
+    }
+    if (allowedEmailsList.length === 0) {
+      c.header('Set-Cookie', clearState);
+      return renderGatedLogin(c, 'OAuth fail-closed: configure ADMIN_ALLOWED_EMAILS before enabling Google sign-in.', 403);
+    }
+    try {
+      const origin = new URL(c.req.url).origin;
+      const tokenRes = await upstreamFetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: options.googleClientId!.trim(),
+          client_secret: options.googleClientSecret!.trim(),
+          code,
+          code_verifier: verifiedState.codeVerifier,
+          grant_type: 'authorization_code',
+          redirect_uri: `${origin}/auth/google/callback`,
+        }).toString(),
+        signal: AbortSignal.timeout(8000),
+      });
+      const tokenJson = (await tokenRes.json()) as { access_token?: string };
+      if (!tokenJson.access_token) {
+        c.header('Set-Cookie', clearState);
+        return renderGatedLogin(c, 'Google token exchange failed.', 401);
+      }
+      const userRes = await upstreamFetch('https://openidconnect.googleapis.com/v1/userinfo', {
+        headers: { authorization: `Bearer ${tokenJson.access_token}` },
+        signal: AbortSignal.timeout(8000),
+      });
+      const userJson = (await userRes.json()) as { email?: string; email_verified?: boolean; sub?: string };
+      const email = (userJson.email ?? '').toLowerCase();
+      if (!email || userJson.email_verified !== true || !allowedEmailsList.includes(email)) {
+        c.header('Set-Cookie', clearState);
+        return renderGatedLogin(c, `Google account "${email || 'unknown'}" is not authorized for MASB Admin.`, 403);
+      }
+      const sessionCookie = await createSessionCookie(
+        { sub: email, email, provider: 'google_oauth', role: 'admin' },
+        sessionSigningSecret,
+        secure
+      );
+      const headers = new Headers({ location: '/admin/overview', 'cache-control': 'no-store' });
+      headers.append('set-cookie', clearState);
+      headers.append('set-cookie', sessionCookie);
+      return new Response(null, { status: 303, headers });
+    } catch {
+      c.header('Set-Cookie', clearState);
+      return renderGatedLogin(c, 'Google OAuth handshake failed. Please try again.', 401);
+    }
+  });
+
+  // Server-side gated Admin Panel UI (unauthenticated visitors only see the MASB Login screen)
+  async function handleAdminPage(c: Context) {
+    c.header('Cache-Control', 'no-store');
+    const session = await resolveBrowserSession(c);
+    if (!session) return renderGatedLogin(c);
+    return c.html(renderAdminHtml());
+  }
+  app.get('/', handleAdminPage);
+  app.get('/admin', handleAdminPage);
+  app.get('/admin/*', handleAdminPage);
 
   // ---- ADMIN CONTROL PLANE API ----
 

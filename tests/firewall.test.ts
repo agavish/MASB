@@ -995,4 +995,137 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     assert.equal(badgeRes.status, 200);
     assert.equal(badgeRes.headers.get('cross-origin-resource-policy'), 'cross-origin');
   });
+
+  it('gates /admin server-side with HttpOnly SameSite=Strict sessions, CSRF protection, logout, and GitHub OAuth', async () => {
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    let ghLogin = 'octocat';
+    const app = createShieldApp({
+      store,
+      adminToken: 'adm_bootstrap_secret',
+      sessionSecret: 'test_session_signing_key_32bytes_min',
+      githubClientId: 'gh_client_123',
+      githubClientSecret: 'gh_secret_456',
+      adminAllowedGithubUsers: 'octocat',
+      fetcher: async (input) => {
+        const u = typeof input === 'string' ? input : input.toString();
+        if (u.startsWith('https://github.com/login/oauth/access_token')) {
+          return new Response(JSON.stringify({ access_token: 'gho_mock_token' }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (u === 'https://api.github.com/user') {
+          return new Response(JSON.stringify({ login: ghLogin, email: `${ghLogin}@example.com` }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (u === 'https://api.github.com/user/emails') {
+          return new Response(JSON.stringify([{ email: `${ghLogin}@example.com`, primary: true, verified: true }]), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response('not found', { status: 404 });
+      },
+    });
+
+    // 1. Unauthenticated GET /admin serves login page only (never dashboard HTML)
+    const unauthAdmin = await app.request('/admin');
+    assert.equal(unauthAdmin.status, 200);
+    const unauthHtml = await unauthAdmin.text();
+    assert.match(unauthHtml, /Sign In — MASB/);
+    assert.match(unauthHtml, /Continue with GitHub/);
+    assert.ok(!unauthHtml.includes('id="lockdown-btn"'), 'Dashboard HTML must not be served to unauthenticated browsers');
+
+    // 2. Invalid POST /auth/login returns 401
+    const badLogin = await app.request('/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-masb-csrf': '1' },
+      body: JSON.stringify({ token: 'wrong_token' }),
+    });
+    assert.equal(badLogin.status, 401);
+
+    // 3. Valid POST /auth/login sets HttpOnly SameSite=Strict masb_session cookie
+    const goodLogin = await app.request('/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-masb-csrf': '1' },
+      body: JSON.stringify({ token: 'adm_bootstrap_secret' }),
+    });
+    assert.equal(goodLogin.status, 200);
+    const setCookie = goodLogin.headers.get('set-cookie') ?? '';
+    assert.match(setCookie, /masb_session=/);
+    assert.match(setCookie, /HttpOnly/);
+    assert.match(setCookie, /SameSite=Strict/);
+    const sessionCookie = setCookie.split(';')[0]!;
+
+    // 4. Authenticated GET /admin with masb_session returns full control plane HTML
+    const authAdmin = await app.request('/admin', {
+      headers: { cookie: sessionCookie },
+    });
+    assert.equal(authAdmin.status, 200);
+    const authHtml = await authAdmin.text();
+    assert.match(authHtml, /id="lockdown-btn"/);
+
+    // 5. Session cookie authenticates GET /api/admin/overview, and enforces CSRF header on PUT /api/admin/policy
+    const ovRes = await app.request('/api/admin/overview', {
+      headers: { cookie: sessionCookie },
+    });
+    assert.equal(ovRes.status, 200);
+
+    const noCsrfPut = await app.request('/api/admin/policy', {
+      method: 'PUT',
+      headers: { cookie: sessionCookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ preset: 'strict' }),
+    });
+    assert.equal(noCsrfPut.status, 403);
+
+    const csrfPut = await app.request('/api/admin/policy', {
+      method: 'PUT',
+      headers: { cookie: sessionCookie, 'content-type': 'application/json', 'x-masb-csrf': '1' },
+      body: JSON.stringify({ preset: 'strict' }),
+    });
+    assert.equal(csrfPut.status, 200);
+
+    // 6. POST /auth/logout clears masb_session
+    const logoutRes = await app.request('/auth/logout', {
+      method: 'POST',
+      headers: { cookie: sessionCookie, 'x-masb-csrf': '1' },
+    });
+    assert.equal(logoutRes.status, 200);
+    assert.match(logoutRes.headers.get('set-cookie') ?? '', /masb_session=.*Max-Age=0/);
+
+    // 7. GitHub OAuth flow: /auth/github -> signed masb_oauth_state -> /auth/github/callback
+    const ghStart = await app.request('https://masb.yourdomain.ai/auth/github');
+    assert.equal(ghStart.status, 302);
+    const ghLoc = new URL(ghStart.headers.get('location')!);
+    assert.equal(ghLoc.hostname, 'github.com');
+    assert.equal(ghLoc.pathname, '/login/oauth/authorize');
+    const stateParam = ghLoc.searchParams.get('state')!;
+    const oauthCookie = (ghStart.headers.get('set-cookie') ?? '').split(';')[0]!;
+    assert.match(oauthCookie, /^masb_oauth_state=/);
+
+    // Allowed GitHub user receives masb_session cookie and 302 -> /admin
+    const ghCbOk = await app.request(
+      `https://masb.yourdomain.ai/auth/github/callback?code=mock_code&state=${encodeURIComponent(stateParam)}`,
+      { headers: { cookie: oauthCookie } }
+    );
+    assert.equal(ghCbOk.status, 303);
+    assert.equal(ghCbOk.headers.get('location'), '/admin/overview');
+    const ghSetCookies = ghCbOk.headers.getSetCookie ? ghCbOk.headers.getSetCookie().join(' | ') : (ghCbOk.headers.get('set-cookie') ?? '');
+    assert.match(ghSetCookies, /masb_session=/);
+    assert.match(ghSetCookies, /HttpOnly/);
+    assert.match(ghSetCookies, /Secure/);
+
+    // Unauthorized GitHub user is denied with 403
+    ghLogin = 'evil_outsider';
+    const ghStart2 = await app.request('https://masb.yourdomain.ai/auth/github');
+    const stateParam2 = new URL(ghStart2.headers.get('location')!).searchParams.get('state')!;
+    const oauthCookie2 = (ghStart2.headers.get('set-cookie') ?? '').split(';')[0]!;
+    const ghCbDeny = await app.request(
+      `https://masb.yourdomain.ai/auth/github/callback?code=mock_code&state=${encodeURIComponent(stateParam2)}`,
+      { headers: { cookie: oauthCookie2 } }
+    );
+    assert.equal(ghCbDeny.status, 403);
+  });
 });

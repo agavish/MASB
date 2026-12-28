@@ -18,6 +18,12 @@ export interface CloudflareEnv {
   OIDC_AUDIENCE?: string;
   OIDC_ISSUER?: string;
   ADMIN_ALLOWED_EMAILS?: string;
+  SESSION_SECRET?: string;
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
+  ADMIN_ALLOWED_GITHUB_USERS?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   CRON_SECRET?: string;
   ALLOW_INSECURE_DEV?: string;
   THREAT_FEED_URL?: string;
@@ -63,6 +69,12 @@ export default {
       oidcAudience: env.OIDC_AUDIENCE,
       oidcIssuer: env.OIDC_ISSUER,
       adminAllowedEmails: env.ADMIN_ALLOWED_EMAILS,
+      sessionSecret: env.SESSION_SECRET,
+      githubClientId: env.GITHUB_CLIENT_ID,
+      githubClientSecret: env.GITHUB_CLIENT_SECRET,
+      adminAllowedGithubUsers: env.ADMIN_ALLOWED_GITHUB_USERS,
+      googleClientId: env.GOOGLE_CLIENT_ID,
+      googleClientSecret: env.GOOGLE_CLIENT_SECRET,
       cronSecret: env.CRON_SECRET,
       allowInsecureDev: env.ALLOW_INSECURE_DEV === 'true',
       threatFeedUrl: env.THREAT_FEED_URL,

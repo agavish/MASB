@@ -690,7 +690,7 @@ export function renderAdminHtml(): string {
       <div class="mono" style="color:var(--accent);font-size:11px;" id="identity-meta">Auth: checking…</div>
       <div class="mono" style="color:var(--muted);font-size:11px;" id="feed-meta">Intel: loading…</div>
       <button class="lockdown-btn" id="lockdown-btn" title="Toggle Emergency Lockdown"><span class="btn-label">Emergency Lockdown: OFF</span><span class="nav-short">LOCK</span></button>
-      <button class="btn sm" id="auth-btn" title="Admin Token / JWT" style="width:100%;"><span class="btn-label">Admin Token / JWT</span><span class="nav-short">KEY</span></button>
+      <button class="btn sm" id="auth-btn" title="Sign Out" style="width:100%;"><span class="btn-label">Sign Out</span><span class="nav-short">OUT</span></button>
     </div>
   </aside>
 
@@ -728,18 +728,6 @@ export function renderAdminHtml(): string {
     <div id="drawer-body"></div>
   </div>
 
-  <div class="modal" id="auth-modal" role="dialog" aria-modal="true" aria-label="Admin Authentication">
-    <h2 style="margin:0 0 8px;font-size:17px;">Admin Token Required</h2>
-    <p class="sub" style="margin:0 0 14px;">Enter your <code>ADMIN_TOKEN</code> (stored only in this browser tab's <code>sessionStorage</code>).</p>
-    <div class="field">
-      <label for="token-input">Bearer Token</label>
-      <input id="token-input" type="password" autocomplete="off" placeholder="Paste ADMIN_TOKEN…" />
-    </div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
-      <button class="btn" id="clear-token-btn">Sign Out</button>
-      <button class="btn primary" id="save-token-btn">Connect</button>
-    </div>
-  </div>
 
   <div class="modal" id="confirm-modal" role="dialog" aria-modal="true" aria-label="Confirm Action">
     <h2 id="confirm-title" style="margin:0 0 8px;font-size:17px;">Confirm Action</h2>
@@ -889,17 +877,15 @@ export function renderAdminHtml(): string {
       if (s < 86400) return Math.floor(s / 3600) + 'h ago';
       return Math.floor(s / 86400) + 'd ago';
     }
-    function getToken() { return sessionStorage.getItem('mcp_shield_admin_token') || ''; }
-    function openAuthModal() {
-      document.getElementById('token-input').value = getToken();
-      document.getElementById('backdrop').classList.add('open');
-      document.getElementById('auth-modal').classList.add('open');
-      setTimeout(() => document.getElementById('token-input').focus(), 40);
+    function getToken() { return ''; }
+    async function signOut() {
+      await fetch('/auth/logout', { method: 'POST', headers: { 'x-masb-csrf': '1' } }).catch(() => {});
+      location.href = '/admin';
     }
     function closeOverlays() {
       document.getElementById('backdrop').classList.remove('open');
       document.getElementById('drawer').classList.remove('open');
-      document.getElementById('auth-modal').classList.remove('open');
+      document.getElementById('auth-modal')?.classList.remove('open');
       document.getElementById('confirm-modal').classList.remove('open');
       document.getElementById('cmdk-modal').classList.remove('open');
       state.confirmAction = null;
@@ -913,18 +899,14 @@ export function renderAdminHtml(): string {
     }
 
     async function api(path, opts = {}) {
-      const token = getToken();
       const headers = {
         'content-type': 'application/json',
-        'x-mcp-shield-csrf': '1',
+        'x-masb-csrf': '1',
         ...(opts.headers || {}),
       };
-      if (token) headers['authorization'] = 'Bearer ' + token;
-      const res = await fetch(path, { ...opts, headers });
+      const res = await fetch(path, { credentials: 'same-origin', ...opts, headers });
       if (res.status === 401) {
-        document.getElementById('nav-status').innerHTML = '<span class="status-dot amber"></span>AUTH';
-        document.getElementById('nav-status').className = 'pill amber';
-        openAuthModal();
+        location.href = '/admin';
         throw new Error('Authentication required');
       }
       if (!res.ok) {
@@ -2225,10 +2207,11 @@ export function renderAdminHtml(): string {
         } else if (action === 'export-audit') {
           const fmt = btn.dataset.fmt || 'ndjson';
           const url = '/api/admin/audit/export?format=' + encodeURIComponent(fmt) + '&verdict=' + encodeURIComponent(state.auditFilter);
-          const token = getToken();
-          const headers = { 'x-mcp-shield-csrf': '1' };
-          if (token) headers['authorization'] = 'Bearer ' + token;
-          const res = await fetch(url, { headers });
+          const res = await fetch(url, {
+            credentials: 'same-origin',
+            headers: { 'x-masb-csrf': '1', 'x-mcp-shield-csrf': '1' },
+          });
+          if (res.status === 401) { window.location.href = '/admin'; return; }
           if (!res.ok) throw new Error('Export failed: HTTP ' + res.status);
           const blob = await res.blob();
           const a = document.createElement('a');
@@ -2512,20 +2495,7 @@ export function renderAdminHtml(): string {
       }
     });
 
-    document.getElementById('auth-btn').addEventListener('click', openAuthModal);
-    document.getElementById('token-input').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('save-token-btn').click(); }
-    });
-    document.getElementById('save-token-btn').addEventListener('click', async () => {
-      sessionStorage.setItem('mcp_shield_admin_token', document.getElementById('token-input').value.trim());
-      closeOverlays();
-      await loadAll();
-    });
-    document.getElementById('clear-token-btn').addEventListener('click', () => {
-      sessionStorage.removeItem('mcp_shield_admin_token');
-      closeOverlays();
-      toast('Signed out');
-    });
+    document.getElementById('auth-btn')?.addEventListener('click', signOut);
 
     function toggleLockdown() {
       const next = !state.policy.emergencyLockdown;

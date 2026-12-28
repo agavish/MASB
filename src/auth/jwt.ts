@@ -14,7 +14,15 @@ export interface OidcVerifierConfig {
 export interface VerifiedAdminIdentity {
   subject: string;
   email?: string;
-  provider: 'cloudflare_access' | 'oidc_jwt' | 'bearer_token' | 'siem_token' | 'dev_bypass';
+  provider:
+    | 'cloudflare_access'
+    | 'oidc_jwt'
+    | 'github_oauth'
+    | 'google_oauth'
+    | 'session_login'
+    | 'bearer_token'
+    | 'siem_token'
+    | 'dev_bypass';
   role?: 'admin' | 'secops' | 'auditor';
 }
 
