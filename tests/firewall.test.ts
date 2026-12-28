@@ -1034,7 +1034,7 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     const unauthAdmin = await app.request('/admin');
     assert.equal(unauthAdmin.status, 200);
     const unauthHtml = await unauthAdmin.text();
-    assert.match(unauthHtml, /Sign In — MASB/);
+    assert.match(unauthHtml, /Sign In \| MASB/);
     assert.match(unauthHtml, /Continue with GitHub/);
     assert.ok(!unauthHtml.includes('id="lockdown-btn"'), 'Dashboard HTML must not be served to unauthenticated browsers');
 

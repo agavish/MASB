@@ -1,6 +1,6 @@
 # Deployment & SOC / SIEM Guide
 
-## 1. Cloudflare Workers (Recommended — 1-Liner)
+## 1. Cloudflare Workers (1-Liner)
 
 ```bash
 npx masb-cli deploy --cf masb.yourdomain.ai
@@ -17,7 +17,7 @@ Auto-logs in, binds `SHIELD_KV`, uploads `ADMIN_TOKEN` + `PROXY_API_KEY`, discov
   ```
   Bind `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` (or Vercel KV) for multi-region state. `vercel.json` schedules `/api/cron/sync-intel` every 15 minutes (`CRON_SECRET`).
 
-* **Docker (GitHub Container Registry — multi-arch `amd64` + `arm64`):**
+* **Docker (GitHub Container Registry, multi-arch `amd64` + `arm64`):**
   ```bash
   docker run -p 8080:8080 -e ADMIN_TOKEN=secret -e PROXY_API_KEY=dev:key ghcr.io/agavish/masb:latest
   ```

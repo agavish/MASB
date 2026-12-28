@@ -22,8 +22,8 @@ npm run intel:compile
 node --experimental-strip-types scripts/compile-intel.ts --live
 ```
 This outputs:
-1. `dist/rulepack.json` — Compact, SHA-256-checksummed bundle pulled by edge cron jobs.
-2. `src/data/rulepack.generated.ts` — Embedded fallback so the firewall keeps enforcing even if the remote feed is unreachable.
+1. `dist/rulepack.json`: Compact, SHA-256-checksummed bundle pulled by edge cron jobs.
+2. `src/data/rulepack.generated.ts`: Embedded fallback so the firewall keeps enforcing even if the remote feed is unreachable.
 
 ## 3. Rulepack Integrity Verification
 Before loading any remote rulepack, `verifyRulepackIntegrity()` checks:

@@ -1,4 +1,4 @@
-# Architecture — MASB (MCP Access Security Broker)
+# Architecture: MASB (MCP Access Security Broker)
 
 MASB (MCP Access Security Broker) is split into **two decoupled planes** so that live AI agent traffic never pays the latency or reliability cost of external threat-intelligence API calls.
 

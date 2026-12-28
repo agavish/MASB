@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
-  "description": "MASB (MCP Access Security Broker) — Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP on Cloudflare, Vercel & Docker.",
+  "description": "MASB (MCP Access Security Broker): Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP on Cloudflare, Vercel & Docker.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agavish/MASB.git"

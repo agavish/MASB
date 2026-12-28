@@ -1,14 +1,14 @@
-# MASB — Brand & Design System
+# MASB: Brand & Design System
 
-**MASB** (*MCP Access Security Broker*) is built with a **Swiss-industrial hardware aesthetic** — inspired by Braun, Teenage Engineering, and aerospace technical monographs. Zero neon cyber-slop, zero 3D glassmorphism, zero fluff.
+**MASB** (*MCP Access Security Broker*) uses a **Swiss-industrial hardware aesthetic** inspired by Braun, Teenage Engineering, and aerospace technical manuals. No neon cyber-slop, no 3D glassmorphism, no fluff.
 
-> **Tagline:** *Trust no tool. The zero-config airlock between your AI agents and MCP servers.*
+> **Tagline:** *Trust no tool. A zero-config airlock between your AI agents and MCP servers.*
 
 ---
 
 ## 1. Visual Identity & Emblem
 
-The MASB mark is a **faceted geometric shield constructed from neural-network nodes and tension lines** — representing an LLM's attention graph enclosed inside a hard security boundary, anchored by a single **International Safety Orange (`#FF4D00`)** broker core.
+The MASB mark is a **faceted geometric shield built from neural-network nodes and tension lines**, representing an LLM's attention graph enclosed inside a hard security boundary and anchored by a single **International Safety Orange (`#FF4D00`)** broker core.
 
 | Asset | File | Purpose |
 | :--- | :--- | :--- |
