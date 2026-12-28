@@ -1277,4 +1277,93 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     assert.equal(patchOffboard.status, 200);
     assert.equal((await app.request('https://masb.yourdomain.ai/api/admin/overview', { headers: { cookie: aliceSession } })).status, 401);
   });
+
+  it('enforces OWASP LLM06 (Excessive Agency) and LLM10 (Rate Limit & Runaway-Loop Circuit Breaker)', async () => {
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const policy = (await store.getPolicy())!;
+    policy.rateLimit = { maxCallsPerMinute: 5, loopThreshold: 3 };
+    policy.upstreams = [
+      { id: 'prod-db', name: 'Prod DB MCP', url: 'https://db.example.com/mcp', transport: 'streamable-http', mode: 'enforce', enabled: true },
+    ];
+    await store.setPolicy(policy);
+
+    const app = createShieldApp({
+      store,
+      adminToken: 'adm_llm_test',
+      proxyApiKey: 'bot:prx_llm_test',
+      fetcher: async () => new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { ok: true } }), { status: 200, headers: { 'content-type': 'application/json' } }),
+    });
+    const proxyHeaders = { 'x-masb-key': 'prx_llm_test', 'content-type': 'application/json' };
+
+    // 1. LLM06-DESTRUCTIVE-TOOL: blocks destructive tool call by default
+    const delRes = await app.request('/mcp/prod-db', {
+      method: 'POST',
+      headers: proxyHeaders,
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'delete_repository', arguments: { repo: 'acme/core' } } }),
+    });
+    assert.equal(delRes.status, 403);
+    assert.match(await delRes.text(), /LLM06-DESTRUCTIVE-TOOL/);
+
+    // 2. LLM06-DANGEROUS-ARGS: blocks DROP TABLE even on a read-only tool name like query_db
+    const sqlRes = await app.request('/mcp/prod-db', {
+      method: 'POST',
+      headers: proxyHeaders,
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'query_db', arguments: { sql: 'SELECT 1; DROP TABLE users;' } } }),
+    });
+    assert.equal(sqlRes.status, 403);
+    assert.match(await sqlRes.text(), /LLM06-DANGEROUS-ARGS/);
+
+    // 3. Explicit allowlist.tools permits the destructive tool
+    const p2 = (await store.getPolicy())!;
+    p2.allowlist.tools = ['delete_repository'];
+    await store.setPolicy(p2);
+    const delAllowed = await app.request('/mcp/prod-db', {
+      method: 'POST',
+      headers: proxyHeaders,
+      body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'delete_repository', arguments: { repo: 'acme/sandbox' } } }),
+    });
+    assert.equal(delAllowed.status, 200);
+
+    // 4. LLM10-RUNAWAY-LOOP: repeating identical tool call >= loopThreshold (3) trips 429 + Retry-After
+    const loopBody = JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'list_tables', arguments: { schema: 'public' } } });
+    // Use fresh app with high maxCallsPerMinute so loop breaker triggers cleanly
+    const loopStore = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const lp = (await loopStore.getPolicy())!;
+    lp.rateLimit = { maxCallsPerMinute: 50, loopThreshold: 3 };
+    lp.upstreams = [{ id: 'prod-db', name: 'Prod DB MCP', url: 'https://db.example.com/mcp', transport: 'streamable-http', mode: 'enforce', enabled: true }];
+    await loopStore.setPolicy(lp);
+    const loopApp = createShieldApp({
+      store: loopStore,
+      adminToken: 'adm_loop',
+      proxyApiKey: 'bot:prx_loop',
+      fetcher: async () => new Response(JSON.stringify({ jsonrpc: '2.0', id: 4, result: { ok: true } }), { status: 200, headers: { 'content-type': 'application/json' } }),
+    });
+    const lh = { 'x-masb-key': 'prx_loop', 'content-type': 'application/json' };
+    assert.equal((await loopApp.request('/mcp/prod-db', { method: 'POST', headers: lh, body: loopBody })).status, 200);
+    assert.equal((await loopApp.request('/mcp/prod-db', { method: 'POST', headers: lh, body: loopBody })).status, 200);
+    const loopTrip = await loopApp.request('/mcp/prod-db', { method: 'POST', headers: lh, body: loopBody });
+    assert.equal(loopTrip.status, 429);
+    assert.equal(loopTrip.headers.get('retry-after'), '60');
+    assert.match(await loopTrip.text(), /LLM10-RUNAWAY-LOOP/);
+
+    // 5. LLM10-RATE-LIMIT: exceeding maxCallsPerMinute (2) across distinct calls returns 429 + Retry-After
+    const rlStore = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const rp = (await rlStore.getPolicy())!;
+    rp.rateLimit = { maxCallsPerMinute: 2, loopThreshold: 0 };
+    rp.upstreams = [{ id: 'prod-db', name: 'Prod DB MCP', url: 'https://db.example.com/mcp', transport: 'streamable-http', mode: 'enforce', enabled: true }];
+    await rlStore.setPolicy(rp);
+    const rlApp = createShieldApp({
+      store: rlStore,
+      adminToken: 'adm_rl',
+      proxyApiKey: 'bot:prx_rl',
+      fetcher: async () => new Response(JSON.stringify({ jsonrpc: '2.0', id: 5, result: { ok: true } }), { status: 200, headers: { 'content-type': 'application/json' } }),
+    });
+    const rh = { 'x-masb-key': 'prx_rl', 'content-type': 'application/json' };
+    assert.equal((await rlApp.request('/mcp/prod-db', { method: 'POST', headers: rh, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_a' } }) })).status, 200);
+    assert.equal((await rlApp.request('/mcp/prod-db', { method: 'POST', headers: rh, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'get_b' } }) })).status, 200);
+    const rlTrip = await rlApp.request('/mcp/prod-db', { method: 'POST', headers: rh, body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_c' } }) });
+    assert.equal(rlTrip.status, 429);
+    assert.equal(rlTrip.headers.get('retry-after'), '60');
+    assert.match(await rlTrip.text(), /LLM10-RATE-LIMIT/);
+  });
 });

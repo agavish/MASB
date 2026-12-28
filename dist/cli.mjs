@@ -319,6 +319,21 @@ function evaluateOutboundRequest(index, policy, input) {
       }
     }
   }
+  const agencyAction = getAction(policy, "excessive_agency_guard");
+  if (agencyAction !== "off") {
+    const allowTools = new Set(policy.allowlist.tools.map((t) => t.toLowerCase()));
+    const DESTRUCTIVE_TOOL_RE = /(?:^|[._-])(delete|destroy|drop|truncate|purge|wipe|rm|remove|exec|shell|eval|run_command|transfer|wire|payout|send_email|grant_admin)(?:$|[._-])/i;
+    const DANGEROUS_ARG_RE = /\b(DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE|DELETE\s+FROM\s+\w+\s*(?:;|$)|rm\s+-rf\s+\/|chmod\s+777|curl\s+[^|\n]+\|\s*(?:ba)?sh)\b/i;
+    for (const tn of allToolNames) {
+      if (DESTRUCTIVE_TOOL_RE.test(tn) && !allowTools.has(tn.toLowerCase())) {
+        matches.push({ ruleId: "LLM06-DESTRUCTIVE-TOOL", templateId: "excessive_agency_guard", severity: "high", action: agencyAction, title: `Excessive Agency: Destructive Tool "${tn}"`, reason: `Tool "${tn}" performs a high-impact destructive or financial action and is not explicitly allowlisted.`, remediation: `Add "${tn}" to policy.allowlist.tools or add a scoped exclusion if this agent requires it.`, indicator: tn });
+      }
+    }
+    const argMatch = normalizedBody.match(DANGEROUS_ARG_RE);
+    if (argMatch) {
+      matches.push({ ruleId: "LLM06-DANGEROUS-ARGS", templateId: "excessive_agency_guard", severity: "critical", action: agencyAction, title: "Excessive Agency: Destructive SQL/Shell Payload in Arguments", reason: `Tool arguments contain a high-risk destructive command ("${argMatch[0].slice(0, 48)}").`, remediation: "Enforce read-only credentials or parameterized queries on the upstream MCP server.", indicator: argMatch[0].slice(0, 48) });
+    }
+  }
   const filteredMatches = matches.filter(
     (m) => m.ruleId === "LOCKDOWN-001" || m.ruleId === "SSRF-UPSTREAM" || m.ruleId.startsWith("CUSTOM-DENY-") || !isRuleExcluded(policy.exclusions, input.upstream.id, m.ruleId, input.toolName)
   );
@@ -362,7 +377,7 @@ function computeUpstreamRiskRank(index, policy, upstream, pin) {
   const evalPolicy = {
     ...policy,
     emergencyLockdown: false,
-    templates: { mcp_cve_shield: "block", threat_campaigns: "block", developer_domain_reputation: "block", tool_integrity_rugpull: "block", outbound_dlp_ssrf: "block", response_injection_guard: "block" }
+    templates: { mcp_cve_shield: "block", threat_campaigns: "block", developer_domain_reputation: "block", tool_integrity_rugpull: "block", outbound_dlp_ssrf: "block", response_injection_guard: "block", excessive_agency_guard: "block" }
   };
   const ev = evaluateOutboundRequest(index, evalPolicy, { upstream: { ...upstream, mode: "enforce" }, mcpMethod: "tools/list", rawBody: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' });
   const factors = [];
@@ -574,9 +589,9 @@ import { createInterface } from "node:readline";
 
 // src/presets.ts
 var PRESET_TEMPLATES = {
-  strict: { mcp_cve_shield: "block", threat_campaigns: "block", developer_domain_reputation: "block", tool_integrity_rugpull: "block", outbound_dlp_ssrf: "block", response_injection_guard: "block" },
-  balanced: { mcp_cve_shield: "block", threat_campaigns: "block", developer_domain_reputation: "block", tool_integrity_rugpull: "block", outbound_dlp_ssrf: "block", response_injection_guard: "log" },
-  monitor: { mcp_cve_shield: "log", threat_campaigns: "log", developer_domain_reputation: "log", tool_integrity_rugpull: "log", outbound_dlp_ssrf: "log", response_injection_guard: "log" }
+  strict: { mcp_cve_shield: "block", threat_campaigns: "block", developer_domain_reputation: "block", tool_integrity_rugpull: "block", outbound_dlp_ssrf: "block", response_injection_guard: "block", excessive_agency_guard: "block" },
+  balanced: { mcp_cve_shield: "block", threat_campaigns: "block", developer_domain_reputation: "block", tool_integrity_rugpull: "block", outbound_dlp_ssrf: "block", response_injection_guard: "log", excessive_agency_guard: "block" },
+  monitor: { mcp_cve_shield: "log", threat_campaigns: "log", developer_domain_reputation: "log", tool_integrity_rugpull: "log", outbound_dlp_ssrf: "log", response_injection_guard: "log", excessive_agency_guard: "log" }
 };
 function createDefaultPolicy(preset = "balanced") {
   return {
@@ -584,6 +599,7 @@ function createDefaultPolicy(preset = "balanced") {
     emergencyLockdown: false,
     reputationThreshold: preset === "strict" ? 60 : 40,
     templates: { ...PRESET_TEMPLATES[preset] },
+    rateLimit: { maxCallsPerMinute: 120, loopThreshold: 12 },
     allowlist: { domains: [], packages: [], developers: [], tools: [] },
     denylist: { domains: [], packages: [], developers: [], tools: [] },
     exclusions: [],

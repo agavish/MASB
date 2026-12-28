@@ -15,12 +15,13 @@ export const RULE_TEMPLATES: TemplateMetadata[] = [
   { id: 'tool_integrity_rugpull', name: 'Tool Poisoning & Rug-Pull Pinning', category: 'Runtime Wire Defense', description: 'Scans tools/list descriptions for hidden prompt injections and pins canonical SHA-256 tool manifests to stop silent mid-session rug-pulls.', recommendedAction: 'block' },
   { id: 'outbound_dlp_ssrf', name: 'Outbound DLP & SSRF Egress Guard', category: 'Runtime Wire Defense', description: 'Blocks API keys, cloud tokens, and JWTs leaking in tool arguments, and stops SSRF to loopback, RFC1918, IPv6, and cloud metadata IPs.', recommendedAction: 'block' },
   { id: 'response_injection_guard', name: 'Indirect Prompt Injection Filter', category: 'Runtime Wire Defense', description: 'Inspects upstream tool responses for prompt-injection payloads attempting to hijack agent instructions.', recommendedAction: 'block' },
+  { id: 'excessive_agency_guard', name: 'Excessive Agency & Destructive Tool Guard (LLM06)', category: 'Runtime Wire Defense', description: 'Blocks destructive tool calls (delete, drop, rm, exec, transfer) and dangerous SQL/shell payloads unless explicitly allowlisted.', recommendedAction: 'block' },
 ];
 
 export const PRESET_TEMPLATES: Record<PolicyPreset, Record<TemplateId, RuleAction>> = {
-  strict: { mcp_cve_shield: 'block', threat_campaigns: 'block', developer_domain_reputation: 'block', tool_integrity_rugpull: 'block', outbound_dlp_ssrf: 'block', response_injection_guard: 'block' },
-  balanced: { mcp_cve_shield: 'block', threat_campaigns: 'block', developer_domain_reputation: 'block', tool_integrity_rugpull: 'block', outbound_dlp_ssrf: 'block', response_injection_guard: 'log' },
-  monitor: { mcp_cve_shield: 'log', threat_campaigns: 'log', developer_domain_reputation: 'log', tool_integrity_rugpull: 'log', outbound_dlp_ssrf: 'log', response_injection_guard: 'log' },
+  strict: { mcp_cve_shield: 'block', threat_campaigns: 'block', developer_domain_reputation: 'block', tool_integrity_rugpull: 'block', outbound_dlp_ssrf: 'block', response_injection_guard: 'block', excessive_agency_guard: 'block' },
+  balanced: { mcp_cve_shield: 'block', threat_campaigns: 'block', developer_domain_reputation: 'block', tool_integrity_rugpull: 'block', outbound_dlp_ssrf: 'block', response_injection_guard: 'log', excessive_agency_guard: 'block' },
+  monitor: { mcp_cve_shield: 'log', threat_campaigns: 'log', developer_domain_reputation: 'log', tool_integrity_rugpull: 'log', outbound_dlp_ssrf: 'log', response_injection_guard: 'log', excessive_agency_guard: 'log' },
 };
 
 export function createDefaultPolicy(preset: PolicyPreset = 'balanced'): PolicyConfig {
@@ -29,6 +30,7 @@ export function createDefaultPolicy(preset: PolicyPreset = 'balanced'): PolicyCo
     emergencyLockdown: false,
     reputationThreshold: preset === 'strict' ? 60 : 40,
     templates: { ...PRESET_TEMPLATES[preset] },
+    rateLimit: { maxCallsPerMinute: 120, loopThreshold: 12 },
     allowlist: { domains: [], packages: [], developers: [], tools: [] },
     denylist: { domains: [], packages: [], developers: [], tools: [] },
     exclusions: [],

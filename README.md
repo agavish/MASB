@@ -94,7 +94,7 @@ AI agents talk directly to third-party MCP servers with access to your OAuth tok
 
 ## Threats Stopped
 
-Mapped to the [**OWASP MCP Top 10**](https://owasp.org/projects/mcp-top-10):
+Mapped to the [**OWASP MCP Top 10**](https://owasp.org/projects/mcp-top-10) and [**OWASP Top 10 for LLM Applications (2025)**](https://genai.owasp.org/llm-top-10/):
 
 | OWASP Risk | Real-World Incident | How MASB Stops It |
 | :--- | :--- | :--- |
@@ -103,6 +103,8 @@ Mapped to the [**OWASP MCP Top 10**](https://owasp.org/projects/mcp-top-10):
 | [**MCP07 · AuthN / AuthZ**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP07-2025%E2%80%93Insufficient-Authentication&Authorization) | LiteLLM `CVE-2026-59822` (CISA KEV) · `nginx-ui` `CVE-2026-33032` | Blocks live OSV.dev, GHSA, and EPSS-scored CISA KEV CVEs + fail-closed `X-MASB-Key` auth |
 | [**MCP01 · Secret Exposure**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP01-2025-Token-Mismanagement-and-Secret-Exposure) | Third-party AI OAuth token pivot breaches | Redacts and blocks keys, JWTs, and PEMs (even Unicode-escaped) + Emergency Lockdown |
 | [**MCP05 · Command / SSRF**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP05-2025%E2%80%93Command-Injection&Execution) | `mcp-remote` `CVE-2025-6514` · `MCP Inspector` `CVE-2025-49596` | HTTPS-only; blocks RFC1918, `169.254.169.254`, DNS rebinding, and `302` chains |
+| [**LLM06 · Excessive Agency**](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/) | Autonomous `delete_*`, `DROP TABLE`, or `rm -rf` tool calls | Blocks destructive tools &amp; SQL/shell payloads unless explicitly allowlisted (`LLM06-*`) |
+| [**LLM10 · Unbounded Consumption**](https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/) | Stuck agent loops &amp; denial-of-wallet API spikes | O(1) per-agent/MCP sliding-window rate limiter &amp; loop circuit breaker (`429` + `Retry-After`) |
 
 ---
 

@@ -2,7 +2,7 @@ export type Severity = 'critical' | 'high' | 'medium' | 'low';
 export type RuleAction = 'block' | 'log' | 'off';
 export type PolicyPreset = 'strict' | 'balanced' | 'monitor';
 export type UpstreamMode = 'enforce' | 'dry_run';
-export type TemplateId = 'mcp_cve_shield' | 'threat_campaigns' | 'developer_domain_reputation' | 'tool_integrity_rugpull' | 'outbound_dlp_ssrf' | 'response_injection_guard';
+export type TemplateId = 'mcp_cve_shield' | 'threat_campaigns' | 'developer_domain_reputation' | 'tool_integrity_rugpull' | 'outbound_dlp_ssrf' | 'response_injection_guard' | 'excessive_agency_guard';
 
 export interface CveRecord {
   id: string; package: string; ecosystem: 'npm' | 'pypi' | 'docker' | 'http-mcp' | 'api';
@@ -50,6 +50,7 @@ export interface ScopedExclusion { id: string; upstreamId: string; ruleId: strin
 export interface PolicyConfig {
   preset: PolicyPreset | 'custom'; emergencyLockdown: boolean; reputationThreshold: number;
   templates: Record<TemplateId, RuleAction>;
+  rateLimit?: { maxCallsPerMinute: number; loopThreshold?: number };
   allowlist: { domains: string[]; packages: string[]; developers: string[]; tools: string[] };
   denylist: { domains: string[]; packages: string[]; developers: string[]; tools: string[] };
   exclusions: ScopedExclusion[]; upstreams: UpstreamServer[]; updatedAt: string;

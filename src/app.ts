@@ -850,6 +850,36 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     catch { return `auto-mcp-${Date.now()}`; }
   };
 
+  // OWASP LLM10: In-isolate O(1) sliding-window rate limiter + runaway-loop circuit breaker
+  const rateWindows = new Map<string, number[]>(), loopWindows = new Map<string, number[]>();
+  const bumpWindow = (map: Map<string, number[]>, key: string, now: number, windowMs = 60_000): number => {
+    if (map.size > 2000) map.clear();
+    const list = (map.get(key) ?? []).filter((t) => now - t < windowMs);
+    list.push(now);
+    map.set(key, list);
+    return list.length;
+  };
+  const checkRateAndLoop = (policy: PolicyConfig, clientId: string, upstreamId: string, method: string, toolName?: string, rawBody = ''): RuleMatch | null => {
+    const cfg = policy.rateLimit ?? { maxCallsPerMinute: 120, loopThreshold: 12 };
+    const now = Date.now();
+    if (cfg.maxCallsPerMinute > 0) {
+      const count = bumpWindow(rateWindows, `${clientId}|${upstreamId}`, now);
+      if (count > cfg.maxCallsPerMinute) {
+        return { ruleId: 'LLM10-RATE-LIMIT', templateId: 'excessive_agency_guard', severity: 'high', action: 'block', title: 'Unbounded Consumption: Rate Limit Exceeded', reason: `Agent "${clientId}" exceeded ${cfg.maxCallsPerMinute} calls/min on "${upstreamId}" (${count} calls in 60s).`, remediation: 'Back off and retry after 60 seconds, or raise policy.rateLimit.maxCallsPerMinute.', indicator: `${clientId}@${upstreamId}` };
+      }
+    }
+    const loopMax = cfg.loopThreshold ?? 12;
+    if (loopMax > 0 && method === 'tools/call' && toolName) {
+      let argsSig = rawBody.slice(0, 512);
+      try { const p = JSON.parse(rawBody) as { params?: { arguments?: unknown } }; argsSig = JSON.stringify(p?.params?.arguments ?? {}); } catch {}
+      const loopCount = bumpWindow(loopWindows, `${clientId}|${upstreamId}|${toolName}|${argsSig}`, now);
+      if (loopCount >= loopMax) {
+        return { ruleId: 'LLM10-RUNAWAY-LOOP', templateId: 'excessive_agency_guard', severity: 'critical', action: 'block', title: 'Unbounded Consumption: Runaway Agent Loop Detected', reason: `Agent "${clientId}" repeated identical tool call "${toolName}" ${loopCount} times in 60s (threshold ${loopMax}).`, remediation: 'Circuit breaker tripped to prevent denial-of-wallet. Inspect agent loop logic.', indicator: toolName };
+      }
+    }
+    return null;
+  };
+
   async function handleMcpProxy(c: Context, upstreamIdParam?: string) {
     // 1. Fail-closed proxy auth via X-MASB-Key / X-MCP-Shield-Key (preserving Authorization for upstream OAuth)
     let verifiedAgent: string | null = null;
@@ -953,6 +983,16 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     }
 
     const baseAudit = { id: crypto.randomUUID(), ts: new Date().toISOString(), requestId, clientId, upstreamId: upstream.id, upstreamUrl: safeUpstreamUrl, mcpMethod: parsed.primaryMethod, toolName: parsed.toolNames[0], rulepackVersion: outbound.rulepackVersion };
+    const rateMatch = checkRateAndLoop(policy, clientId, upstream.id, parsed.primaryMethod, parsed.toolNames[0], rawBody);
+    if (rateMatch) {
+      outbound.matches = [...outbound.matches, rateMatch];
+      if ((upstream.mode ?? 'enforce') === 'enforce') {
+        recordAudit({ ...baseAudit, verdict: 'block', mode: outbound.mode, latencyMs: outbound.latencyMs, matches: outbound.matches });
+        c.header('Retry-After', '60');
+        return rpcErr(c, 429, -32006, `Blocked by MASB (${rateMatch.ruleId}): ${rateMatch.reason}`, parsed.rpcId, { requestId, rulepackVersion: outbound.rulepackVersion, matches: outbound.matches });
+      }
+      outbound.verdict = 'would_block';
+    }
     if (!outbound.allowed) {
       recordAudit({ ...baseAudit, verdict: 'block', mode: outbound.mode, latencyMs: outbound.latencyMs, matches: outbound.matches, redactedPreview: outbound.redactedPayloadPreview });
       const summary = outbound.matches.map((m) => `[${m.ruleId}] ${m.title}: ${m.reason}`).join(' | ');
