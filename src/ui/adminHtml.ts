@@ -15,8 +15,12 @@ export function renderAdminHtml(): string {
   <meta name="twitter:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>
-:root { --bg: #09090b; --surface: #111114; --surface-2: #18181d; --border: #242429; --border-hi: #383842; --text: #f4f4f0; --muted: #8c8c96; --accent: #ff4d00; --accent-hover: #e04400; --cyan: #ff4d00; --green: #00e599; --amber: #f59e0b; --red: #ef4444; --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace; --sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", sans-serif; --ease-spring: cubic-bezier(0.22, 1, 0.36, 1); --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
-* { box-sizing: border-box; }
+:root { color-scheme: dark; --bg: #09090b; --surface: #111114; --surface-2: #18181d; --border: #242429; --border-hi: #383842; --text: #f4f4f0; --muted: #8c8c96; --accent: #ff4d00; --accent-hover: #e04400; --cyan: #ff4d00; --green: #00e599; --amber: #f59e0b; --red: #ef4444; --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace; --sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", sans-serif; --ease-spring: cubic-bezier(0.22, 1, 0.36, 1); --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #2e2e36 transparent; }
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: #2e2e36; border-radius: 3px; }
+*::-webkit-scrollbar-thumb:hover { background: #464652; }
 *:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 body { margin: 0; background-color: var(--bg); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M64 0H0V64' fill='none' stroke='%23ffffff' stroke-opacity='0.032' stroke-width='1'/%3E%3Cpath d='M32 29v6M29 32h6' stroke='%23ffffff' stroke-opacity='0.11' stroke-width='1'/%3E%3C/svg%3E"), radial-gradient(circle at 88% 0%, rgba(255,77,0,0.065), transparent 44%); background-size: 64px 64px, 100% 100%; color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.5; display: flex; min-height: 100vh; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 .kbd { font-family: var(--mono); font-size: 10.5px; padding: 1px 5px; border-radius: 4px; background: #14141c; border: 1px solid var(--border-hi); color: var(--muted); }
@@ -105,7 +109,7 @@ a.nav-btn { text-decoration: none; }
 .audit-controls input { width: 220px; padding: 6px 10px; font-size: 12.5px; }
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 14px; margin-bottom: 16px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 16px 18px; margin-bottom: 16px; transition: border-color 180ms var(--ease-out); }
-.card.highlight-amber { border-color: rgba(255,77,0,0.45); background: linear-gradient(180deg, rgba(255,77,0,0.06), var(--surface) 60%); }
+.card.highlight-amber { border-color: var(--border-hi); border-top: 2px solid var(--accent); background: var(--surface); }
 .card.highlight-green { border-color: rgba(0,229,153,0.38); }
 .card.highlight-red { border-color: rgba(239,68,68,0.45); background: linear-gradient(180deg, rgba(239,68,68,0.06), var(--surface) 60%); }
 .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-family: var(--mono); }
@@ -646,22 +650,27 @@ const impacted = o.impactedUpstreams || [];
 const ranked = o.rankedUpstreams || [];
 const showSetup = !state.setupDismissed && o.totalRequests === 0;
 const setupStrip = showSetup ? \`
-<div class="card highlight-amber"><div class="section-title"><span>Quick Connect: Zero-Config Auto-Discovery</span><button class="btn ghost sm" data-action="dismiss-setup">Dismiss</button></div><div class="grid-2"><div>
-<div class="sub" style="margin-bottom:8px;">1. Point any agent to <code>/mcp?target=https://...</code>: MASB auto-discovers new MCPs in safe Dry-Run mode and ranks their risk live:</div>
+<div class="card highlight-amber"><div class="section-title"><span>Quick Connect: Zero-Config Auto-Discovery</span><button class="btn ghost sm" data-action="dismiss-setup">Dismiss</button></div><div class="grid-2" style="align-items:start;"><div>
+<div class="sub" style="margin-bottom:8px;">1. Point any agent to <code>/mcp?target=https://...</code> to auto-discover MCPs in safe Dry-Run mode:</div>
 <div class="chip-bar" style="margin-bottom:10px;">
 \${[['claude','Claude Desktop'],['cursor','Cursor'],['codex','Codex'],['antigravity','Antigravity']].map(([k, lbl]) => \`
 <button class="chip \${state.setupClient === k ? 'active' : ''}" data-action="pick-client" data-client="\${k}">\${lbl}</button>
 \`).join('')}
-</div><pre style="margin:0;max-height:150px;">\${esc(getClientSnippet(state.setupClient))}</pre><div style="margin-top:8px;display:flex;gap:8px;">
-<button class="btn sm primary" data-action="copy-setup-snippet">Copy Config</button><button class="btn sm" data-action="goto-tab" data-tab="upstreams">Audit Existing mcp.json</button></div></div><div>
-<div class="sub" style="margin-bottom:8px;">2. Verify edge blocking right now (zero-pollution synthetic probe):</div>
+</div><pre style="margin:0;white-space:pre;overflow-x:auto;font-size:11.5px;line-height:1.5;padding:12px 14px;">\${esc(getClientSnippet(state.setupClient))}</pre><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+<button class="btn sm primary" data-action="copy-setup-snippet">Copy Config</button><button class="btn sm" data-action="goto-tab" data-tab="upstreams">Audit Existing mcp.json</button></div></div><div style="display:flex;flex-direction:column;gap:12px;">
+<div style="padding:14px;border-radius:6px;background:var(--bg);border:1px solid var(--border);">
+<div class="sub" style="margin-top:0;margin-bottom:10px;color:var(--text);font-weight:600;">2. Verify edge blocking right now</div>
 <button class="btn primary" id="test-attack-btn" data-action="run-test-attack">Send 1-Click Test Attack</button>
 \${state.testAttackResult ? \`
 <div style="margin-top:10px;padding:10px 12px;border-radius:5px;background:rgba(0,229,153,0.1);border:1px solid rgba(0,229,153,0.38);">
 <div style="font-weight:600;color:#6ef7c8;">✓ Blocked in \${esc(Number(state.testAttackResult.latencyMs).toFixed(2))}ms (\${esc(state.testAttackResult.matches.length)} threats caught)</div>
 <div class="mono" style="color:var(--muted);margin-top:4px;">\${esc(state.testAttackResult.matches.map(m => m.ruleId).join(' · '))}</div></div>
 \` : '<div class="sub" style="margin-top:10px;">Fires a safe synthetic zotero-mcp-server + secret-leak payload through your live rulepack without polluting audit logs.</div>'}
-</div></div></div>
+</div>
+<div style="padding:14px;border-radius:6px;background:var(--bg);border:1px solid var(--border);">
+<div class="sub" style="margin-top:0;margin-bottom:8px;color:var(--text);font-weight:600;">3. Or auto-wrap local configs in 1 command</div>
+<pre style="margin:0;white-space:pre;overflow-x:auto;font-size:11.5px;padding:9px 11px;">npx masb-cli wrap --proxy \${esc(location.origin)}</pre>
+</div></div></div></div>
 \` : '';
 const impactBanner = impacted.length > 0 ? \`
 <div class="card highlight-red"><div class="section-title"><span>Threat Intel Impact Check: <span class="pill red">\${esc(impacted.length)} of \${esc(p.upstreams.length)} MCP servers affected</span></span>

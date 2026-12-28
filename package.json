@@ -1,6 +1,6 @@
 {
   "name": "masb-cli",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "license": "MIT",
   "type": "module",
   "description": "MASB (MCP Access Security Broker): Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP on Cloudflare, Vercel & Docker.",
