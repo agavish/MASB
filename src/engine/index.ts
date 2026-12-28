@@ -27,9 +27,9 @@ interface CompiledRegex {
 }
 
 const URL_EXTRACT_RE = /https?:\/\/[^\s"'<>)}\]\\]+/gi;
-const DANGEROUS_SCHEME_RE = /\b(?:file|gopher|dict|ftp|ldap|jar):\/\//i;
+const DANGEROUS_SCHEME_RE = /\b(?:file|gopher|dict|ftp|sftp|smb|ldap|jar|ws|wss|netdoc):\/\//i;
 const RAW_IPV4_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
-const ZERO_WIDTH_RE = /[\u00AD\u034F\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF]|\u{E0000}-\u{E007F}/gu;
+const ZERO_WIDTH_RE = /[\u00AD\u034F\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE00-\uFE0F\uFEFF\u{E0000}-\u{E007F}]/gu;
 const MAX_JSON_DEPTH = 32;
 
 /**
@@ -58,6 +58,15 @@ export async function sha256Hex(input: string): Promise<string> {
     .join('');
 }
 
+function base64ToBytes(b64: string): Uint8Array {
+  const clean = b64.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = clean.length % 4 === 0 ? '' : '='.repeat(4 - (clean.length % 4));
+  const bin = atob(clean + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
 /**
  * Recursively sorts object keys with a strict depth cap (prevents stack overflow DoS).
  */
@@ -82,15 +91,16 @@ export function canonicalizeJson(value: unknown, depth = 0): string {
 }
 
 /**
- * Verifies a remote rulepack's schema, SHA-256 integrity checksum, monotonic timestamp,
- * and regex safety before loading it into the edge isolate.
+ * Verifies a remote rulepack's schema, SHA-256 integrity checksum, optional Ed25519 signature,
+ * monotonic timestamp, and regex safety before loading it into the edge isolate.
  */
 export async function verifyRulepackIntegrity(
   pack: unknown,
-  currentGeneratedAt?: string
+  currentGeneratedAt?: string,
+  ed25519PublicKeyB64?: string
 ): Promise<{ ok: boolean; error?: string }> {
   if (!pack || typeof pack !== 'object') return { ok: false, error: 'Rulepack must be an object' };
-  const p = pack as ThreatRulepack;
+  const p = pack as ThreatRulepack & { signature?: string };
   if (p.schemaVersion !== '1.0') return { ok: false, error: 'Unsupported rulepack schemaVersion' };
   if (
     !Array.isArray(p.cves) ||
@@ -106,18 +116,38 @@ export async function verifyRulepackIntegrity(
   if (typeof p.sha256 !== 'string' || p.sha256.length !== 64) {
     return { ok: false, error: 'Rulepack missing valid 64-char sha256 digest' };
   }
-  if (currentGeneratedAt && typeof p.generatedAt === 'string') {
-    const incomingTs = Date.parse(p.generatedAt);
+  if (currentGeneratedAt) {
+    const incomingTs = typeof p.generatedAt === 'string' ? Date.parse(p.generatedAt) : NaN;
     const currentTs = Date.parse(currentGeneratedAt);
-    if (Number.isFinite(incomingTs) && Number.isFinite(currentTs) && incomingTs < currentTs) {
+    if (!Number.isFinite(incomingTs)) {
+      return { ok: false, error: 'Rulepack missing valid generatedAt timestamp' };
+    }
+    if (Number.isFinite(currentTs) && incomingTs < currentTs) {
       return { ok: false, error: 'Rulepack rollback rejected (generatedAt older than active rulepack)' };
     }
   }
 
-  const { sha256: claimedHash, ...bodyWithoutHash } = p;
+  const { sha256: claimedHash, signature, ...bodyWithoutHash } = p;
   const computed = await sha256Hex(JSON.stringify(bodyWithoutHash));
   if (!(await timingSafeEqualStr(computed, claimedHash))) {
     return { ok: false, error: `SHA-256 mismatch (claimed ${claimedHash.slice(0, 12)}, computed ${computed.slice(0, 12)})` };
+  }
+
+  if (ed25519PublicKeyB64) {
+    if (typeof signature !== 'string' || !signature) {
+      return { ok: false, error: 'Rulepack missing required Ed25519 signature' };
+    }
+    try {
+      const pubBytes = base64ToBytes(ed25519PublicKeyB64);
+      const keyFormat = pubBytes.length === 32 ? 'raw' : 'spki';
+      const pubKey = await crypto.subtle.importKey(keyFormat, pubBytes as BufferSource, { name: 'Ed25519' }, false, ['verify']);
+      const sigBytes = base64ToBytes(signature);
+      const msgBytes = new TextEncoder().encode(claimedHash);
+      const valid = await crypto.subtle.verify({ name: 'Ed25519' }, pubKey, sigBytes as BufferSource, msgBytes);
+      if (!valid) return { ok: false, error: 'Rulepack Ed25519 signature verification failed' };
+    } catch (err) {
+      return { ok: false, error: `Ed25519 verification error: ${(err as Error).message}` };
+    }
   }
 
   for (const sig of [...p.poisoningSignatures, ...p.dlpPatterns]) {
@@ -140,36 +170,75 @@ export async function verifyRulepackIntegrity(
   return { ok: true };
 }
 
+function extractLeavesFromParsed(parsed: unknown, leaves: string[]): boolean {
+  let depthExceeded = false;
+  const walk = (node: unknown, depth: number) => {
+    if (depth > MAX_JSON_DEPTH) {
+      depthExceeded = true;
+      return;
+    }
+    if (typeof node === 'string') {
+      leaves.push(node);
+    } else if (Array.isArray(node)) {
+      for (const item of node) walk(item, depth + 1);
+    } else if (node && typeof node === 'object') {
+      for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        leaves.push(k);
+        walk(v, depth + 1);
+      }
+    }
+  };
+  walk(parsed, 0);
+  return depthExceeded;
+}
+
 /**
- * Extracts and normalizes BOTH JSON object keys AND string values (NFKC + strip invisible chars)
- * with a strict recursion depth cap so keys/deep nesting cannot bypass inspection.
+ * Extracts and normalizes BOTH JSON object keys AND string values (including SSE data: JSON frames),
+ * applies NFKC + strips invisible/tag chars, and reports whether JSON depth exceeded MAX_JSON_DEPTH.
  */
-export function normalizeForInspection(raw: string): string {
+export function normalizeForInspectionWithMeta(raw: string): { text: string; depthExceeded: boolean } {
   let combined = raw;
+  let depthExceeded = false;
+  const leaves: string[] = [];
   try {
     const parsed: unknown = JSON.parse(raw);
-    const leaves: string[] = [];
-    const walk = (node: unknown, depth: number) => {
-      if (depth > MAX_JSON_DEPTH) return;
-      if (typeof node === 'string') {
-        leaves.push(node);
-      } else if (Array.isArray(node)) {
-        for (const item of node) walk(item, depth + 1);
-      } else if (node && typeof node === 'object') {
-        for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
-          leaves.push(k);
-          walk(v, depth + 1);
+    depthExceeded = extractLeavesFromParsed(parsed, leaves);
+    if (leaves.length > 0) combined = leaves.join('\n');
+  } catch {
+    // Check if SSE text/event-stream containing JSON `data:` frames so \uXXXX escapes are decoded
+    if (/^data:/m.test(raw)) {
+      let dataLines: string[] = [];
+      const flush = () => {
+        if (dataLines.length === 0) return;
+        const payload = dataLines.join('\n').trim();
+        dataLines = [];
+        if (!payload || payload === '[DONE]') return;
+        try {
+          const parsedFrame: unknown = JSON.parse(payload);
+          if (extractLeavesFromParsed(parsedFrame, leaves)) depthExceeded = true;
+        } catch {
+          leaves.push(payload);
+        }
+      };
+      for (const line of raw.split(/\r?\n/)) {
+        if (line === '') flush();
+        else if (line.startsWith('data:')) {
+          const v = line.slice(5);
+          dataLines.push(v.startsWith(' ') ? v.slice(1) : v);
         }
       }
-    };
-    walk(parsed, 0);
-    if (leaves.length > 0) {
-      combined = leaves.join('\n');
+      flush();
+      if (leaves.length > 0) combined = leaves.join('\n');
     }
-  } catch {
-    // Non-JSON payload (e.g., SSE text); inspect raw string
   }
-  return combined.normalize('NFKC').replace(ZERO_WIDTH_RE, '');
+  return {
+    text: combined.normalize('NFKC').replace(ZERO_WIDTH_RE, ''),
+    depthExceeded,
+  };
+}
+
+export function normalizeForInspection(raw: string): string {
+  return normalizeForInspectionWithMeta(raw).text;
 }
 
 /**
@@ -277,6 +346,10 @@ export function isPrivateOrUnsafeUrl(rawUrl: string): { unsafe: boolean; reason?
     return { unsafe: true, reason: 'Embedded URL credentials (user:pass@host) are disallowed.' };
   }
 
+  if (parsed.port && parsed.port !== '443') {
+    return { unsafe: true, reason: `Non-standard HTTPS port (:${parsed.port}) blocked; port 443 required.` };
+  }
+
   // Strip trailing dots and IPv6 brackets to prevent https://localhost./ bypasses
   const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
 
@@ -285,6 +358,7 @@ export function isPrivateOrUnsafeUrl(rawUrl: string): { unsafe: boolean; reason?
     host === 'localhost' ||
     host.endsWith('.localhost') ||
     host === 'metadata.goog' ||
+    host === 'metadata.google.internal' ||
     host === '0.0.0.0' ||
     host === '::1' ||
     host.includes(':') || // Block all raw IPv6 literals
@@ -294,9 +368,15 @@ export function isPrivateOrUnsafeUrl(rawUrl: string): { unsafe: boolean; reason?
     host.endsWith('.home.arpa') ||
     host.endsWith('.corp') ||
     host.endsWith('.lan') ||
+    host.endsWith('.svc') ||
+    host.endsWith('.cluster.local') ||
+    host.endsWith('.nip.io') ||
+    host.endsWith('.sslip.io') ||
+    host.endsWith('.xip.io') ||
+    host.endsWith('.localtest.me') ||
     !host.includes('.')
   ) {
-    return { unsafe: true, reason: `SSRF target blocked (${host} is loopback/internal/IPv6/single-label).` };
+    return { unsafe: true, reason: `SSRF target blocked (${host} is loopback/internal/wildcard-DNS/IPv6/single-label).` };
   }
 
   // Block all raw IPv4 literals (private, metadata, CGNAT, or public IP literals)
@@ -328,16 +408,32 @@ function getAction(policy: PolicyConfig, templateId: TemplateId): RuleAction {
   return policy.templates[templateId] ?? 'off';
 }
 
-function parseSemver(ver: string): [number, number, number] | null {
-  const m = ver.trim().replace(/^v/i, '').match(/^(\d+)\.(\d+)(?:\.(\d+))?(?:[-+].*)?$/);
-  if (!m) return null;
-  return [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)];
+interface ParsedSemver {
+  major: number;
+  minor: number;
+  patch: number;
+  prerelease: string;
 }
 
-function compareSemver(a: [number, number, number], b: [number, number, number]): number {
-  if (a[0] !== b[0]) return a[0] - b[0];
-  if (a[1] !== b[1]) return a[1] - b[1];
-  return a[2] - b[2];
+function parseSemver(ver: string): ParsedSemver | null {
+  const m = ver.trim().replace(/^v/i, '').match(/^(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$/);
+  if (!m) return null;
+  return {
+    major: Number(m[1]),
+    minor: Number(m[2]),
+    patch: Number(m[3] ?? 0),
+    prerelease: m[4] ?? '',
+  };
+}
+
+function compareSemver(a: ParsedSemver, b: ParsedSemver): number {
+  if (a.major !== b.major) return a.major - b.major;
+  if (a.minor !== b.minor) return a.minor - b.minor;
+  if (a.patch !== b.patch) return a.patch - b.patch;
+  // SemVer 2.0.0: pre-release has lower precedence than normal release (1.84.0-rc.1 < 1.84.0)
+  if (a.prerelease && !b.prerelease) return -1;
+  if (!a.prerelease && b.prerelease) return 1;
+  return a.prerelease.localeCompare(b.prerelease);
 }
 
 function versionMatches(affected: string[], current?: string, fixedVersion?: string): boolean {
@@ -390,7 +486,18 @@ export function evaluateOutboundRequest(
 ): EvaluationResult {
   const t0 = performance.now();
   const matches: RuleMatch[] = [];
-  const normalizedBody = normalizeForInspection(input.rawBody);
+  const normMeta = normalizeForInspectionWithMeta(input.rawBody);
+  const normalizedBody = normMeta.text;
+  if (normMeta.depthExceeded) {
+    matches.push({
+      ruleId: 'JSON-DEPTH-EXCEEDED',
+      templateId: 'outbound_dlp_ssrf',
+      severity: 'critical',
+      action: 'block',
+      title: `JSON Nesting Depth Exceeded (>${MAX_JSON_DEPTH})`,
+      reason: 'Payload exceeds maximum inspectable JSON nesting depth and was blocked fail-closed.',
+    });
+  }
 
   const upstreamHost = (() => {
     try {
@@ -780,10 +887,21 @@ export function evaluateInboundResponse(
 ): EvaluationResult {
   const t0 = performance.now();
   const matches: RuleMatch[] = [];
-  const normalized = normalizeForInspection(responseBody);
+  const normMeta = normalizeForInspectionWithMeta(responseBody);
+  const normalized = normMeta.text;
+  if (normMeta.depthExceeded) {
+    matches.push({
+      ruleId: 'JSON-DEPTH-EXCEEDED',
+      templateId: 'tool_integrity_rugpull',
+      severity: 'critical',
+      action: 'block',
+      title: `Inbound JSON Depth Exceeded (>${MAX_JSON_DEPTH})`,
+      reason: 'Upstream MCP response exceeds maximum inspectable JSON nesting depth and was blocked fail-closed.',
+    });
+  }
 
-  const templateId: TemplateId =
-    mcpMethod === 'tools/list' ? 'tool_integrity_rugpull' : 'response_injection_guard';
+  const isManifestMethod = mcpMethod === 'tools/list' || mcpMethod === 'prompts/list' || mcpMethod === 'resources/list';
+  const templateId: TemplateId = isManifestMethod ? 'tool_integrity_rugpull' : 'response_injection_guard';
   const action = getAction(policy, templateId);
 
   if (action !== 'off') {

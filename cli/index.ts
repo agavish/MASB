@@ -6,19 +6,25 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanTargets } from './scan.ts';
+import { runStdioShim } from './stdio.ts';
+import { discoverAndRankLocalMcps, syncToFirewall } from './sync.ts';
+import { wrapMcpConfigFile } from './wrap.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = resolve(__dirname, '..');
 
 function printHelp() {
   console.log(`
-  🏰  MASB (MCP Access Security Broker) — Zero-Clone Edge Firewall CLI
+  MASB — MCP Access Security Broker (Trust No Tool)
 
   Usage:
-    great-wall-of-mcp deploy cloudflare [--domain masb.yourdomain.ai]   Deploy to Cloudflare Workers (auto-login, KV, secrets)
-    great-wall-of-mcp deploy vercel [--temporary]           Deploy to Vercel Edge (--temporary = no account needed)
-    great-wall-of-mcp scan [--path <dir|file>] [--json]     Audit local mcp.json & SKILL.md files
-    great-wall-of-mcp --help                                Show this help
+    masb deploy cloudflare [--domain masb.yourdomain.ai]   Deploy to Cloudflare Workers (auto-login, KV, secrets, auto-discover)
+    masb deploy vercel [--temporary]                       Deploy to Vercel Edge
+    masb scan [--path <dir|file>] [--json]                 Audit local mcp.json & SKILL.md files
+    masb sync [--url <https://...>] [--token <TOKEN>]      Auto-discover, risk-rank & sync local MCPs
+    masb wrap <mcp.json> --url <https://...> --key <KEY>   Wrap remote MCPs with MASB (creates .masb.bak)
+    masb stdio [--dry-run] -- <cmd> [args...]              Run a local stdio MCP behind the MASB airlock
+    masb --help                                            Show this help
 `);
 }
 
@@ -198,6 +204,56 @@ async function main() {
     return;
   }
 
+  if (cmd === 'sync') {
+    const uIdx = args.indexOf('--url');
+    const tIdx = args.indexOf('--token');
+    const url = uIdx > -1 ? args[uIdx + 1] : undefined;
+    const token = tIdx > -1 ? args[tIdx + 1] : undefined;
+    const items = discoverAndRankLocalMcps([]);
+    let synced = 0;
+    if (url && token && items.length > 0) synced = await syncToFirewall(url, token, items);
+    if (args.includes('--json')) {
+      console.log(JSON.stringify({ discovered: items.length, synced, items }, null, 2));
+    } else {
+      console.log(`\n  MASB — Discovered ${items.length} local MCP server(s)${synced ? ` · Synced ${synced} to ${url}` : ''}\n`);
+      for (const item of items) {
+        console.log(`  [${item.risk.riskLevel.toUpperCase()} ${item.risk.riskScore}/100] ${item.serverName} (${item.packageName ?? item.url ?? 'local'})`);
+      }
+      console.log('');
+    }
+    return;
+  }
+
+  if (cmd === 'wrap') {
+    const file = args[1];
+    const uIdx = args.indexOf('--url');
+    const kIdx = args.indexOf('--key');
+    const url = uIdx > -1 ? args[uIdx + 1] : undefined;
+    const key = kIdx > -1 ? args[kIdx + 1] : undefined;
+    if (!file || !url || !key) {
+      console.error('Usage: masb wrap <mcp.json> --url https://masb.yourdomain.ai --key <PROXY_API_KEY> [--dry-run]');
+      process.exit(1);
+    }
+    const res = wrapMcpConfigFile(file, url, key, args.includes('--dry-run'));
+    console.log(`  ✓ Wrapped ${res.wrappedCount} MCP server(s) in ${res.filePath}${res.backupPath ? ` (backup: ${res.backupPath})` : ' (dry-run)'}`);
+    return;
+  }
+
+  if (cmd === 'stdio') {
+    const sep = args.indexOf('--');
+    const cmdParts = sep > -1 ? args.slice(sep + 1) : args.slice(1).filter((a) => !a.startsWith('-'));
+    if (cmdParts.length === 0) {
+      console.error('Usage: masb stdio [--dry-run] -- <command> [args...]');
+      process.exit(1);
+    }
+    runStdioShim({
+      command: cmdParts[0]!,
+      args: cmdParts.slice(1),
+      dryRun: args.includes('--dry-run'),
+    });
+    return;
+  }
+
   if (cmd === 'deploy') {
     const target = args[1];
     if (target === 'cloudflare' || target === 'cf') {
@@ -217,6 +273,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('[great-wall-of-mcp] Error:', err);
+  console.error('[masb] Error:', err);
   process.exit(1);
 });

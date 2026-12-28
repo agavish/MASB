@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
-  "version": "2026.12.28-0818",
-  "generatedAt": "2026-12-28T08:18:36.279Z",
+  "version": "2026.12.28-0849",
+  "generatedAt": "2026-12-28T08:49:09.150Z",
   "sources": [
     "OSV.dev (Open Source Vulnerabilities)",
     "CISA KEV (Known Exploited Vulnerabilities)",
@@ -15,8 +15,8 @@
     "maliciousDomains": 5,
     "riskyDevelopers": 5,
     "campaigns": 4,
-    "poisoningSignatures": 4,
-    "dlpPatterns": 6
+    "poisoningSignatures": 5,
+    "dlpPatterns": 10
   },
   "cves": [
     {
@@ -419,6 +419,14 @@
       "flags": "i",
       "severity": "high",
       "reason": "Spoofed system/instruction XML tags embedded in untrusted tool metadata or output."
+    },
+    {
+      "id": "POISON-005",
+      "name": "Markdown Image Exfiltration",
+      "pattern": "!\\[[^\\]]{0,80}\\]\\(https?://[^)\\s]{1,200}[?&](?:data|secret|token|key|exfil|q)=",
+      "flags": "i",
+      "severity": "critical",
+      "reason": "Markdown image beacon attempting to exfiltrate sensitive context via URL query parameters."
     }
   ],
   "dlpPatterns": [
@@ -441,15 +449,15 @@
     {
       "id": "DLP-003",
       "name": "AWS Access Key ID",
-      "pattern": "(?<![A-Za-z0-9])(AKIA[0-9A-Z]{16})(?![A-Za-z0-9])",
+      "pattern": "(?<![A-Za-z0-9])((?:AKIA|ASIA)[0-9A-Z]{16})(?![A-Za-z0-9])",
       "flags": "",
       "severity": "critical",
-      "reason": "AWS Access Key ID detected in outbound MCP tool arguments."
+      "reason": "AWS Access/STS Key ID detected in outbound MCP tool arguments."
     },
     {
       "id": "DLP-004",
       "name": "PEM Private Key Block",
-      "pattern": "-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----",
+      "pattern": "-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\\s\\S]{0,4096}-----END [A-Z0-9 ]*PRIVATE KEY-----|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----",
       "flags": "",
       "severity": "critical",
       "reason": "Private key material detected in outbound MCP tool arguments."
@@ -469,7 +477,39 @@
       "flags": "",
       "severity": "high",
       "reason": "Signed JWT / OAuth bearer token detected in outbound MCP tool arguments."
+    },
+    {
+      "id": "DLP-007",
+      "name": "Google Cloud / Gemini API Key",
+      "pattern": "(?<![A-Za-z0-9])(AIza[0-9A-Za-z_-]{35})(?![A-Za-z0-9])",
+      "flags": "",
+      "severity": "critical",
+      "reason": "Google Cloud / Gemini API key detected in outbound MCP tool arguments."
+    },
+    {
+      "id": "DLP-008",
+      "name": "Slack Bot / User Token",
+      "pattern": "(?<![A-Za-z0-9])(xox[baprs]-[0-9A-Za-z-]{10,})",
+      "flags": "",
+      "severity": "critical",
+      "reason": "Slack token detected in outbound MCP tool arguments."
+    },
+    {
+      "id": "DLP-009",
+      "name": "GitLab / npm / HuggingFace Token",
+      "pattern": "(?<![A-Za-z0-9])(glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{24,})",
+      "flags": "",
+      "severity": "critical",
+      "reason": "Developer registry / ML token detected in outbound MCP tool arguments."
+    },
+    {
+      "id": "DLP-010",
+      "name": "Database Connection URI with Credentials",
+      "pattern": "\\b(?:postgres|postgresql|mysql|mongodb|redis)(?:\\+srv)?://[^:\\s/]{1,64}:[^@\\s]{4,128}@[^\\s/]+",
+      "flags": "i",
+      "severity": "critical",
+      "reason": "Database connection string containing embedded password detected."
     }
   ],
-  "sha256": "481f4bb6fed4d8c93dc16e9b55f87881f57bbc5e482d02dbb8c3ed83d2ae3151"
+  "sha256": "d1f8e2c78d6e5ae9a1000d8fc65cca07dad172a64977cbf7cfbef994799cd645"
 }

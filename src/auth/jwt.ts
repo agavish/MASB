@@ -14,7 +14,8 @@ export interface OidcVerifierConfig {
 export interface VerifiedAdminIdentity {
   subject: string;
   email?: string;
-  provider: 'cloudflare_access' | 'oidc_jwt' | 'bearer_token' | 'dev_bypass';
+  provider: 'cloudflare_access' | 'oidc_jwt' | 'bearer_token' | 'siem_token' | 'dev_bypass';
+  role?: 'admin' | 'secops' | 'auditor';
 }
 
 interface JwkKey extends JsonWebKey {
@@ -193,9 +194,32 @@ export class OidcJwtVerifier {
     if (!valid) return { ok: false, error: 'Invalid JWT cryptographic signature' };
 
     const email = payload.email?.toLowerCase();
+    const emailVerified = (payload as Record<string, unknown>).email_verified;
+    if (provider === 'oidc_jwt' && emailVerified === false) {
+      return { ok: false, error: 'OIDC identity email_verified is false' };
+    }
     if (this.config.allowedEmails && this.config.allowedEmails.length > 0) {
       if (!email || !this.config.allowedEmails.includes(email)) {
         return { ok: false, error: 'Authenticated identity is not in ADMIN_ALLOWED_EMAILS' };
+      }
+    }
+
+    // Derive RBAC role from OIDC groups/roles claims (defaults to 'admin' when no role claim is present for backwards compatibility)
+    const rawClaims = payload as Record<string, unknown>;
+    const rawRoles = [
+      ...(Array.isArray(rawClaims.roles) ? rawClaims.roles : []),
+      ...(Array.isArray(rawClaims.groups) ? rawClaims.groups : []),
+      ...(typeof rawClaims.role === 'string' ? [rawClaims.role] : []),
+    ].map((r) => String(r).toLowerCase());
+
+    let role: 'admin' | 'secops' | 'auditor' = 'admin';
+    if (rawRoles.length > 0) {
+      if (rawRoles.some((r) => r === 'admin' || r === 'masb-admin' || r === 'security_admin')) {
+        role = 'admin';
+      } else if (rawRoles.some((r) => r === 'secops' || r === 'masb-secops' || r === 'operator')) {
+        role = 'secops';
+      } else if (rawRoles.some((r) => r === 'auditor' || r === 'viewer' || r === 'masb-auditor' || r === 'readonly')) {
+        role = 'auditor';
       }
     }
 
@@ -205,6 +229,7 @@ export class OidcJwtVerifier {
         subject: email ?? payload.sub ?? 'unknown-subject',
         email,
         provider,
+        role,
       },
     };
   }

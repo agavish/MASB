@@ -1,4 +1,6 @@
+import { lookup } from 'node:dns/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { isIP } from 'node:net';
 import { createShieldApp } from '../app.ts';
 import { BUNDLED_RULEPACK } from '../data/rulepack.generated.ts';
 import { MemoryShieldStore } from '../storage/store.ts';
@@ -13,6 +15,58 @@ function buildStore(): ShieldStore {
     return new UpstashRestShieldStore(restUrl, restToken, BUNDLED_RULEPACK, preset);
   }
   return new MemoryShieldStore(BUNDLED_RULEPACK, preset);
+}
+
+/**
+ * Checks whether a resolved IPv4/IPv6 address belongs to loopback, RFC1918, link-local,
+ * CGNAT (100.64.0.0/10), IPv6 ULA/link-local, or IPv4-mapped private space.
+ */
+export function isPrivateResolvedIp(ip: string): boolean {
+  const clean = ip.toLowerCase().replace(/^\[|\]$/g, '');
+  const version = isIP(clean);
+  if (version === 4) {
+    const parts = clean.split('.').map(Number);
+    const [a, b] = parts;
+    if (a === undefined || b === undefined) return true;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true; // link-local / cloud IMDS
+    if (a === 172 && b >= 16 && b <= 31) return true; // RFC1918
+    if (a === 192 && b === 168) return true; // RFC1918
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT / Tailscale
+    if (a >= 224) return true; // multicast / reserved
+    return false;
+  }
+  if (version === 6) {
+    if (clean === '::' || clean === '::1') return true;
+    if (clean.startsWith('fc') || clean.startsWith('fd')) return true; // ULA
+    if (clean.startsWith('fe8') || clean.startsWith('fe9') || clean.startsWith('fea') || clean.startsWith('feb')) return true; // link-local
+    if (clean.startsWith('::ffff:')) {
+      const mapped = clean.slice(7);
+      return isPrivateResolvedIp(mapped);
+    }
+    return false;
+  }
+  return true;
+}
+
+/**
+ * DNS-resolved SSRF guard for Node/Docker deployments: resolves A/AAAA records before fetch
+ * and rejects any hostname that resolves to private/loopback/metadata/CGNAT IPs.
+ */
+export async function dnsGuardedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+  const parsed = new URL(urlStr);
+  const host = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  const records = await lookup(host, { all: true });
+  if (records.length === 0) {
+    throw new Error(`DNS lookup returned no records for ${host}`);
+  }
+  for (const rec of records) {
+    if (isPrivateResolvedIp(rec.address)) {
+      throw new Error(`SSRF blocked: ${host} resolved to private/non-routable IP ${rec.address}`);
+    }
+  }
+  return fetch(input, init);
 }
 
 const MAX_NODE_BODY_BYTES = 2 * 1024 * 1024;
@@ -30,7 +84,6 @@ async function readRequestBody(req: IncomingMessage): Promise<Buffer> {
     const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
     total += buf.length;
     if (total > MAX_NODE_BODY_BYTES) {
-      req.destroy();
       throw new BodyTooLargeError();
     }
     chunks.push(buf);
@@ -43,6 +96,10 @@ export function createNodeServer(store: ShieldStore = buildStore()) {
     store,
     adminToken: process.env.ADMIN_TOKEN,
     proxyApiKey: process.env.PROXY_API_KEY,
+    siemReadToken: process.env.SIEM_READ_TOKEN,
+    requireSsoOnly: process.env.REQUIRE_SSO_ONLY === 'true',
+    allowAutoDiscovery: process.env.ALLOW_AUTO_DISCOVERY !== 'false',
+    rulepackPublicKey: process.env.RULEPACK_PUBLIC_KEY,
     cfAccessTeamDomain: process.env.CF_ACCESS_TEAM_DOMAIN,
     cfAccessAud: process.env.CF_ACCESS_AUD,
     oidcJwksUrl: process.env.OIDC_JWKS_URL,
@@ -53,6 +110,10 @@ export function createNodeServer(store: ShieldStore = buildStore()) {
     allowInsecureDev: process.env.ALLOW_INSECURE_DEV === 'true',
     threatFeedUrl: process.env.THREAT_FEED_URL,
     auditWebhookUrl: process.env.AUDIT_WEBHOOK_URL,
+    auditWebhookAuthHeader: process.env.AUDIT_WEBHOOK_AUTH_HEADER,
+    auditWebhookSecret: process.env.AUDIT_WEBHOOK_SECRET,
+    auditStorePayloadPreview: process.env.AUDIT_STORE_PAYLOAD_PREVIEW !== 'false',
+    fetcher: dnsGuardedFetch,
   });
 
   return createServer(async (req: IncomingMessage, res: ServerResponse) => {
@@ -101,7 +162,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const host = process.env.HOST ?? '127.0.0.1';
   const server = createNodeServer();
   server.listen(port, host, () => {
-    console.log(`[great-wall-of-mcp] Listening on http://${host}:${port} (Admin UI: /admin)`);
+    console.log(`[masb] Listening on http://${host}:${port} (Admin UI: /admin)`);
   });
 
   const shutdown = () => {

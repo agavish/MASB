@@ -228,6 +228,9 @@ export interface AuditEvent {
   driftDetected?: boolean;
   pinnedHash?: string;
   adminAction?: string;
+  seq?: number;
+  prevHash?: string;
+  eventHash?: string;
 }
 
 export interface PinnedToolSummary {

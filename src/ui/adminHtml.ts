@@ -177,8 +177,10 @@ export function renderAdminHtml(): string {
       display: none;
     }
     aside.collapsed .brand {
+      flex-direction: column;
       justify-content: center;
-      padding: 4px 0 14px;
+      gap: 8px;
+      padding: 4px 0 12px;
     }
     aside.collapsed .nav-btn {
       justify-content: center;
@@ -344,7 +346,7 @@ export function renderAdminHtml(): string {
     .btn:hover:not(:disabled) { border-color: var(--border-hi); background: #1e1e27; }
     .btn:active:not(:disabled) { transform: scale(0.975); }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #09090b; font-weight: 700; }
     .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
     .btn.danger { background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.48); color: #fecaca; }
     .btn.danger:hover:not(:disabled) { background: rgba(239,68,68,.26); }
@@ -630,9 +632,13 @@ export function renderAdminHtml(): string {
 
     @media (max-width: 920px) {
       body { flex-direction: column; }
-      aside { width: 100%; border-right: 0; border-bottom: 1px solid var(--border); }
+      aside, aside.collapsed { width: 100%; height: auto; position: static; overflow: visible; border-right: 0; border-bottom: 1px solid var(--border); padding: 14px; }
+      aside.collapsed .nav-label, aside.collapsed .nav-btn .pill, aside.collapsed .brand-text, aside.collapsed .sidebar-footer .btn-label { display: inline; }
+      aside.collapsed .nav-short, .nav-collapse-btn { display: none; }
       main { padding: 18px 16px; }
       .grid-2, .diff-grid { grid-template-columns: 1fr; }
+      .audit-controls { flex-wrap: wrap; width: 100%; }
+      .audit-controls select, .audit-controls input { width: 100%; }
       input, select, textarea { font-size: 16px; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -988,7 +994,8 @@ export function renderAdminHtml(): string {
 
         const lb = document.getElementById('lockdown-btn');
         lb.classList.toggle('active', !!state.policy.emergencyLockdown);
-        lb.textContent = state.policy.emergencyLockdown ? 'Emergency Lockdown: ON' : 'Emergency Lockdown: OFF';
+        const lbLabel = lb.querySelector('.btn-label');
+        if (lbLabel) lbLabel.textContent = state.policy.emergencyLockdown ? 'Emergency Lockdown: ON' : 'Emergency Lockdown: OFF';
 
         render();
       } catch (err) {
@@ -1715,7 +1722,8 @@ export function renderAdminHtml(): string {
       const myPkgs = new Set(myUpstreams.flatMap(u => [u.packageName, u.discoveredServerName].filter(Boolean).map(s => String(s).toLowerCase())));
       const myDevs = new Set(myUpstreams.map(u => (u.developer || '').toLowerCase()).filter(Boolean));
       const myHosts = new Set(myUpstreams.map(u => { try { return new URL(u.url).hostname.toLowerCase(); } catch { return ''; } }).filter(Boolean));
-      const impactedRuleIds = new Set(((o && o.impactedUpstreams) || []).flatMap(x => x.matchedRules || []));
+      const impactedRuleIds = new Set(((o && o.impactedUpstreams) || []).flatMap(x => (x.findings || []).map(f => f.ruleId)));
+      const ageText = o ? formatAge(o.rulepackAgeSeconds) : 'fresh';
 
       const feed = [];
       for (const c of (i.cves || [])) {
@@ -1794,9 +1802,9 @@ export function renderAdminHtml(): string {
       document.getElementById('view-intel').innerHTML = \`
         <div class="kpi-grid">
           <div class="card" style="margin-bottom:0;">
-            <div class="kpi-label">Rulepack Integrity</div>
+            <div class="kpi-label">Rulepack Freshness</div>
             <div class="kpi-val" style="font-size:18px;color:var(--green);">v\${esc(i.version)}</div>
-            <div class="kpi-meta mono">SHA-256 \${esc(i.sha256.slice(0, 12))}… · 15m sync</div>
+            <div class="kpi-meta mono">\${esc(ageText)} · SHA-256 ✓ · 15m cron</div>
           </div>
           <div class="card \${impactedTotal > 0 ? 'highlight-red' : 'highlight-green'}" style="margin-bottom:0;">
             <div class="kpi-label">Affects Your MCPs</div>
@@ -1806,12 +1814,33 @@ export function renderAdminHtml(): string {
           <div class="card" style="margin-bottom:0;">
             <div class="kpi-label">Active Campaigns</div>
             <div class="kpi-val" style="color:var(--accent);">\${esc(activeCampaigns.length)}</div>
-            <div class="kpi-meta">100% covered by edge rules</div>
+            <div class="kpi-meta">\${p && p.preset === 'monitor' ? 'Audit-only (Monitor preset)' : 'Enforced by edge rules'}</div>
           </div>
           <div class="card" style="margin-bottom:0;">
             <div class="kpi-label">In-Memory Indicators</div>
             <div class="kpi-val">\${esc(feed.length)}</div>
             <div class="kpi-meta">~0.02ms O(1) RAM lookup</div>
+          </div>
+        </div>
+
+        <div class="card" style="padding:14px 16px;">
+          <div class="section-title" style="margin-bottom:8px;">
+            <span>Intelligence Provenance, Freshness &amp; Why Enforcement Is &lt;1ms</span>
+            <span class="pill green">ZERO RUNTIME API CALLS</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;">
+            <div style="background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:10px 12px;">
+              <div style="font-weight:650;font-size:12.5px;margin-bottom:4px;">Where Intel Comes From</div>
+              <div class="sub" style="font-size:12px;">Compiled out-of-band from <strong>CISA KEV</strong> (exploited CVEs), <strong>OSV.dev / GitHub Advisories</strong> (npm/PyPI/MCP), <strong>Abuse.ch ThreatFox</strong> (C2/IOCs), and verified MCP incident feeds — every entry links to its primary advisory.</div>
+            </div>
+            <div style="background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:10px 12px;">
+              <div style="font-weight:650;font-size:12.5px;margin-bottom:4px;">Why It's Reliable &amp; Fresh</div>
+              <div class="sub" style="font-size:12px;">Auto-syncs every <strong>15 minutes</strong> (last compiled <code>\${esc(i.generatedAt)}</code>). Verified via <strong>SHA-256 + optional Ed25519 signature</strong>, monotonic rollback guard, and ReDoS static checks before loading.</div>
+            </div>
+            <div style="background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:10px 12px;">
+              <div style="font-weight:650;font-size:12.5px;margin-bottom:4px;">Why Enforcement Is ~0.02ms</div>
+              <div class="sub" style="font-size:12px;">The ~12 KB rulepack compiles once per Edge isolate into <strong>O(1) RAM Maps</strong> + precompiled linear-time regexes. Zero external API lookups on live MCP calls; audit logs &amp; SIEM webhooks run async via <code>waitUntil()</code>.</div>
+            </div>
           </div>
         </div>
 
@@ -1907,8 +1936,11 @@ export function renderAdminHtml(): string {
         </div>
       \`;
       document.getElementById('intel-search')?.addEventListener('input', (e) => {
+        const pos = e.target.selectionStart ?? e.target.value.length;
         state.intelSearch = e.target.value;
         renderIntel();
+        const el = document.getElementById('intel-search');
+        if (el) { el.focus(); el.setSelectionRange(pos, pos); }
       });
     }
 
@@ -2006,9 +2038,12 @@ export function renderAdminHtml(): string {
         renderAudit();
       });
       document.getElementById('audit-search')?.addEventListener('input', (e) => {
+        const pos = e.target.selectionStart ?? e.target.value.length;
         state.auditSearch = e.target.value;
         state.auditSelectedIdx = -1;
         renderAudit();
+        const el = document.getElementById('audit-search');
+        if (el) { el.focus(); el.setSelectionRange(pos, pos); }
       });
     }
 
@@ -2022,11 +2057,11 @@ export function renderAdminHtml(): string {
 
     function render() {
       const titles = {
-        overview: ['Firewall Overview', 'Live edge topology, real-time traffic signals, and per-MCP Dry-Run readiness.'],
-        upstreams: ['MCP Servers', 'Connect and configure MCP servers, toggle Dry-Run vs. Enforced, audit mcp.json, and inspect SHA-256 tool manifest diffs.'],
+        overview: ['MASB Overview', 'Live edge topology, real-time traffic signals, and per-MCP risk ranking.'],
+        upstreams: ['MCP Servers', 'Auto-discovered and manually configured MCP servers, Dry-Run vs. Enforced posture, mcp.json audit, and SHA-256 tool manifest diffs.'],
         rules: ['Protection Rules & Sandbox', 'Toggle managed rulesets, tune scoped exclusions, and rehearse payloads in <1ms.'],
-        intel: ['Threat Intel DB', 'Continuously verified CVEs, compromised packages, C2 domains, and developer trust scores with primary source references.'],
-        audit: ['Audit Log', 'Keyboard-first event triage, 1-click scoped exclusions, and NDJSON/CSV export.'],
+        intel: ['Threat Intel Center', 'Primary-source CVEs, compromised packages, C2 domains, and developer trust scores verified by SHA-256 & compiled to RAM.'],
+        audit: ['Audit Log & SIEM', 'Tamper-evident hash-chained events, zero-agent SOC/SIEM streaming, and keyboard-first inspection.'],
       };
       syncNavHighlight(state.tab);
       document.getElementById('page-title').textContent = titles[state.tab][0];
@@ -2402,24 +2437,48 @@ export function renderAdminHtml(): string {
       { id: 'act-refresh', label: 'Refresh Live Telemetry', hint: 'Reload', run: () => loadAll() },
       { id: 'act-lockdown', label: 'Toggle Emergency Lockdown', hint: 'Kill Switch', run: () => toggleLockdown() },
     ];
+    let cmdkActiveIdx = 0;
+    let cmdkFiltered = CMDK_COMMANDS;
     function renderCmdk(query = '') {
       const q = query.trim().toLowerCase();
-      const items = CMDK_COMMANDS.filter(c => !q || (c.label + ' ' + c.hint).toLowerCase().includes(q));
+      cmdkFiltered = CMDK_COMMANDS.filter(c => !q || (c.label + ' ' + c.hint).toLowerCase().includes(q));
+      if (cmdkActiveIdx >= cmdkFiltered.length) cmdkActiveIdx = 0;
       const listEl = document.getElementById('cmdk-list');
-      listEl.innerHTML = items.map(c =>
-        '<button class="cmdk-item" data-cmdk="' + esc(c.id) + '"><span>' + esc(c.label) + '</span><span class="kbd">' + esc(c.hint) + '</span></button>'
+      listEl.innerHTML = cmdkFiltered.map((c, idx) =>
+        '<button class="cmdk-item' + (idx === cmdkActiveIdx ? ' active' : '') + '" data-cmdk="' + esc(c.id) + '"><span>' + esc(c.label) + '</span><span class="kbd">' + esc(c.hint) + '</span></button>'
       ).join('') || '<div class="sub" style="padding:8px;">No matching commands.</div>';
     }
     function openCmdk() {
+      const modal = document.getElementById('cmdk-modal');
+      if (modal.classList.contains('open')) return closeOverlays();
+      closeOverlays();
       const inp = document.getElementById('cmdk-input');
       inp.value = '';
+      cmdkActiveIdx = 0;
       renderCmdk('');
       document.getElementById('backdrop').classList.add('open');
-      document.getElementById('cmdk-modal').classList.add('open');
+      modal.classList.add('open');
       setTimeout(() => inp.focus(), 30);
     }
     document.getElementById('cmdk-trigger').addEventListener('click', openCmdk);
-    document.getElementById('cmdk-input').addEventListener('input', (e) => renderCmdk(e.target.value));
+    document.getElementById('cmdk-input').addEventListener('input', (e) => {
+      cmdkActiveIdx = 0;
+      renderCmdk(e.target.value);
+    });
+    document.getElementById('cmdk-input').addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (cmdkFiltered.length) { cmdkActiveIdx = (cmdkActiveIdx + 1) % cmdkFiltered.length; renderCmdk(e.target.value); }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (cmdkFiltered.length) { cmdkActiveIdx = (cmdkActiveIdx - 1 + cmdkFiltered.length) % cmdkFiltered.length; renderCmdk(e.target.value); }
+      } else if (e.key === 'Enter' && cmdkFiltered[cmdkActiveIdx]) {
+        e.preventDefault();
+        const cmd = cmdkFiltered[cmdkActiveIdx];
+        closeOverlays();
+        cmd.run();
+      }
+    });
     document.getElementById('cmdk-list').addEventListener('click', (e) => {
       const item = e.target.closest('[data-cmdk]');
       if (!item) return;
@@ -2428,7 +2487,7 @@ export function renderAdminHtml(): string {
       if (cmd) cmd.run();
     });
 
-    // Keyboard navigation: Cmd+K opens Command Palette; Esc closes overlays; ↑/↓/Enter navigates Audit Log
+    // Keyboard navigation: Cmd+K toggles Command Palette; Esc closes overlays; ↑/↓/Enter navigates Audit Log
     document.addEventListener('keydown', (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -2454,6 +2513,9 @@ export function renderAdminHtml(): string {
     });
 
     document.getElementById('auth-btn').addEventListener('click', openAuthModal);
+    document.getElementById('token-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('save-token-btn').click(); }
+    });
     document.getElementById('save-token-btn').addEventListener('click', async () => {
       sessionStorage.setItem('mcp_shield_admin_token', document.getElementById('token-input').value.trim());
       closeOverlays();

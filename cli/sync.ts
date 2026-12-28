@@ -112,7 +112,7 @@ export function discoverAndRankLocalMcps(explicitPaths: string[] = []): Discover
   return discovered.sort((a, b) => b.risk.riskScore - a.risk.riskScore || a.serverName.localeCompare(b.serverName));
 }
 
-async function syncToFirewall(wallUrl: string, adminToken: string, items: DiscoveredLocalMcp[]): Promise<number> {
+export async function syncToFirewall(wallUrl: string, adminToken: string, items: DiscoveredLocalMcp[]): Promise<number> {
   const base = wallUrl.replace(/\/+$/, '');
   const headers: Record<string, string> = {
     'content-type': 'application/json',
@@ -213,7 +213,7 @@ async function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === `file://${process.argv[1]}` && process.argv[1]?.endsWith('sync.ts')) {
   main().catch((err) => {
     console.error(`Error: ${(err as Error).message}`);
     process.exit(1);

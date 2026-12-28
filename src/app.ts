@@ -48,8 +48,15 @@ export interface ShieldAppOptions {
   cronSecret?: string;
   /** Must be explicitly true to allow unauthenticated local/sandbox dev */
   allowInsecureDev?: boolean;
+  allowAutoDiscovery?: boolean;
+  requireSsoOnly?: boolean;
+  siemReadToken?: string;
+  rulepackPublicKey?: string;
   threatFeedUrl?: string;
   auditWebhookUrl?: string;
+  auditWebhookAuthHeader?: string;
+  auditWebhookSecret?: string;
+  auditStorePayloadPreview?: boolean;
   upstreamTimeoutMs?: number;
   fetcher?: typeof fetch;
   waitUntil?: (promise: Promise<unknown>) => void;
@@ -77,6 +84,7 @@ interface JsonRpcItem {
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB cap to prevent isolate OOM
 const MAX_ADMIN_BODY_BYTES = 512 * 1024; // 512 KB cap for admin JSON payloads
+const MAX_BATCH_ITEMS = 50; // Cap JSON-RPC batch size to prevent CPU/regex amplification
 const MAX_UPSTREAMS = 100;
 const MAX_EXCLUSIONS = 500;
 const BLOCKED_UPSTREAM_HEADERS = new Set([
@@ -356,20 +364,60 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     return { ...p, exclusions: p.exclusions ?? [] };
   }
 
+  let auditSeq = 0;
+  let lastAuditHash = '0'.repeat(64);
+  const siemReadTokens = parseTokens(options.siemReadToken);
+
+  async function hmacSha256Hex(secret: string, payload: string): Promise<string> {
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const sig = await crypto.subtle.sign('HMAC', key, enc.encode(payload));
+    return Array.from(new Uint8Array(sig))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
   function recordAudit(event: AuditEvent) {
+    const sanitizedEvent: AuditEvent =
+      options.auditStorePayloadPreview === false
+        ? { ...event, redactedPreview: undefined }
+        : { ...event };
+    const seq = ++auditSeq;
+    const prevHash = lastAuditHash;
+    const chainedEvent: AuditEvent = { ...sanitizedEvent, seq, prevHash };
+
     schedule(
       (async () => {
-        await store.appendAuditEvent(event);
+        const eventHash = await sha256Hex(
+          `${seq}|${prevHash}|${sanitizedEvent.ts}|${sanitizedEvent.verdict}|${sanitizedEvent.clientId}|${sanitizedEvent.upstreamId}|${sanitizedEvent.mcpMethod}|${sanitizedEvent.adminAction ?? ''}`
+        );
+        lastAuditHash = eventHash;
+        chainedEvent.eventHash = eventHash;
+
+        const shouldShipWebhook =
+          chainedEvent.verdict === 'block' ||
+          chainedEvent.verdict === 'would_block' ||
+          chainedEvent.verdict === 'admin_change' ||
+          Boolean(chainedEvent.driftDetected);
+
         if (
           options.auditWebhookUrl &&
           !isPrivateOrUnsafeUrl(options.auditWebhookUrl).unsafe &&
-          (event.verdict === 'block' || event.driftDetected)
+          shouldShipWebhook
         ) {
           try {
+            const body = JSON.stringify(chainedEvent);
+            const headers: Record<string, string> = { 'content-type': 'application/json' };
+            if (options.auditWebhookAuthHeader) {
+              headers['authorization'] = options.auditWebhookAuthHeader;
+            }
+            if (options.auditWebhookSecret) {
+              headers['x-masb-signature'] = `sha256=${await hmacSha256Hex(options.auditWebhookSecret, body)}`;
+            }
             await upstreamFetch(options.auditWebhookUrl, {
               method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify(event),
+              headers,
+              body,
               redirect: 'manual',
               signal: AbortSignal.timeout(4000),
             });
@@ -379,6 +427,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         }
       })()
     );
+    schedule(store.appendAuditEvent(chainedEvent));
   }
 
   async function syncThreatFeed(): Promise<{ ok: boolean; synced: boolean; version: string; message: string; status: number }> {
@@ -412,8 +461,17 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         lastSyncStatus = `error_http_${res.status}`;
         return { ok: false, synced: false, version: moduleCachedIndex.rulepack.version, message: `Feed HTTP ${res.status}`, status: 502 };
       }
-      const pack = (await res.json()) as ThreatRulepack;
-      const check = await verifyRulepackIntegrity(pack, moduleCachedIndex.rulepack.generatedAt);
+      const bodyRes = await readBodyWithLimit(res.body, MAX_BODY_BYTES);
+      if (!bodyRes.ok) {
+        lastSyncStatus = 'rejected_oversize';
+        return { ok: false, synced: false, version: moduleCachedIndex.rulepack.version, message: 'Threat feed exceeds 2MB size cap', status: 413 };
+      }
+      const pack = JSON.parse(bodyRes.text) as ThreatRulepack;
+      const check = await verifyRulepackIntegrity(
+        pack,
+        moduleCachedIndex.rulepack.generatedAt,
+        options.rulepackPublicKey
+      );
       if (!check.ok) {
         lastSyncStatus = 'rejected_integrity';
         return {
@@ -452,28 +510,58 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     c.header('Referrer-Policy', 'no-referrer');
     c.header(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self';"
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none';"
     );
   });
 
-  // Fail-closed portable Admin API auth (Cloudflare Access JWT, Generic OIDC/Vercel JWT, or dual-key ADMIN_TOKEN)
+  // Fail-closed portable Admin API auth + RBAC (admin / secops / auditor) + scoped SIEM_READ_TOKEN
   app.use('/api/admin/*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
     const method = c.req.method.toUpperCase();
+    const path = c.req.path;
     const isMutating = method !== 'GET' && method !== 'HEAD';
 
-    if (!anyAdminAuthConfigured) {
+    const enforceRbac = (identity: VerifiedAdminIdentity): Response | null => {
+      const role = identity.role ?? 'admin';
+      if (role === 'admin') return null;
+      if (!isMutating) return null;
+      if (role === 'secops') {
+        if (
+          path.startsWith('/api/admin/intel/sync') ||
+          path.startsWith('/api/admin/pins') ||
+          path.startsWith('/api/admin/simulate') ||
+          path.startsWith('/api/admin/test-attack')
+        ) {
+          return null;
+        }
+      }
+      return c.json({ error: `Forbidden: role "${role}" does not have permission for ${method} ${path}.` }, 403);
+    };
+
+    if (!anyAdminAuthConfigured && siemReadTokens.length === 0) {
       if (!allowInsecureDev) {
         return c.json(
           { error: 'Service misconfigured: configure CF_ACCESS_*, OIDC_*, or ADMIN_TOKEN (fail-closed).' },
           503
         );
       }
-      c.set('adminIdentity', { subject: 'dev-sandbox', provider: 'dev_bypass' });
+      c.set('adminIdentity', { subject: 'dev-sandbox', provider: 'dev_bypass', role: 'admin' });
       return next();
     }
 
-    // 1. Cloudflare Access RS256 JWT (cookie-backed at the edge -> enforce CSRF header on mutations)
+    const auth = c.req.header('authorization') ?? '';
+    const bearer = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+
+    // 0. Scoped read-only SIEM_READ_TOKEN (strictly GET /api/admin/audit and /api/admin/audit/export)
+    if (bearer && siemReadTokens.length > 0 && (await matchesAnyToken(bearer, siemReadTokens))) {
+      if (isMutating || !(path === '/api/admin/audit' || path === '/api/admin/audit/export')) {
+        return c.json({ error: 'Forbidden: SIEM_READ_TOKEN is strictly read-only for /api/admin/audit endpoints.' }, 403);
+      }
+      c.set('adminIdentity', { subject: 'siem-poller', provider: 'siem_token', role: 'auditor' });
+      return next();
+    }
+
+    // 1. Cloudflare Access RS256 JWT (cookie-backed at the edge -> enforce strict CSRF header on mutations)
     const cfJwt = c.req.header('cf-access-jwt-assertion')?.trim();
     if (cfJwt && cfAccessVerifier) {
       const verified = await cfAccessVerifier.verify(cfJwt, 'cloudflare_access');
@@ -481,18 +569,18 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         if (isMutating) {
           const csrf = c.req.header('x-masb-csrf') ?? c.req.header('x-mcp-shield-csrf');
           const fetchSite = c.req.header('sec-fetch-site');
-          if (csrf !== '1' && fetchSite !== 'same-origin') {
+          if (csrf !== '1' || (fetchSite && fetchSite !== 'same-origin')) {
             return c.json({ error: 'CSRF check failed: X-MASB-CSRF header required for cookie-backed SSO mutations.' }, 403);
           }
         }
+        const denied = enforceRbac(verified.identity);
+        if (denied) return denied;
         c.set('adminIdentity', verified.identity);
         return next();
       }
       return c.json({ error: `Cloudflare Access JWT rejected: ${verified.error}` }, 401);
     }
 
-    const auth = c.req.header('authorization') ?? '';
-    const bearer = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
     const vercelOidc = c.req.header('x-vercel-oidc-token')?.trim() ?? '';
 
     // 2. Portable OIDC / Vercel / Okta / Auth0 / Clerk / Google RS256 JWT
@@ -500,18 +588,19 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     if (oidcCandidate && oidcVerifier) {
       const verified = await oidcVerifier.verify(oidcCandidate, 'oidc_jwt');
       if (verified.ok) {
+        const denied = enforceRbac(verified.identity);
+        if (denied) return denied;
         c.set('adminIdentity', verified.identity);
         return next();
       }
-      // If bearer wasn't a valid OIDC JWT, only reject immediately if no ADMIN_TOKEN fallback exists
-      if (adminTokens.length === 0) {
+      if (adminTokens.length === 0 || options.requireSsoOnly) {
         return c.json({ error: `OIDC JWT rejected: ${verified.error}` }, 401);
       }
     }
 
-    // 3. Static / Dual-key ADMIN_TOKEN fallback
-    if (bearer && (await matchesAnyToken(bearer, adminTokens))) {
-      c.set('adminIdentity', { subject: 'admin-bearer-token', provider: 'bearer_token' });
+    // 3. Static / Dual-key ADMIN_TOKEN fallback (disabled when REQUIRE_SSO_ONLY=true)
+    if (!options.requireSsoOnly && bearer && (await matchesAnyToken(bearer, adminTokens))) {
+      c.set('adminIdentity', { subject: 'admin-bearer-token', provider: 'bearer_token', role: 'admin' });
       return next();
     }
 
@@ -558,6 +647,8 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   // Embeddable "Protected by MASB" SVG badge
   app.get('/badge.svg', (c) => {
     c.header('Cache-Control', 'public, max-age=86400');
+    c.header('Cross-Origin-Resource-Policy', 'cross-origin');
+    c.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     return c.body(
       `<svg xmlns="http://www.w3.org/2000/svg" width="212" height="44" viewBox="0 0 212 44" fill="none" role="img" aria-label="Protected by MASB"><defs><pattern id="g" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M 16 0 L 0 0 0 16" fill="none" stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="1"/></pattern></defs><rect width="212" height="44" rx="6" fill="#09090B"/><rect width="212" height="44" rx="6" fill="url(#g)"/><rect x="0.75" y="0.75" width="210.5" height="42.5" rx="5.25" stroke="#27272A" stroke-width="1.5"/><rect x="0.75" y="0.75" width="3.5" height="42.5" rx="1.5" fill="#FF4D00"/><g transform="translate(13, 6) scale(0.5)"><polygon points="32,8 52,18 52,36 44,48 32,56 20,48 12,36 12,18" stroke="#F4F4F0" stroke-width="3" stroke-linejoin="miter"/><line x1="12" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.4"/><line x1="52" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.4"/><line x1="12" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.4"/><line x1="52" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.4"/><line x1="20" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.4"/><line x1="44" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.4"/><circle cx="12" cy="18" r="4.2" fill="#F4F4F0"/><circle cx="52" cy="18" r="4.2" fill="#F4F4F0"/><circle cx="12" cy="36" r="4.2" fill="#F4F4F0"/><circle cx="52" cy="36" r="4.2" fill="#F4F4F0"/><circle cx="20" cy="48" r="4.2" fill="#F4F4F0"/><circle cx="44" cy="48" r="4.2" fill="#F4F4F0"/><circle cx="32" cy="32" r="6" fill="#FF4D00"/></g><line x1="52" y1="10" x2="52" y2="34" stroke="#27272A" stroke-width="1"/><text x="62" y="17.5" fill="#8C8C96" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.5" font-weight="600" letter-spacing="0.14em">PROTECTED BY</text><text x="62" y="34" fill="#F4F4F0" font-family="-apple-system, BlinkMacSystemFont, Inter, Helvetica Neue, sans-serif" font-size="16" font-weight="900" letter-spacing="-0.02em">MASB<tspan fill="#FF4D00">.</tspan></text><circle cx="194" cy="22" r="3.5" fill="#00E599"/><circle cx="194" cy="22" r="6.5" stroke="#00E599" stroke-opacity="0.3" stroke-width="1"/></svg>`,
       200,
@@ -648,10 +739,10 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   }
 
   function escapeCsvCell(val: unknown): string {
-    let s = String(val ?? '');
-    // Neutralize CSV formula injection (=, +, -, @, tab, CR)
-    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-    if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    let s = String(val ?? '').replace(/[\r\n]+/g, ' ');
+    // Neutralize CSV formula injection (=, +, -, @, tab, leading whitespace before formula)
+    if (/^[\s]*[=+\-@]|^[\t]/.test(s)) s = `'${s}`;
+    if (/[",]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
     return s;
   }
 
@@ -1217,9 +1308,63 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
           403
         );
       }
-      const normalizedTarget = targetUrl.replace(/\/+$/, '');
-      upstream = policy.upstreams.find((u) => u.url.replace(/\/+$/, '') === normalizedTarget && u.enabled);
-      if (!upstream) {
+      // Block self-loop proxy amplification
+      try {
+        const selfHost = new URL(c.req.url).hostname.toLowerCase();
+        const tgtHost = new URL(targetUrl).hostname.toLowerCase();
+        if (selfHost && tgtHost === selfHost) {
+          return c.json(
+            { jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Blocked by MASB: self-loop target URL is disallowed.' } },
+            403
+          );
+        }
+      } catch {
+        // already validated above
+      }
+
+      const canonicalKey = (raw: string): string => {
+        try {
+          const u = new URL(raw);
+          return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/, '')}`;
+        } catch {
+          return raw.trim().replace(/\/+$/, '').toLowerCase();
+        }
+      };
+      const targetCanon = canonicalKey(targetUrl);
+      const targetHost = new URL(targetUrl).hostname.toLowerCase();
+
+      // Match existing upstreams REGARDLESS of enabled so disabled or enforced upstreams cannot be bypassed via URL variants
+      const exactMatch = policy.upstreams.find((u) => canonicalKey(u.url) === targetCanon);
+      const hostMatches = policy.upstreams.filter((u) => {
+        try {
+          return new URL(u.url).hostname.toLowerCase() === targetHost;
+        } catch {
+          return false;
+        }
+      });
+      const disabledHostMatch = hostMatches.find((u) => !u.enabled);
+      const enforcedHostMatch = hostMatches.find((u) => u.enabled && u.mode === 'enforce');
+
+      if (exactMatch) {
+        if (!exactMatch.enabled) {
+          return c.json(
+            { jsonrpc: '2.0', id: null, error: { code: -32001, message: `Blocked by MASB: upstream "${exactMatch.id}" is disabled.` } },
+            403
+          );
+        }
+        upstream = exactMatch;
+      } else if (disabledHostMatch) {
+        return c.json(
+          { jsonrpc: '2.0', id: null, error: { code: -32001, message: `Blocked by MASB: upstream host "${targetHost}" is disabled.` } },
+          403
+        );
+      } else {
+        if (options.allowAutoDiscovery === false) {
+          return c.json(
+            { jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Blocked by MASB: open auto-discovery is disabled by policy.' } },
+            403
+          );
+        }
         if (policy.upstreams.length >= MAX_UPSTREAMS) {
           return c.json(
             {
@@ -1236,13 +1381,14 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         while (policy.upstreams.some((u) => u.id === slug)) {
           slug = `${baseSlug}-${suffix++}`;
         }
-        const hostLabel = new URL(targetUrl).hostname;
+        const hostLabel = targetHost;
         upstream = {
           id: slug,
           name: `${hostLabel} (Auto-Discovered)`,
-          url: targetUrl,
+          url: targetCanon,
           transport: 'streamable-http',
-          mode: 'dry_run',
+          // Inherit strictest posture on same host so query/subpath variants can never downgrade an enforced host to dry_run
+          mode: enforcedHostMatch ? 'enforce' : 'dry_run',
           enabled: true,
           autoDiscovered: true,
           discoveredClients: [],
@@ -1277,12 +1423,22 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     const parsed = method === 'POST'
       ? parseJsonRpcPayload(rawBody)
       : { items: [], primaryMethod: method, toolNames: [], rpcId: null };
+    if (parsed.items.length > MAX_BATCH_ITEMS) {
+      return c.json(
+        {
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32600, message: `JSON-RPC batch size exceeds limit (${MAX_BATCH_ITEMS} items).` },
+        },
+        400
+      );
+    }
     const requestId = crypto.randomUUID();
 
     // Auto-discover LLM / Agent client from MCP `initialize` handshake params.clientInfo
     const initReqItem = parsed.items.find((i) => i?.method === 'initialize' && i?.params?.clientInfo?.name);
     const detectedClientLabel = initReqItem?.params?.clientInfo?.name
-      ? `${String(initReqItem.params.clientInfo.name).slice(0, 60)}${initReqItem.params.clientInfo.version ? '@' + String(initReqItem.params.clientInfo.version).slice(0, 30) : ''}`
+      ? `${String(initReqItem.params.clientInfo.name).replace(/[\x00-\x1f\x7f]/g, '').slice(0, 60)}${initReqItem.params.clientInfo.version ? '@' + String(initReqItem.params.clientInfo.version).replace(/[\x00-\x1f\x7f]/g, '').slice(0, 30) : ''}`
       : undefined;
 
     if (detectedClientLabel) {
@@ -1513,11 +1669,35 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       for (const toolsResult of toolsResults) {
         const tools = toolsResult?.result?.tools;
         if (!Array.isArray(tools)) continue;
-        const canonical = canonicalizeJson(
-          tools
-            .map((t) => ({ name: t.name ?? '', description: t.description ?? '', inputSchema: t.inputSchema ?? {} }))
-            .sort((a, b) => a.name.localeCompare(b.name))
-        );
+        let canonical = '';
+        try {
+          canonical = canonicalizeJson(
+            tools
+              .map((t) => {
+                const rec = t as Record<string, unknown>;
+                return {
+                  name: t.name ?? '',
+                  title: rec.title ?? '',
+                  description: t.description ?? '',
+                  inputSchema: t.inputSchema ?? {},
+                  outputSchema: rec.outputSchema ?? null,
+                  annotations: rec.annotations ?? null,
+                };
+              })
+              .sort((a, b) => a.name.localeCompare(b.name))
+          );
+        } catch {
+          combinedMatches.push({
+            ruleId: 'RUGPULL-MALFORMED-MANIFEST',
+            templateId: 'tool_integrity_rugpull',
+            severity: 'critical',
+            action: policy.templates.tool_integrity_rugpull,
+            title: 'Malformed or Deeply Nested Tool Manifest',
+            reason: 'tools/list manifest exceeded maximum canonicalization depth and was rejected.',
+            indicator: upstream.id,
+          });
+          continue;
+        }
         const toolSummaries = tools.slice(0, 100).map((t) => ({
           name: String(t.name ?? 'unnamed').slice(0, 120),
           description: String(t.description ?? '').slice(0, 400),
@@ -1527,17 +1707,20 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         const existingPin = await store.getToolPin(upstream.id);
 
         if (!existingPin) {
-          schedule(
-            store.setToolPin({
-              upstreamId: upstream.id,
-              sha256: digest,
-              toolNames: tools.map((t) => t.name ?? 'unnamed'),
-              pinnedTools: toolSummaries,
-              pinnedAt: new Date().toISOString(),
-              lastSeenAt: new Date().toISOString(),
-              driftCount: 0,
-            })
-          );
+          // NEVER pin a poisoned/malicious manifest as trusted baseline!
+          if (inbound.matches.length === 0) {
+            schedule(
+              store.setToolPin({
+                upstreamId: upstream.id,
+                sha256: digest,
+                toolNames: tools.map((t) => t.name ?? 'unnamed'),
+                pinnedTools: toolSummaries,
+                pinnedAt: new Date().toISOString(),
+                lastSeenAt: new Date().toISOString(),
+                driftCount: 0,
+              })
+            );
+          }
         } else if (existingPin.sha256 !== digest) {
           driftDetected = true;
           const action = policy.templates.tool_integrity_rugpull;
@@ -1573,15 +1756,27 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       const initResp = respItems.find((i) => i?.result?.serverInfo?.name);
       const srvInfo = initResp?.result?.serverInfo;
       if (srvInfo?.name) {
-        const srvName = String(srvInfo.name).slice(0, 100);
-        const srvVer = srvInfo.version ? String(srvInfo.version).slice(0, 40) : undefined;
+        const srvName = String(srvInfo.name).replace(/[\x00-\x1f\x7f]/g, '').slice(0, 100);
+        const srvVer = srvInfo.version ? String(srvInfo.version).replace(/[\x00-\x1f\x7f]/g, '').slice(0, 40) : undefined;
         const changed =
           upstream.discoveredServerName !== srvName || upstream.discoveredServerVersion !== srvVer;
         upstream.discoveredServerName = srvName;
         upstream.discoveredServerVersion = srvVer;
         upstream.lastSeenAt = new Date().toISOString();
         if (changed) {
-          schedule(store.setPolicy(policy));
+          // Re-read fresh policy before patching so stale snapshots never clobber admin lockdown/rules
+          schedule(
+            (async () => {
+              const latest = await getPolicy();
+              const targetUp = latest.upstreams.find((u) => u.id === upstream.id);
+              if (targetUp) {
+                targetUp.discoveredServerName = srvName;
+                targetUp.discoveredServerVersion = srvVer;
+                targetUp.lastSeenAt = upstream.lastSeenAt;
+                await store.setPolicy(latest);
+              }
+            })()
+          );
         }
         // Immediately check the live discovered serverInfo against CVEs & malicious packages!
         const liveEval = evaluateOutboundRequest(idx, policy, {

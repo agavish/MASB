@@ -1,26 +1,43 @@
 {
-  "name": "great-wall-of-mcp",
+  "name": "masb",
   "version": "0.1.0",
-  "private": true,
+  "license": "MIT",
   "type": "module",
-  "description": "MASB (MCP Access Security Broker) — Sub-millisecond Edge Firewall for AI Agents & MCP on Cloudflare Workers and Vercel.",
+  "description": "MASB (MCP Access Security Broker) — Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP on Cloudflare, Vercel & Docker.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agavish/MASB.git"
+  },
+  "homepage": "https://github.com/agavish/MASB",
+  "keywords": [
+    "mcp",
+    "ai-security",
+    "firewall",
+    "cloudflare-workers",
+    "vercel-edge",
+    "llm-security",
+    "dlp",
+    "owasp-mcp"
+  ],
   "exports": {
     ".": "./src/index.ts"
   },
   "files": [
+    "dist/cli.mjs",
+    "dist/rulepack.json",
     "src",
     "api",
     "cli",
-    "dist/rulepack.json",
     "wrangler.jsonc",
     "vercel.json",
     "tsconfig.json"
   ],
   "bin": {
-    "great-wall-of-mcp": "./cli/index.ts"
+    "masb": "./dist/cli.mjs"
   },
   "scripts": {
     "start": "node --experimental-strip-types src/adapters/node.ts",
+    "build:cli": "npx esbuild cli/index.ts --bundle --platform=node --format=esm --outfile=dist/cli.mjs",
     "scan": "node --experimental-strip-types cli/index.ts scan",
     "setup:sync": "node --experimental-strip-types cli/sync.ts",
     "setup:cf": "bash scripts/deploy-cf.sh",

@@ -65,6 +65,11 @@ export class UpstashRestShieldStore implements ShieldStore {
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) throw new Error(`Upstash pipeline HTTP ${res.status}`);
+    const results = (await res.json()) as Array<{ error?: string }>;
+    if (Array.isArray(results)) {
+      const failed = results.find((r) => r && typeof r.error === 'string');
+      if (failed?.error) throw new Error(`Upstash pipeline command error: ${failed.error}`);
+    }
   }
 
   async getRulepack(): Promise<ThreatRulepack | null> {

@@ -8,6 +8,10 @@ export interface CloudflareEnv {
   SHIELD_KV?: KVLike;
   ADMIN_TOKEN?: string;
   PROXY_API_KEY?: string;
+  SIEM_READ_TOKEN?: string;
+  REQUIRE_SSO_ONLY?: string;
+  ALLOW_AUTO_DISCOVERY?: string;
+  RULEPACK_PUBLIC_KEY?: string;
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
   OIDC_JWKS_URL?: string;
@@ -18,6 +22,9 @@ export interface CloudflareEnv {
   ALLOW_INSECURE_DEV?: string;
   THREAT_FEED_URL?: string;
   AUDIT_WEBHOOK_URL?: string;
+  AUDIT_WEBHOOK_AUTH_HEADER?: string;
+  AUDIT_WEBHOOK_SECRET?: string;
+  AUDIT_STORE_PAYLOAD_PREVIEW?: string;
   SHIELD_PRESET?: PolicyPreset;
 }
 
@@ -46,6 +53,10 @@ export default {
       store: buildStore(env),
       adminToken: env.ADMIN_TOKEN,
       proxyApiKey: env.PROXY_API_KEY,
+      siemReadToken: env.SIEM_READ_TOKEN,
+      requireSsoOnly: env.REQUIRE_SSO_ONLY === 'true',
+      allowAutoDiscovery: env.ALLOW_AUTO_DISCOVERY !== 'false',
+      rulepackPublicKey: env.RULEPACK_PUBLIC_KEY,
       cfAccessTeamDomain: env.CF_ACCESS_TEAM_DOMAIN,
       cfAccessAud: env.CF_ACCESS_AUD,
       oidcJwksUrl: env.OIDC_JWKS_URL,
@@ -56,6 +67,9 @@ export default {
       allowInsecureDev: env.ALLOW_INSECURE_DEV === 'true',
       threatFeedUrl: env.THREAT_FEED_URL,
       auditWebhookUrl: env.AUDIT_WEBHOOK_URL,
+      auditWebhookAuthHeader: env.AUDIT_WEBHOOK_AUTH_HEADER,
+      auditWebhookSecret: env.AUDIT_WEBHOOK_SECRET,
+      auditStorePayloadPreview: env.AUDIT_STORE_PAYLOAD_PREVIEW !== 'false',
       waitUntil: (p) => ctx.waitUntil(p),
     });
     return app.fetch(request, env, ctx);
@@ -74,7 +88,7 @@ export default {
         if (!res.ok) return;
         const pack = (await res.json()) as ThreatRulepack;
         const existing = await store.getRulepack();
-        const check = await verifyRulepackIntegrity(pack, existing?.generatedAt);
+        const check = await verifyRulepackIntegrity(pack, existing?.generatedAt, env.RULEPACK_PUBLIC_KEY);
         if (check.ok) {
           await store.setRulepack(pack);
         }

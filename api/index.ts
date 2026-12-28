@@ -19,22 +19,32 @@ const sharedStore: ShieldStore =
     ? new UpstashRestShieldStore(restUrl, restToken, BUNDLED_RULEPACK, preset)
     : new MemoryShieldStore(BUNDLED_RULEPACK, preset);
 
-const app = createShieldApp({
-  store: sharedStore,
-  adminToken: process.env.ADMIN_TOKEN,
-  proxyApiKey: process.env.PROXY_API_KEY,
-  cfAccessTeamDomain: process.env.CF_ACCESS_TEAM_DOMAIN,
-  cfAccessAud: process.env.CF_ACCESS_AUD,
-  oidcJwksUrl: process.env.OIDC_JWKS_URL,
-  oidcAudience: process.env.OIDC_AUDIENCE,
-  oidcIssuer: process.env.OIDC_ISSUER,
-  adminAllowedEmails: process.env.ADMIN_ALLOWED_EMAILS,
-  cronSecret: process.env.CRON_SECRET,
-  allowInsecureDev: process.env.ALLOW_INSECURE_DEV === 'true',
-  threatFeedUrl: process.env.THREAT_FEED_URL,
-  auditWebhookUrl: process.env.AUDIT_WEBHOOK_URL,
-});
-
-export default function handler(request: Request): Promise<Response> | Response {
+export default function handler(
+  request: Request,
+  ctx?: { waitUntil?: (promise: Promise<unknown>) => void }
+): Promise<Response> | Response {
+  const app = createShieldApp({
+    store: sharedStore,
+    adminToken: process.env.ADMIN_TOKEN,
+    proxyApiKey: process.env.PROXY_API_KEY,
+    siemReadToken: process.env.SIEM_READ_TOKEN,
+    requireSsoOnly: process.env.REQUIRE_SSO_ONLY === 'true',
+    allowAutoDiscovery: process.env.ALLOW_AUTO_DISCOVERY !== 'false',
+    rulepackPublicKey: process.env.RULEPACK_PUBLIC_KEY,
+    cfAccessTeamDomain: process.env.CF_ACCESS_TEAM_DOMAIN,
+    cfAccessAud: process.env.CF_ACCESS_AUD,
+    oidcJwksUrl: process.env.OIDC_JWKS_URL,
+    oidcAudience: process.env.OIDC_AUDIENCE,
+    oidcIssuer: process.env.OIDC_ISSUER,
+    adminAllowedEmails: process.env.ADMIN_ALLOWED_EMAILS,
+    cronSecret: process.env.CRON_SECRET,
+    allowInsecureDev: process.env.ALLOW_INSECURE_DEV === 'true',
+    threatFeedUrl: process.env.THREAT_FEED_URL,
+    auditWebhookUrl: process.env.AUDIT_WEBHOOK_URL,
+    auditWebhookAuthHeader: process.env.AUDIT_WEBHOOK_AUTH_HEADER,
+    auditWebhookSecret: process.env.AUDIT_WEBHOOK_SECRET,
+    auditStorePayloadPreview: process.env.AUDIT_STORE_PAYLOAD_PREVIEW !== 'false',
+    waitUntil: ctx?.waitUntil ? (p) => ctx.waitUntil!(p) : undefined,
+  });
   return app.fetch(request);
 }

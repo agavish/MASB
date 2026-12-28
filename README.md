@@ -37,11 +37,15 @@ AI agents connect directly to 3rd-party MCP servers with full access to your OAu
 
 ---
 
-## Architecture
+## Architecture — Why It's &lt;1ms &amp; Reliable
 
 <p align="center">
   <img src="brand/how-it-works.svg" alt="MASB Architecture" width="100%" />
 </p>
+
+* **Where Threat Intel Comes From:** Compiled out-of-band every 15 minutes from **CISA KEV**, **OSV.dev / GitHub Advisories**, **Abuse.ch ThreatFox**, and verified MCP incident feeds — every indicator links to its primary advisory.
+* **Cryptographically Verified &amp; Tamper-Evident:** Every rulepack is verified with **SHA-256 + optional Ed25519 signature**, monotonic anti-rollback, and static ReDoS checks before entering RAM. Audit logs are SHA-256 hash-chained (`seq`, `prevHash`, `eventHash`).
+* **Why Enforcement Is ~0.02ms:** The ~13 KB rulepack compiles once per Edge isolate into **O(1) RAM Maps** + precompiled linear-time regexes. **Zero external API calls** happen on live traffic; audit logs and HMAC-signed SIEM webhooks stream asynchronously via `waitUntil()`.
 
 ---
 
