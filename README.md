@@ -118,6 +118,32 @@ Mapped to the [**OWASP MCP Top 10**](https://owasp.org/projects/mcp-top-10):
 
 ---
 
+## MASB at Enterprise Scale
+
+Live Control Plane views from a 16-server enterprise MCP fleet (GitHub, Stripe, Snowflake, Linear, Slack, Jira, Datadog, AWS EKS, PagerDuty, LiteLLM, Postgres, Figma, Sentry) with real-time CVE blocks, `0.02ms` avg latency, and SOC/SIEM streaming:
+
+### Live Edge Topology and Real-Time CVE Impact
+<p align="center">
+  <img src="brand/screenshots/01-enterprise-overview.png" alt="MASB Enterprise Overview: Live Topology, 0.03ms p95 Latency, and Real-Time CVE Impact" width="100%" />
+</p>
+
+### Auto-Discovered MCP Fleet and Live Risk Ranking (0-100)
+<p align="center">
+  <img src="brand/screenshots/02-enterprise-mcps.png" alt="MASB Enterprise MCP Fleet: Auto-Discovered Servers, Connected Agents, and Risk Ranking" width="100%" />
+</p>
+
+### Threat Intel Center (OSV.dev, GHSA, OpenSSF MAL, CISA KEV, EPSS, URLhaus)
+<p align="center">
+  <img src="brand/screenshots/03-enterprise-intel.png" alt="MASB Threat Intel Center: 109 In-Memory Indicators, Active Campaigns, and Exposure Mapping" width="100%" />
+</p>
+
+### Tamper-Evident Audit Log, SCIM Revocation, and Zero-Agent SOC / SIEM Streaming
+<p align="center">
+  <img src="brand/screenshots/04-enterprise-audit.png" alt="MASB Audit Log and SIEM: 0.02ms CVE/DLP Blocks, SCIM Offboarding, and Datadog/Splunk/Sentinel Streaming" width="100%" />
+</p>
+
+---
+
 ## Enterprise SSO and SCIM 2.0
 
 The `/admin` Control Plane is server-gated with `HttpOnly; Secure; SameSite=Strict` signed session cookies (never stored in browser JS storage) and supports major identity providers out of the box:
