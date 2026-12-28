@@ -47,25 +47,26 @@
 
 ## Getting Started in 60 Seconds
 
-### 1. Install (Pick Your Runtime)
+### 1. Install (Works with Private & Public Repos)
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <strong>Cloudflare Workers</strong> (Zero-Ops Global Edge)<br/><br/>
-      <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/agavish/great-wall-of-mcp">
-        <img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare Workers" height="32"/>
-      </a>
+      <img src="https://img.shields.io/badge/Cloudflare_Workers-F38020?style=for-the-badge&logo=cloudflareworkers&logoColor=white" alt="Cloudflare Workers" height="28"/><br/><br/>
+      <strong>Option A — Connect Git in Cloudflare Dashboard:</strong><br/>
+      <code>Workers &amp; Pages → Create → Import a repository</code> → select this repo → <strong>Deploy</strong>.<br/>
+      Then add secrets <code>ADMIN_TOKEN</code> &amp; <code>PROXY_API_KEY</code> (and bind KV <code>SHIELD_KV</code> in Settings → Bindings).<br/><br/>
+      <strong>Option B — CLI:</strong>
       <pre><code>npm install
-./scripts/deploy-cf.sh
+npx wrangler deploy
 npx wrangler secret put ADMIN_TOKEN
 npx wrangler secret put PROXY_API_KEY</code></pre>
     </td>
     <td width="50%" valign="top">
-      <strong>Vercel Edge</strong> (Upstash / Vercel KV + OIDC)<br/><br/>
-      <a href="https://vercel.com/new/clone?repository-url=https://github.com/agavish/great-wall-of-mcp">
-        <img src="https://vercel.com/button" alt="Deploy with Vercel" height="32"/>
-      </a>
+      <img src="https://img.shields.io/badge/Vercel_Edge-111116?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel Edge" height="28"/><br/><br/>
+      <strong>Option A — Import in Vercel Dashboard:</strong><br/>
+      <code>Add New Project → Import Git Repository</code> → select this repo → set <code>ADMIN_TOKEN</code> &amp; <code>PROXY_API_KEY</code> → <strong>Deploy</strong>.<br/><br/>
+      <strong>Option B — CLI:</strong>
       <pre><code>npm install
 vercel env add ADMIN_TOKEN
 vercel env add PROXY_API_KEY
@@ -74,8 +75,8 @@ npm run deploy:vercel</code></pre>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <strong>Universal Docker Container</strong> (AWS · GCP Cloud Run · Azure · K8s)<br/><br/>
-      <img src="https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Ready" height="28"/>
+      <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" height="28"/><br/><br/>
+      <strong>Universal Container</strong> (AWS · GCP Cloud Run · Azure · K8s):
       <pre><code>docker build -t great-wall-of-mcp .
 docker run -p 8080:8080 \
   -e ADMIN_TOKEN=your-admin-secret \
@@ -83,12 +84,13 @@ docker run -p 8080:8080 \
   great-wall-of-mcp</code></pre>
     </td>
     <td width="50%" valign="top">
-      <strong>Audit Locally First with <code>npx</code></strong> (No Deploy Needed)<br/><br/>
-      <img src="https://img.shields.io/badge/npx-Instant%20Audit-F59E0B?style=for-the-badge&logo=npm&logoColor=black" alt="npx Audit" height="28"/>
-      <pre><code># Scans local mcp.json &amp; SKILL.md files
-npx great-wall-of-mcp scan
+      <img src="https://img.shields.io/badge/Local_CLI_Audit-F59E0B?style=for-the-badge&logo=nodedotjs&logoColor=black" alt="Local CLI Audit" height="28"/><br/><br/>
+      <strong>Audit Local MCPs &amp; Skills First</strong> (no deploy needed):
+      <pre><code>npm install
+# Scans local mcp.json &amp; SKILL.md files
+npm run scan
 # CI / JSON mode
-npx great-wall-of-mcp scan --json --fail-on-critical</code></pre>
+npm run scan -- --json --fail-on-critical</code></pre>
     </td>
   </tr>
 </table>
