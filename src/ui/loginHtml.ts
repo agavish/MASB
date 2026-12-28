@@ -75,6 +75,15 @@ export function renderLoginHtml(opts: LoginHtmlOptions): string {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sign In — MASB</title>
+  <meta name="description" content="MASB (MCP Access Security Broker) — Trust no tool. Zero-config, <1ms edge airlock for AI agents and MCP servers." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="MASB — MCP Access Security Broker" />
+  <meta property="og:description" content="Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP on Cloudflare, Vercel & Docker." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="MASB — MCP Access Security Broker" />
+  <meta name="twitter:description" content="Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP." />
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>
     :root {

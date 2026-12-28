@@ -1,6 +1,6 @@
 # AGENTS.md — Instructions for AI Coding Agents Working on MASB (MCP Access Security Broker)
 
-**MASB (MCP Access Security Broker)** (`great-wall-of-mcp`) is a sub-millisecond, zero-server-maintenance **Edge MCP & API Firewall** built on pure Web Standards (TypeScript + Hono) for **Cloudflare Workers** and **Vercel Edge**.
+**MASB (MCP Access Security Broker)** (`masb-cli`, `agavish/MASB`) is a sub-millisecond, zero-server-maintenance **Edge MCP & API Security Broker** built on pure Web Standards (TypeScript + Hono) for **Cloudflare Workers**, **Vercel Edge**, and **Docker / GHCR**, with built-in **Enterprise SSO (Okta, Microsoft Entra ID, Google, GitHub, OIDC)** and **RFC 7644 SCIM 2.0** provisioning.
 
 Follow these invariants whenever modifying, extending, testing, or deploying this repository.
 

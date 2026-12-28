@@ -12,7 +12,9 @@ The MASB mark is a **faceted geometric shield constructed from neural-network no
 
 | Asset | File | Purpose |
 | :--- | :--- | :--- |
-| **GitHub Cover (16:9)** | [`brand/cover.jpg`](brand/cover.jpg) | README hero, release notes, social OG card |
+| **GitHub Cover (16:9)** | [`brand/cover.jpg`](brand/cover.jpg) | README hero &amp; release notes |
+| **Social Preview (`og:image`, 1280×640)** | [`brand/og-social-1280x640.png`](brand/og-social-1280x640.png) / [`brand/og-social.jpg`](brand/og-social.jpg) | GitHub Social Preview, X/LinkedIn/Slack Open Graph card |
+| **Protected by MASB Badge** | [`brand/protected-by-masb.svg`](brand/protected-by-masb.svg) | Embeddable trust badge (`/badge.svg`) |
 | **Horizontal Logo** | [`brand/logo.jpg`](brand/logo.jpg) / [`brand/logo.svg`](brand/logo.svg) | Docs header, dark-mode wordmark |
 | **App Icon (1:1)** | [`brand/icon.jpg`](brand/icon.jpg) / [`brand/icon.svg`](brand/icon.svg) | GitHub org avatar, CLI/Docker icon |
 | **Favicon** | [`brand/favicon.svg`](brand/favicon.svg) | Browser tab icon (`/favicon.svg`) |

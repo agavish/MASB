@@ -170,7 +170,7 @@ Show users your AI endpoints are protected:
 
 ```bash
 npm run verify                                     # Typecheck + Rulepack SHA-256 + 19 security/auth/latency tests
-npm run intel:compile -- --live                    # Pull fresh OSV.dev CVEs + CISA KEV + ThreatFox IOCs
+npm run intel:compile -- --live                    # Pull live OSV.dev + GHSA + OpenSSF MAL + CISA KEV + EPSS + URLhaus
 curl https://masb.yourdomain.ai/api/health         # Live edge health & Threat-Intel freshness
 ```
 
