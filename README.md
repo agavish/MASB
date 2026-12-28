@@ -39,6 +39,7 @@
 # npm
 npx masb-cli scan                                    # Scans local mcp.json & SKILL.md for CVEs, secrets & poisoning
 npx masb-cli redteam                                 # Runs 10/10 OWASP LLM Top 10 local red-team scorecard
+npx masb-cli secrsi --fail-on-bypass                 # Runs SecRSI adversarial mutation fuzzer (0% FPR gate)
 npx masb-cli wrap --proxy https://masb.yourdomain.ai # Rewrites configs to route through MASB (auto-backup)
 npx masb-cli stdio -- npx @modelcontextprotocol/server-filesystem .  # Inspect local stdio MCPs inline
 
@@ -126,12 +127,13 @@ Mapped to the [**OWASP Top 10 for LLM Applications (2026)**](https://genai.owasp
 ## How It Works
 
 <p align="center">
-  <img src="brand/how-it-works.svg" alt="MASB Architecture" width="100%" />
+  <img src="brand/how-it-works.svg" alt="MASB 3-Plane Architecture with SecRSI Closed-Loop Self-Improving Defense" width="100%" />
 </p>
 
-* **Live threat-intel pipeline (every 30 minutes):** Compiled out-of-band by GitHub Actions from **Google** ([**OSV.dev**](https://osv.dev) npm &amp; PyPI CVEs, [**OpenSSF Malicious Packages**](https://github.com/ossf/malicious-packages) npm + PyPI `MAL-*`, [**deps.dev**](https://deps.dev) Scorecard, optional **Google Safe Browsing**), **Cloudflare** ([**1.1.1.2 Security DNS**](https://developers.cloudflare.com/1.1.1.1/setup/) malware/phishing oracle, optional **Cloudflare Radar**), [**GitHub Security Advisories (GHSA)**](https://github.com/advisories), [**MITRE ATLAS Software**](https://atlas.mitre.org/software), [**CISA KEV**](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), [**FIRST.org EPSS**](https://www.first.org/epss/), and [**Abuse.ch URLhaus &amp; ThreatFox**](https://urlhaus.abuse.ch/). Every indicator links directly to its primary advisory.
-* **Cryptographically verified:** Every rulepack is checked with **SHA-256 + optional Ed25519 signature**, monotonic anti-rollback, and static ReDoS validation before entering RAM. Audit logs are **SHA-256 hash-chained** (`seq`, `prevHash`, `eventHash`).
-* **Why enforcement stays ~0.02ms:** The ~58 KB rulepack (66+ CVEs, 48+ malware packages, C2 hosts, DLP, and poisoning rules) compiles once per Edge isolate into **O(1) RAM Maps** and linear-time regexes. Zero external API calls run on live agent traffic; logs and SIEM webhooks ship asynchronously via `waitUntil()`.
+* **Plane 1A: Live threat-intel compiler (every 30 minutes):** Compiled out-of-band by GitHub Actions from **Google** ([**OSV.dev**](https://osv.dev) npm &amp; PyPI CVEs, [**OpenSSF Malicious Packages**](https://github.com/ossf/malicious-packages) npm + PyPI `MAL-*`, [**deps.dev**](https://deps.dev) Scorecard, optional **Google Safe Browsing**), **Cloudflare** ([**1.1.1.2 Security DNS**](https://developers.cloudflare.com/1.1.1.1/setup/) malware/phishing oracle, optional **Cloudflare Radar**), [**GitHub Security Advisories (GHSA)**](https://github.com/advisories), [**MITRE ATLAS Software**](https://atlas.mitre.org/software), [**CISA KEV**](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), [**FIRST.org EPSS**](https://www.first.org/epss/), and [**Abuse.ch URLhaus &amp; ThreatFox**](https://urlhaus.abuse.ch/). Every rulepack is verified with **SHA-256 + optional Ed25519 signature**, monotonic anti-rollback, and ReDoS validation before entering RAM.
+* **Plane 1B: SecRSI (Security Recursive Self-Improvement):** Nightly at `03:30 UTC` (or locally via `npx masb-cli secrsi`), MASB's adversarial mutation engine fuzzes its own detector across Unicode homoglyphs, bidi/soft-hyphen smuggling, URL/Base64 encoding, IPv4/IPv6/decimal SSRF, SQL comment splitting, and vendor tool aliases. Candidate rule upgrades must pass a strict **Blind "Just Better" Gate**: higher block rate, **0.0% false positives** on benign controls, ReDoS-safe linear regexes, and `<1ms` p95 latency before promotion to Edge RAM.
+* **Plane 2: Sub-millisecond Edge Airlock (`~0.02ms`):** The ~58 KB rulepack compiles once per Edge isolate into **O(1) RAM Maps** and linear-time regexes. Zero external API calls run on live agent traffic.
+* **Plane 3: Zero-latency Audit, Control Plane &amp; Feedback (`waitUntil()`):** Hash-chained audit logs (`seq`, `prevHash`, `eventHash`), SSO/SCIM admin controls, and SIEM webhooks ship asynchronously with `0ms` added latency and feed real-world production signals back into **SecRSI**.
 
 ---
 
@@ -178,7 +180,7 @@ The `/admin` Control Plane is server-gated with `HttpOnly; Secure; SameSite=Stri
 
 * **Okta and Microsoft Entra ID OIDC + PKCE `S256`:** Native `/auth/okta` and `/auth/microsoft` flows, plus generic `/auth/oidc` for Auth0, OneLogin, Ping, JumpCloud, Keycloak, and **Sign in with Vercel**.
 * **RFC 7644 SCIM 2.0 (`/scim/v2/Users`, `/scim/v2/Groups`):** Maps IdP groups (`masb-admin`, `masb-secops`, `masb-auditor`) to least-privilege RBAC and immediately revokes active sessions (`401`) when a user is offboarded in Okta or Entra ID.
-* **SSO-only mode:** Set `REQUIRE_SSO_ONLY=true` to disable bootstrap token login completely. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for all environment variables.
+* **Hardened session lifecycle:** Server-side `jti` revocation on logout + global `POST /api/admin/sessions/revoke-all` kill-switch, 30-minute rolling idle timeout (8h hard max), 5-attempt login brute-force lockout (`429`), canonical `PUBLIC_ORIGIN`, and `REQUIRE_ADMIN_MFA=true` (`amr` verification). Set `REQUIRE_SSO_ONLY=true` to disable bootstrap token login completely. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for all environment variables.
 
 ---
 
@@ -212,15 +214,16 @@ Embed on your site or README:
 ## Documentation and Verification
 
 ```bash
-npm run verify                                     # Typecheck + CLI build + Rulepack + 23 tests + 40 OWASP evals + 200-attack suite
+npm run verify                                     # Typecheck + CLI + Rulepack + 25 tests + 40 OWASP evals + 200 attacks
+npm run secrsi -- --fail-on-bypass                 # Run SecRSI adversarial mutation fuzzer (23 mutations, 0% FPR)
 npm run intel:compile -- --live                    # Pull live Google (OSV/OpenSSF/deps.dev) + Cloudflare 1.1.1.2 + GHSA + MITRE ATLAS + CISA KEV + EPSS + Abuse.ch
 curl https://masb.yourdomain.ai/api/health         # Live edge health & Threat-Intel freshness
 ```
 
 | Guide | What's Inside |
 | :--- | :--- |
-| [**Deployment, SSO &amp; SCIM 2.0**](docs/DEPLOYMENT.md) | Cloudflare Workers, Vercel Edge, Okta, Entra ID, Vercel Passport, SCIM 2.0, and SIEM streaming |
-| [**Architecture &amp; Latency**](docs/ARCHITECTURE.md) | O(1) edge engine, SHA-256/Ed25519 rulepacks, hash-chained audit logs |
+| [**Deployment, SSO &amp; SCIM 2.0**](docs/DEPLOYMENT.md) | Cloudflare Workers, Vercel Edge, Okta, Entra ID, Vercel Passport, SCIM 2.0, session hardening, and SIEM streaming |
+| [**Architecture, SecRSI &amp; Latency**](docs/ARCHITECTURE.md) | 3-plane architecture, SecRSI closed loop, O(1) edge engine, SHA-256/Ed25519 rulepacks, hash-chained audit logs |
 | [**Dry-Run &amp; Sandbox**](docs/DRY_RUN_AND_SANDBOX.md) | Zero-risk rollout, Readiness Check, and zero-pollution attack simulator |
-| [**Security &amp; Threat Model**](docs/SECURITY.md) | OWASP MCP Top 10 coverage, SSRF/DNS rebinding, and fail-closed boundaries |
+| [**Security &amp; Threat Model**](docs/SECURITY.md) | OWASP MCP Top 10 &amp; Security Taxonomy coverage, SecRSI gate, SSRF/DNS rebinding, and fail-closed boundaries |
 | [**Branding**](BRANDING.md) · [**AGENTS.md**](AGENTS.md) · [**`llms.txt`**](llms.txt) | Brand kit and agent-readable endpoint manifest |

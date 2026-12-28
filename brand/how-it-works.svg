@@ -1,61 +1,105 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 540" fill="none" role="img" aria-labelledby="masb-arch-title masb-arch-desc">
+  <title id="masb-arch-title">MASB Architecture with SecRSI Closed-Loop Self-Improving Defense</title>
+  <desc id="masb-arch-desc">Three-plane architecture: Out-of-band Live Threat Intel and SecRSI adversarial mutation loop feed a cryptographically verified rulepack into the sub-millisecond MASB Edge Airlock, while async audit logs and SIEM signals close the loop back into SecRSI.</desc>
   <defs>
     <!-- Swiss blueprint crosshair grid pattern -->
     <pattern id="bp-grid" width="48" height="48" patternUnits="userSpaceOnUse">
-      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#FFFFFF" stroke-opacity="0.035" stroke-width="1"/>
-      <path d="M 24 21.5 v 5 M 21.5 24 h 5" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="1"/>
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#FFFFFF" stroke-opacity="0.032" stroke-width="1"/>
+      <path d="M 24 21.5 v 5 M 21.5 24 h 5" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1"/>
     </pattern>
-    <marker id="arrow-bone" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="arrow-bone" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#F4F4F0"/>
     </marker>
-    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="arrow-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#FF4D00"/>
     </marker>
-    <marker id="arrow-mint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="arrow-mint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#00E599"/>
     </marker>
-    <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#EF4444"/>
     </marker>
   </defs>
 
   <!-- Matte Carbon Canvas + Blueprint Crosshair Texture -->
-  <rect width="960" height="420" rx="8" fill="#09090B"/>
-  <rect width="960" height="420" rx="8" fill="url(#bp-grid)"/>
-  <rect x="0.75" y="0.75" width="958.5" height="418.5" rx="7.25" stroke="#242429" stroke-width="1.5"/>
+  <rect width="1060" height="540" rx="8" fill="#09090B"/>
+  <rect width="1060" height="540" rx="8" fill="url(#bp-grid)"/>
+  <rect x="0.75" y="0.75" width="1058.5" height="538.5" rx="7.25" stroke="#242429" stroke-width="1.5"/>
 
-  <!-- Technical corner registration marks -->
-  <path d="M 14 22 V 14 H 22 M 938 14 H 946 V 22 M 14 398 V 406 H 22 M 938 406 H 946 V 398" stroke="#3F3F46" stroke-width="1.2"/>
-  <text x="28" y="27" fill="#71717A" font-family="ui-monospace, Menlo, monospace" font-size="9.5" letter-spacing="0.12em">MASB // ARCHITECTURE SPEC 01</text>
-  <text x="932" y="27" text-anchor="end" fill="#FF4D00" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700" letter-spacing="0.12em">TRUST NO TOOL // EDGE AIRLOCK</text>
+  <!-- Technical Corner Registration Marks -->
+  <path d="M 16 24 V 16 H 24 M 1036 16 H 1044 V 24 M 16 516 V 524 H 24 M 1036 524 H 1044 V 516" stroke="#3F3F46" stroke-width="1.2"/>
+  <text x="32" y="28" fill="#71717A" font-family="ui-monospace, Menlo, monospace" font-size="9.5" letter-spacing="0.12em">MASB // ARCHITECTURE SPEC 02</text>
+  <text x="988" y="28" text-anchor="end" fill="#FF4D00" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="600" letter-spacing="0.12em">TRUST NO TOOL // SELF-IMPROVING EDGE AIRLOCK</text>
 
-  <!-- Top Plane: Out-of-Band Threat Intel DB -->
-  <rect x="220" y="38" width="520" height="58" rx="4" fill="#111114" stroke="#FF4D00" stroke-width="1.4" stroke-dasharray="5 3"/>
-  <text x="480" y="60" text-anchor="middle" fill="#FF4D00" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="700" letter-spacing="0.1em">THREAT-INTEL DB · SYNCED EVERY 15m</text>
-  <text x="480" y="80" text-anchor="middle" fill="#A1A1AA" font-family="ui-monospace, Menlo, monospace" font-size="10.5">CVEs · CISA KEV · Active Campaigns · C2 Domains · Dev Trust</text>
+  <!-- ====================================================================== -->
+  <!-- PLANE 1: OUT-OF-BAND THREAT INTEL + SecRSI CLOSED LOOP                 -->
+  <!-- ====================================================================== -->
 
-  <!-- Arrow: Threat DB -> MASB -->
-  <line x1="480" y1="96" x2="480" y2="128" stroke="#FF4D00" stroke-width="1.8" marker-end="url(#arrow-orange)"/>
-  <text x="492" y="116" fill="#FF4D00" font-family="ui-monospace, Menlo, monospace" font-size="9.5" letter-spacing="0.04em">SHA-256 verified · RAM cache</text>
+  <!-- Top Left: Live Threat-Intel Compiler -->
+  <rect x="32" y="44" width="464" height="96" rx="4" fill="#111114" stroke="#383842" stroke-width="1.25"/>
+  <rect x="32" y="44" width="464" height="3" fill="#FF4D00"/>
+  <text x="48" y="68" fill="#FF4D00" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="600" letter-spacing="0.08em">PLANE 1A · LIVE THREAT INTEL (30m SYNC)</text>
+  <text x="48" y="92" fill="#F4F4F0" font-family="-apple-system, Inter, sans-serif" font-size="13" font-weight="600">Google OSV · OpenSSF MAL · GHSA · CISA KEV</text>
+  <text x="48" y="114" fill="#A1A1AA" font-family="ui-monospace, Menlo, monospace" font-size="10">MITRE ATLAS · EPSS · Abuse.ch · Cloudflare 1.1.1.2</text>
+  <rect x="372" y="54" width="110" height="20" rx="3" fill="#18181D" stroke="#2C2C34"/>
+  <text x="427" y="67.5" text-anchor="middle" fill="#A1A1AA" font-family="ui-monospace, Menlo, monospace" font-size="9">OUT-OF-BAND</text>
+
+  <!-- Top Right: SecRSI Self-Improving Defense Loop -->
+  <rect x="524" y="44" width="464" height="96" rx="4" fill="#111114" stroke="#FF4D00" stroke-width="1.4" stroke-dasharray="5 3"/>
+  <text x="540" y="68" fill="#FF4D00" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="600" letter-spacing="0.08em">PLANE 1B · SecRSI (NIGHTLY + ON-DEMAND)</text>
+  <rect x="860" y="54" width="114" height="20" rx="3" fill="#1F120D" stroke="#FF4D00" stroke-opacity="0.5"/>
+  <text x="917" y="67.5" text-anchor="middle" fill="#FF4D00" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="600">100/100 GATE</text>
+
+  <!-- SecRSI 3-step internal pipeline pills -->
+  <rect x="540" y="84" width="132" height="42" rx="3" fill="#09090B" stroke="#2C2C34"/>
+  <text x="606" y="101" text-anchor="middle" fill="#F4F4F0" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="600">1. MUTATE</text>
+  <text x="606" y="116" text-anchor="middle" fill="#8C8C96" font-family="ui-monospace, Menlo, monospace" font-size="9">23+ Evasion Fuzzers</text>
+
+  <line x1="672" y1="105" x2="688" y2="105" stroke="#FF4D00" stroke-width="1.4" marker-end="url(#arrow-orange)"/>
+
+  <rect x="692" y="84" width="136" height="42" rx="3" fill="#09090B" stroke="#2C2C34"/>
+  <text x="760" y="101" text-anchor="middle" fill="#00E599" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="600">2. BLIND GATE</text>
+  <text x="760" y="116" text-anchor="middle" fill="#8C8C96" font-family="ui-monospace, Menlo, monospace" font-size="9">0% FPR · ReDoS Safe</text>
+
+  <line x1="828" y1="105" x2="844" y2="105" stroke="#00E599" stroke-width="1.4" marker-end="url(#arrow-mint)"/>
+
+  <rect x="848" y="84" width="126" height="42" rx="3" fill="#09090B" stroke="#2C2C34"/>
+  <text x="911" y="101" text-anchor="middle" fill="#F4F4F0" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="600">3. PROMOTE</text>
+  <text x="911" y="116" text-anchor="middle" fill="#8C8C96" font-family="ui-monospace, Menlo, monospace" font-size="9">Sign &amp; Push to RAM</text>
+
+  <!-- Vertical Connectors: Plane 1A & Plane 1B -> MASB Edge Airlock -->
+  <line x1="396" y1="140" x2="396" y2="188" stroke="#FF4D00" stroke-width="1.6" marker-end="url(#arrow-orange)"/>
+  <rect x="260" y="154" width="128" height="20" rx="2" fill="#09090B"/>
+  <text x="384" y="167.5" text-anchor="end" fill="#FF4D00" font-family="ui-monospace, Menlo, monospace" font-size="9.5" letter-spacing="0.03em">SHA-256 + ED25519</text>
+
+  <line x1="624" y1="140" x2="624" y2="188" stroke="#00E599" stroke-width="1.6" marker-end="url(#arrow-mint)"/>
+  <rect x="632" y="154" width="144" height="20" rx="2" fill="#09090B"/>
+  <text x="636" y="167.5" fill="#00E599" font-family="ui-monospace, Menlo, monospace" font-size="9.5" letter-spacing="0.03em">STRICTLY BETTER RULES</text>
+
+  <!-- ====================================================================== -->
+  <!-- PLANE 2: SUB-MILLISECOND EDGE RUNTIME (~0.02ms)                        -->
+  <!-- ====================================================================== -->
 
   <!-- Left Node: Any AI Agent -->
-  <rect x="28" y="162" width="188" height="122" rx="4" fill="#111114" stroke="#383842" stroke-width="1.4"/>
-  <rect x="28" y="162" width="188" height="3" fill="#F4F4F0"/>
-  <text x="122" y="192" text-anchor="middle" fill="#F4F4F0" font-family="-apple-system, Inter, sans-serif" font-size="15" font-weight="800" letter-spacing="-0.02em">YOUR AI AGENT</text>
-  <text x="122" y="213" text-anchor="middle" fill="#FF4D00" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="700">100% LLM-AGNOSTIC</text>
-  <text x="122" y="238" text-anchor="middle" fill="#A1A1AA" font-family="ui-monospace, Menlo, monospace" font-size="10.5">Claude · GPT · Gemini</text>
-  <text x="122" y="256" text-anchor="middle" fill="#A1A1AA" font-family="ui-monospace, Menlo, monospace" font-size="10.5">Cursor · Groq · Codex</text>
+  <rect x="32" y="228" width="196" height="132" rx="4" fill="#111114" stroke="#383842" stroke-width="1.25"/>
+  <rect x="32" y="228" width="196" height="3" fill="#F4F4F0"/>
+  <text x="130" y="258" text-anchor="middle" fill="#F4F4F0" font-family="-apple-system, Inter, sans-serif" font-size="14" font-weight="700" letter-spacing="-0.01em">YOUR AI AGENT</text>
+  <text x="130" y="278" text-anchor="middle" fill="#FF4D00" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="600">100% LLM-AGNOSTIC</text>
+  <text x="130" y="304" text-anchor="middle" fill="#A1A1AA" font-family="ui-monospace, Menlo, monospace" font-size="10">Claude · GPT · Gemini</text>
+  <text x="130" y="324" text-anchor="middle" fill="#A1A1AA" font-family="ui-monospace, Menlo, monospace" font-size="10">Cursor · Codex · MCP</text>
+  <text x="130" y="346" text-anchor="middle" fill="#71717A" font-family="ui-monospace, Menlo, monospace" font-size="9">Zero SDK · 1 URL swap</text>
 
   <!-- Arrow: Agent -> MASB -->
-  <line x1="216" y1="223" x2="278" y2="223" stroke="#F4F4F0" stroke-width="2" marker-end="url(#arrow-bone)"/>
-  <text x="247" y="212" text-anchor="middle" fill="#F4F4F0" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700">MCP</text>
+  <line x1="228" y1="294" x2="292" y2="294" stroke="#F4F4F0" stroke-width="1.8" marker-end="url(#arrow-bone)"/>
+  <rect x="236" y="274" width="52" height="16" rx="2" fill="#09090B"/>
+  <text x="262" y="285" text-anchor="middle" fill="#F4F4F0" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="600">MCP/LLM</text>
 
-  <!-- Center Airlock: MASB -->
-  <rect x="286" y="132" width="388" height="184" rx="4" fill="#111114" stroke="#F4F4F0" stroke-width="1.8"/>
-  <rect x="286" y="132" width="388" height="36" rx="3" fill="#18181D"/>
-  <rect x="286" y="132" width="4" height="36" fill="#FF4D00"/>
-  <!-- Mini neural-shield mark in header -->
-  <g transform="translate(302, 138) scale(0.38)">
+  <!-- Center Focal Node: MASB Edge Airlock -->
+  <rect x="296" y="192" width="428" height="204" rx="4" fill="#111114" stroke="#F4F4F0" stroke-width="1.6"/>
+  <rect x="296" y="192" width="428" height="36" rx="3" fill="#18181D"/>
+  <rect x="296" y="192" width="4" height="36" fill="#FF4D00"/>
+  <!-- Mini neural-shield mark -->
+  <g transform="translate(312, 198) scale(0.38)">
     <polygon points="32,8 52,18 52,36 44,48 32,56 20,48 12,36 12,18" stroke="#F4F4F0" stroke-width="3.2" stroke-linejoin="miter"/>
     <line x1="12" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.5"/>
     <line x1="52" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.5"/>
@@ -63,43 +107,60 @@
     <line x1="52" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.5"/>
     <circle cx="32" cy="32" r="7" fill="#FF4D00"/>
   </g>
-  <text x="336" y="155" fill="#F4F4F0" font-family="-apple-system, Inter, sans-serif" font-size="13.5" font-weight="900" letter-spacing="0.03em">MASB</text>
-  <text x="383" y="155" fill="#8C8C96" font-family="ui-monospace, Menlo, monospace" font-size="10.5" letter-spacing="0.06em">// EDGE AIRLOCK (&lt;1ms)</text>
+  <text x="346" y="215" fill="#F4F4F0" font-family="-apple-system, Inter, sans-serif" font-size="13.5" font-weight="700" letter-spacing="0.03em">MASB</text>
+  <text x="394" y="215" fill="#8C8C96" font-family="ui-monospace, Menlo, monospace" font-size="10" letter-spacing="0.05em">// EDGE AIRLOCK (~0.02ms · O(1) RAM)</text>
 
-  <!-- Check 1 -->
-  <rect x="304" y="180" width="352" height="34" rx="3" fill="#09090B" stroke="#242429"/>
-  <text x="316" y="201" fill="#FF4D00" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">01 · AUTO-DISCOVER</text>
-  <text x="454" y="201" fill="#D4D4D8" font-family="-apple-system, Inter, sans-serif" font-size="11.5">Sniff MCP/LLM · 0–100 Risk Rank</text>
+  <!-- Gate 01 -->
+  <rect x="312" y="240" width="396" height="40" rx="3" fill="#09090B" stroke="#242429"/>
+  <text x="326" y="264" fill="#FF4D00" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="600">01 · AUTO-DISCOVER</text>
+  <text x="468" y="264" fill="#D4D4D8" font-family="-apple-system, Inter, sans-serif" font-size="11.5">MCP &amp; LLM Sniff · 0-100 Risk Rank</text>
 
-  <!-- Check 2 -->
-  <rect x="304" y="222" width="352" height="34" rx="3" fill="#09090B" stroke="#242429"/>
-  <text x="316" y="243" fill="#F4F4F0" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">02 · EGRESS GUARD</text>
-  <text x="454" y="243" fill="#D4D4D8" font-family="-apple-system, Inter, sans-serif" font-size="11.5">CVEs · Secret DLP · SSRF · C2</text>
+  <!-- Gate 02 -->
+  <rect x="312" y="288" width="396" height="40" rx="3" fill="#09090B" stroke="#242429"/>
+  <text x="326" y="312" fill="#F4F4F0" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="600">02 · EGRESS GUARD</text>
+  <text x="468" y="312" fill="#D4D4D8" font-family="-apple-system, Inter, sans-serif" font-size="11.5">CVEs · DLP · SSRF · HITL · Budgets</text>
 
-  <!-- Check 3 -->
-  <rect x="304" y="264" width="352" height="34" rx="3" fill="#09090B" stroke="#242429"/>
-  <text x="316" y="285" fill="#00E599" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="700">03 · RUG-PULL PIN</text>
-  <text x="454" y="285" fill="#D4D4D8" font-family="-apple-system, Inter, sans-serif" font-size="11.5">Tool Poisoning · SHA-256 Drift</text>
+  <!-- Gate 03 -->
+  <rect x="312" y="336" width="396" height="40" rx="3" fill="#09090B" stroke="#242429"/>
+  <text x="326" y="360" fill="#00E599" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="600">03 · INBOUND PIN</text>
+  <text x="468" y="360" fill="#D4D4D8" font-family="-apple-system, Inter, sans-serif" font-size="11.5">Tool Poisoning · SHA-256 Rug-Pull</text>
 
-  <!-- Right Top: ALLOWED -> Upstream MCP -->
-  <path d="M 674 192 L 742 192" stroke="#00E599" stroke-width="2" marker-end="url(#arrow-mint)"/>
-  <text x="708" y="182" text-anchor="middle" fill="#00E599" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700">SAFE</text>
-  <rect x="750" y="146" width="182" height="90" rx="4" fill="#0A1410" stroke="#00E599" stroke-width="1.4"/>
-  <text x="841" y="175" text-anchor="middle" fill="#F4F4F0" font-family="-apple-system, Inter, sans-serif" font-size="13.5" font-weight="800">3rd-Party MCP / API</text>
-  <text x="841" y="196" text-anchor="middle" fill="#A1A1AA" font-family="ui-monospace, Menlo, monospace" font-size="10.5">GitHub · Stripe · Linear</text>
-  <text x="841" y="216" text-anchor="middle" fill="#00E599" font-family="ui-monospace, Menlo, monospace" font-size="9.5">OAuth passed through</text>
+  <!-- Right Top: ALLOWED -> Upstream MCP / LLM -->
+  <line x1="724" y1="244" x2="788" y2="244" stroke="#00E599" stroke-width="1.8" marker-end="url(#arrow-mint)"/>
+  <rect x="738" y="224" width="38" height="16" rx="2" fill="#09090B"/>
+  <text x="757" y="235" text-anchor="middle" fill="#00E599" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="600">SAFE</text>
 
-  <!-- Right Bottom: BLOCKED -->
-  <path d="M 674 268 L 742 268" stroke="#EF4444" stroke-width="2" marker-end="url(#arrow-red)"/>
-  <text x="708" y="258" text-anchor="middle" fill="#EF4444" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="700">RISKY</text>
-  <rect x="750" y="248" width="182" height="82" rx="4" fill="#190C0E" stroke="#EF4444" stroke-width="1.4"/>
-  <text x="841" y="274" text-anchor="middle" fill="#FCA5A5" font-family="-apple-system, Inter, sans-serif" font-size="13.5" font-weight="800">Blocked (or Dry-Run)</text>
-  <text x="841" y="294" text-anchor="middle" fill="#A1A1AA" font-family="ui-monospace, Menlo, monospace" font-size="10">JSON-RPC -32001</text>
-  <text x="841" y="312" text-anchor="middle" fill="#FCA5A5" font-family="ui-monospace, Menlo, monospace" font-size="10">Exact CVE / Rule Reason</text>
+  <rect x="792" y="196" width="196" height="92" rx="4" fill="#0A1410" stroke="#00E599" stroke-width="1.25"/>
+  <text x="890" y="226" text-anchor="middle" fill="#F4F4F0" font-family="-apple-system, Inter, sans-serif" font-size="13.5" font-weight="700">3rd-Party MCP / LLM</text>
+  <text x="890" y="248" text-anchor="middle" fill="#A1A1AA" font-family="ui-monospace, Menlo, monospace" font-size="10">GitHub · Stripe · OpenAI</text>
+  <text x="890" y="268" text-anchor="middle" fill="#00E599" font-family="ui-monospace, Menlo, monospace" font-size="9.5">OAuth passed untouched</text>
 
-  <!-- Bottom Plane: Zero-Latency Audit & Admin Panel -->
-  <line x1="480" y1="316" x2="480" y2="346" stroke="#FF4D00" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow-orange)"/>
-  <rect x="240" y="352" width="480" height="46" rx="4" fill="#111114" stroke="#242429" stroke-width="1.4"/>
-  <text x="480" y="373" text-anchor="middle" fill="#F4F4F0" font-family="-apple-system, Inter, sans-serif" font-size="12.5" font-weight="700">Async Audit Log &amp; Control Plane (/admin) · 0ms added latency</text>
-  <text x="480" y="389" text-anchor="middle" fill="#8C8C96" font-family="ui-monospace, Menlo, monospace" font-size="10">Cloudflare Workers · Vercel Edge · Universal Docker Container</text>
+  <!-- Right Bottom: BLOCKED / DRY-RUN -->
+  <line x1="724" y1="344" x2="788" y2="344" stroke="#EF4444" stroke-width="1.8" marker-end="url(#arrow-red)"/>
+  <rect x="736" y="324" width="42" height="16" rx="2" fill="#09090B"/>
+  <text x="757" y="335" text-anchor="middle" fill="#EF4444" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="600">RISKY</text>
+
+  <rect x="792" y="300" width="196" height="92" rx="4" fill="#190C0E" stroke="#EF4444" stroke-width="1.25"/>
+  <text x="890" y="330" text-anchor="middle" fill="#FCA5A5" font-family="-apple-system, Inter, sans-serif" font-size="13.5" font-weight="700">Blocked / Dry-Run</text>
+  <text x="890" y="352" text-anchor="middle" fill="#A1A1AA" font-family="ui-monospace, Menlo, monospace" font-size="10">JSON-RPC -32001</text>
+  <text x="890" y="372" text-anchor="middle" fill="#FCA5A5" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Exact CVE / OWASP Rule</text>
+
+  <!-- ====================================================================== -->
+  <!-- PLANE 3: ASYNC AUDIT, CONTROL PLANE, SIEM + SecRSI FEEDBACK RAIL       -->
+  <!-- ====================================================================== -->
+
+  <!-- Vertical dashed arrow: MASB -> Audit / Control Plane -->
+  <line x1="510" y1="396" x2="510" y2="444" stroke="#FF4D00" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow-orange)"/>
+  <rect x="520" y="410" width="140" height="20" rx="2" fill="#09090B"/>
+  <text x="524" y="423.5" fill="#FF4D00" font-family="ui-monospace, Menlo, monospace" font-size="9.5">waitUntil() · 0ms added</text>
+
+  <!-- Bottom Box: Audit Log, Control Plane & SIEM -->
+  <rect x="192" y="448" width="636" height="60" rx="4" fill="#111114" stroke="#383842" stroke-width="1.25"/>
+  <text x="510" y="472" text-anchor="middle" fill="#F4F4F0" font-family="-apple-system, Inter, sans-serif" font-size="12.5" font-weight="600">PLANE 3 · Hash-Chained Audit Log, SSO/SCIM Control Plane (/admin) &amp; SIEM</text>
+  <text x="510" y="492" text-anchor="middle" fill="#8C8C96" font-family="ui-monospace, Menlo, monospace" font-size="10">Cloudflare Workers · Vercel Edge · Docker · Datadog / Splunk / Sentinel</text>
+
+  <!-- Orthogonal Closed-Loop Feedback Rail: Plane 3 -> Plane 1B (SecRSI) -->
+  <path d="M 828 478 L 1016 478 Q 1024 478 1024 470 L 1024 100 Q 1024 92 1016 92 L 992 92" stroke="#FF4D00" stroke-width="1.6" stroke-dasharray="5 3" fill="none" marker-end="url(#arrow-orange)"/>
+  <rect x="1008" y="218" width="32" height="156" rx="2" fill="#09090B"/>
+  <text x="1028" y="296" text-anchor="middle" fill="#FF4D00" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="600" letter-spacing="0.08em" transform="rotate(-90 1028 296)">AUDIT SIGNALS · LESSONS</text>
 </svg>

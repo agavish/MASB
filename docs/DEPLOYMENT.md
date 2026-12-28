@@ -59,6 +59,13 @@ Auto-logs in, binds `SHIELD_KV`, uploads `ADMIN_TOKEN` + `PROXY_API_KEY`, discov
 - Supported endpoints: `/scim/v2/ServiceProviderConfig`, `/scim/v2/Users`, `/scim/v2/Groups`.
 - Groups `masb-admin`, `masb-secops`, and `masb-auditor` map automatically to MASB RBAC; deactivating a user in Okta/Entra (`active: false`) **immediately revokes** their existing `masb_session` cookie (`401`).
 
+**Hardened Session & OAuth Controls:**
+- **Server-side logout & global kill-switch:** `POST /auth/logout` revokes the session `jti` server-side in `ShieldStore`; `POST /api/admin/sessions/revoke-all` bumps `auth:session_epoch` to invalidate every active admin session immediately.
+- **Rolling idle timeout:** Admin sessions expire after **30 minutes of inactivity** (with an 8-hour hard ceiling) and slide forward on verified requests.
+- **Brute-force protection:** `POST /auth/login` rate-limits after 5 failed attempts per IP in 15 minutes (`429` + `Retry-After: 900` + `AUTH-BRUTE-FORCE` audit event).
+- **Canonical redirect origin & MFA enforcement:** Set `PUBLIC_ORIGIN=https://masb.yourdomain.ai` to pin OAuth redirect URIs (preventing proxy `Host`-header poisoning) and `REQUIRE_ADMIN_MFA=true` to require MFA `amr` claims (`mfa`, `hwk`, `otp`, `webauthn`, `swk`, `fido`) on OIDC admin logins.
+- **Interactive auth setup:** Run `npx masb-cli auth --cf masb.yourdomain.ai` anytime to configure or switch IdP providers.
+
 ---
 
 ## 4. Connect Agents (Zero-Config Auto-Discovery)
