@@ -305,7 +305,7 @@ export function renderAdminHtml(): string {
     }
     .chip:hover { color: var(--text); border-color: var(--border-hi); }
     .chip:active { transform: scale(0.96); }
-    .chip.active { background: var(--surface-2); color: var(--text); border-color: var(--cyan); }
+    .chip.active { background: var(--surface-2); color: var(--text); border-color: var(--accent); }
 
     a.nav-btn { text-decoration: none; }
     .ext-link {
@@ -314,19 +314,19 @@ export function renderAdminHtml(): string {
       gap: 3px;
       font-family: var(--mono);
       font-size: 11px;
-      color: #67e8f9;
+      color: #ff9466;
       text-decoration: none;
       padding: 1px 6px;
-      border-radius: 5px;
-      background: rgba(6,182,212,0.1);
-      border: 1px solid rgba(6,182,212,0.28);
+      border-radius: 3px;
+      background: rgba(255,77,0,0.1);
+      border: 1px solid rgba(255,77,0,0.3);
       transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
       white-space: nowrap;
     }
     .ext-link:hover {
-      background: rgba(6,182,212,0.2);
-      border-color: rgba(6,182,212,0.55);
-      color: #cffafe;
+      background: rgba(255,77,0,0.2);
+      border-color: rgba(255,77,0,0.6);
+      color: #f4f4f0;
     }
     .ref-row {
       display: flex;
@@ -344,7 +344,7 @@ export function renderAdminHtml(): string {
       margin-bottom: 12px;
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 5px;
     }
     .audit-controls {
       display: flex;
@@ -364,29 +364,29 @@ export function renderAdminHtml(): string {
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 6px;
       padding: 16px 18px;
       margin-bottom: 16px;
       transition: border-color 180ms var(--ease-out);
     }
-    .card.highlight-amber { border-color: rgba(245,158,11,0.45); background: linear-gradient(180deg, rgba(245,158,11,0.06), var(--surface) 60%); }
-    .card.highlight-green { border-color: rgba(16,185,129,0.35); }
+    .card.highlight-amber { border-color: rgba(255,77,0,0.45); background: linear-gradient(180deg, rgba(255,77,0,0.06), var(--surface) 60%); }
+    .card.highlight-green { border-color: rgba(0,229,153,0.38); }
     .card.highlight-red { border-color: rgba(239,68,68,0.45); background: linear-gradient(180deg, rgba(239,68,68,0.06), var(--surface) 60%); }
 
-    .kpi-label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-family: var(--mono); }
     .kpi-val { font-size: 25px; font-weight: 700; margin-top: 6px; font-family: var(--mono); }
     .kpi-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
-    .section-title { font-size: 14px; font-weight: 600; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .section-title { font-size: 14px; font-weight: 650; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; letter-spacing: -0.01em; }
     .table-wrap { width: 100%; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { text-align: left; color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-family: var(--mono); padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
     td { padding: 10px; border-bottom: 1px solid #1c1c22; vertical-align: top; }
     tbody tr { transition: background-color 140ms ease; }
-    tbody tr:hover { background: rgba(255,255,255,0.02); }
-    tbody tr.kb-selected { background: rgba(6,182,212,0.09); }
+    tbody tr:hover { background: rgba(244,244,240,0.025); }
+    tbody tr.kb-selected { background: rgba(255,77,0,0.1); }
     .mono { font-family: var(--mono); font-size: 12px; }
 
-    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: var(--bg); }
+    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; background: var(--bg); }
     .seg button { background: transparent; border: 0; color: var(--muted); padding: 5px 10px; font-size: 12px; cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
     .seg button.active { background: var(--surface-2); color: var(--text); font-weight: 600; }
     .seg button.active.block { background: rgba(239,68,68,.24); color: #fecaca; }
@@ -394,26 +394,28 @@ export function renderAdminHtml(): string {
 
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .field { margin-bottom: 10px; }
-    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .field label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; font-family: var(--mono); }
     input, select, textarea {
       width: 100%;
       background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 7px;
+      border-radius: 5px;
       padding: 8px 10px;
       font-family: var(--sans);
       font-size: 14px;
       transition: border-color 150ms ease;
     }
-    input:focus, select:focus, textarea:focus { border-color: var(--cyan); outline: none; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; }
     textarea { font-family: var(--mono); min-height: 84px; font-size: 12.5px; }
 
     /* ---- LIVE TOPOLOGY SVG DIAGRAM ---- */
     .topo-wrap {
-      background: #0b0b0f;
+      background-color: #09090b;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cpath d='M48 0H0V48' fill='none' stroke='%23ffffff' stroke-opacity='0.032' stroke-width='1'/%3E%3Cpath d='M24 21.5v5M21.5 24h5' stroke='%23ffffff' stroke-opacity='0.1' stroke-width='1'/%3E%3C/svg%3E");
+      background-size: 48px 48px;
       border: 1px solid var(--border);
-      border-radius: 9px;
+      border-radius: 5px;
       padding: 12px;
       overflow-x: auto;
     }
@@ -439,7 +441,7 @@ export function renderAdminHtml(): string {
       cursor: pointer;
       transition: opacity 150ms ease;
     }
-    .topo-node:hover rect.node-box { stroke: #67e8f9; }
+    .topo-node:hover rect.node-box { stroke: #ff4d00; }
     .topo-ring {
       transform-box: fill-box;
       transform-origin: center;
@@ -450,25 +452,26 @@ export function renderAdminHtml(): string {
       gap: 14px;
       flex-wrap: wrap;
       font-size: 11.5px;
+      font-family: var(--mono);
       color: var(--muted);
       margin-top: 10px;
       padding-top: 10px;
       border-top: 1px solid #1c1c22;
     }
     .topo-legend span { display: inline-flex; align-items: center; gap: 6px; }
-    .legend-line { display: inline-block; width: 16px; height: 2px; border-radius: 2px; }
+    .legend-line { display: inline-block; width: 16px; height: 2px; border-radius: 1px; }
 
     /* ---- DROPZONE & DIFF ---- */
     .dropzone {
       border: 1.5px dashed var(--border-hi);
-      border-radius: 9px;
+      border-radius: 5px;
       padding: 14px;
       background: rgba(255,255,255,0.015);
       transition: border-color 180ms ease, background-color 180ms ease;
     }
     .dropzone.dragover {
-      border-color: var(--cyan);
-      background: rgba(6,182,212,0.06);
+      border-color: var(--accent);
+      background: rgba(255,77,0,0.06);
     }
     .diff-grid {
       display: grid;
@@ -478,7 +481,7 @@ export function renderAdminHtml(): string {
     }
     .diff-pane {
       border: 1px solid var(--border);
-      border-radius: 7px;
+      border-radius: 5px;
       padding: 10px;
       font-family: var(--mono);
       font-size: 12px;
@@ -486,7 +489,7 @@ export function renderAdminHtml(): string {
       word-break: break-word;
     }
     .diff-old { background: rgba(239,68,68,0.09); border-color: rgba(239,68,68,0.35); color: #fecaca; }
-    .diff-new { background: rgba(16,185,129,0.09); border-color: rgba(16,185,129,0.35); color: #a7f3d0; }
+    .diff-new { background: rgba(0,229,153,0.09); border-color: rgba(0,229,153,0.38); color: #6ef7c8; }
 
     /* ---- OVERLAYS, DRAWER, MODAL, TOAST ---- */
     .backdrop {
@@ -941,9 +944,9 @@ export function renderAdminHtml(): string {
 
     function getUpstreamPosture(u, policy) {
       if (policy.emergencyLockdown) return { key: 'lockdown', label: 'LOCKDOWN', color: '#ef4444' };
-      if (policy.preset === 'monitor') return { key: 'audit', label: 'AUDIT', color: '#06b6d4' };
+      if (policy.preset === 'monitor') return { key: 'audit', label: 'AUDIT', color: '#f4f4f0' };
       if ((u.mode || 'enforce') === 'dry_run') return { key: 'dry_run', label: 'DRY-RUN', color: '#f59e0b' };
-      return { key: 'enforced', label: 'ENFORCED', color: '#10b981' };
+      return { key: 'enforced', label: 'ENFORCED', color: '#00e599' };
     }
 
     function renderLiveTopologySvg() {
@@ -978,8 +981,8 @@ export function renderAdminHtml(): string {
       const rightW = 240;
       const svgW = 920;
 
-      const fwColor = p.emergencyLockdown ? '#ef4444' : p.preset === 'monitor' ? '#06b6d4' : '#f59e0b';
-      const fwPosture = p.emergencyLockdown ? 'LOCKDOWN' : p.preset === 'monitor' ? 'AUDIT MODE' : 'EDGE FIREWALL';
+      const fwColor = p.emergencyLockdown ? '#ef4444' : p.preset === 'monitor' ? '#f4f4f0' : '#ff4d00';
+      const fwPosture = p.emergencyLockdown ? 'LOCKDOWN' : p.preset === 'monitor' ? 'AUDIT MODE' : 'EDGE AIRLOCK';
 
       // Compute Y positions evenly centered
       const agentStep = svgH / (agents.length + 1);
@@ -988,7 +991,7 @@ export function renderAdminHtml(): string {
       let pathsHtml = '';
       let nodesHtml = '';
 
-      // Left Agent Nodes & Inbound Signals -> Firewall
+      // Left Agent Nodes & Inbound Signals -> MASB
       agents.forEach((ag, idx) => {
         const y = Math.round(agentStep * (idx + 1));
         const x1 = leftX + leftW;
@@ -996,21 +999,21 @@ export function renderAdminHtml(): string {
         const cx1 = x1 + 56;
         const cx2 = x2 - 56;
         const d = 'M ' + x1 + ' ' + y + ' C ' + cx1 + ' ' + y + ', ' + cx2 + ' ' + midY + ', ' + x2 + ' ' + midY;
-        const activeColor = ag.count > 0 ? '#06b6d4' : '#52525b';
+        const activeColor = ag.count > 0 ? '#f4f4f0' : '#52525b';
         pathsHtml += '<path class="topo-edge" d="' + d + '" stroke="' + activeColor + '" />';
         pathsHtml += '<path class="topo-signal ' + (ag.count > 0 ? '' : 'slow') + '" d="' + d + '" stroke="' + activeColor + '" />';
 
         nodesHtml += \`
           <g class="topo-node" data-action="goto-tab" data-tab="audit">
-            <rect class="node-box" x="\${leftX}" y="\${y - 22}" width="\${leftW}" height="44" rx="8" fill="#121218" stroke="#272730" stroke-width="1.2" />
+            <rect class="node-box" x="\${leftX}" y="\${y - 22}" width="\${leftW}" height="44" rx="4" fill="#111114" stroke="#27272a" stroke-width="1.2" />
             <circle cx="\${leftX + 14}" cy="\${y}" r="3.5" fill="\${activeColor}" />
-            <text x="\${leftX + 25}" y="\${y - 3}" fill="#f4f4f5" font-size="12" font-weight="600" font-family="var(--sans)">\${esc(ag.id.slice(0, 22))}</text>
-            <text x="\${leftX + 25}" y="\${y + 12}" fill="#a1a1aa" font-size="10.5" font-family="var(--mono)">\${ag.count > 0 ? esc(ag.count) + ' calls' : 'ready · idle'}</text>
+            <text x="\${leftX + 25}" y="\${y - 3}" fill="#f4f4f0" font-size="12" font-weight="600" font-family="var(--sans)">\${esc(ag.id.slice(0, 22))}</text>
+            <text x="\${leftX + 25}" y="\${y + 12}" fill="#8c8c96" font-size="10.5" font-family="var(--mono)">\${ag.count > 0 ? esc(ag.count) + ' calls' : 'ready · idle'}</text>
           </g>
         \`;
       });
 
-      // Right Upstream Nodes & Outbound Signals (Firewall -> Upstream)
+      // Right Upstream Nodes & Outbound Signals (MASB -> Upstream)
       const rankMap = new Map((o.rankedUpstreams || []).map(r => [r.upstreamId, r]));
       upstreams.forEach((u, idx) => {
         const y = Math.round(upStep * (idx + 1));
@@ -1031,7 +1034,7 @@ export function renderAdminHtml(): string {
 
         pathsHtml += '<path class="topo-edge" d="' + d + '" stroke="' + signalColor + '" />';
         if (hasBlocks && allowed === 0) {
-          // Deflected signal stops short of upstream (blocked at wall)
+          // Deflected signal stops short of upstream (blocked at airlock)
           const mx = x1 + 42;
           const my = Math.round((midY + y) / 2);
           pathsHtml += '<path class="topo-signal" d="M ' + x1 + ' ' + midY + ' L ' + mx + ' ' + my + '" stroke="#ef4444" />';
@@ -1051,23 +1054,24 @@ export function renderAdminHtml(): string {
 
         nodesHtml += \`
           <g class="topo-node" data-action="goto-tab" data-tab="upstreams">
-            <rect class="node-box" x="\${rightX}" y="\${y - 24}" width="\${rightW}" height="48" rx="8" fill="#121218" stroke="\${(rank && rank.riskLevel === 'critical') || hasBlocks ? 'rgba(239,68,68,0.6)' : '#272730'}" stroke-width="1.2" />
-            <text x="\${rightX + 12}" y="\${y - 5}" fill="#f4f4f5" font-size="12" font-weight="600" font-family="var(--sans)">\${esc(u.id.slice(0, 19))}</text>
-            <rect x="\${rightX + rightW - 76}" y="\${y - 17}" width="66" height="16" rx="8" fill="\${posture.color}" fill-opacity="0.18" stroke="\${posture.color}" stroke-opacity="0.55" stroke-width="1" />
+            <rect class="node-box" x="\${rightX}" y="\${y - 24}" width="\${rightW}" height="48" rx="4" fill="#111114" stroke="\${(rank && rank.riskLevel === 'critical') || hasBlocks ? 'rgba(239,68,68,0.6)' : '#27272a'}" stroke-width="1.2" />
+            <text x="\${rightX + 12}" y="\${y - 5}" fill="#f4f4f0" font-size="12" font-weight="600" font-family="var(--sans)">\${esc(u.id.slice(0, 19))}</text>
+            <rect x="\${rightX + rightW - 76}" y="\${y - 17}" width="66" height="16" rx="3" fill="\${posture.color}" fill-opacity="0.16" stroke="\${posture.color}" stroke-opacity="0.5" stroke-width="1" />
             <text x="\${rightX + rightW - 43}" y="\${y - 6}" text-anchor="middle" fill="\${posture.color}" font-size="9.5" font-weight="700" font-family="var(--mono)">\${esc(posture.label)}</text>
-            <text x="\${rightX + 12}" y="\${y + 13}" fill="#a1a1aa" font-size="10.5" font-family="var(--mono)">\${esc(statsLine)}</text>
+            <text x="\${rightX + 12}" y="\${y + 13}" fill="#8c8c96" font-size="10.5" font-family="var(--mono)">\${esc(statsLine)}</text>
           </g>
         \`;
       });
 
-      // Center Firewall Core Node
+      // Center MASB Airlock Core Node
       const centerNode = \`
         <g class="topo-node" data-action="goto-tab" data-tab="rules">
-          <rect class="topo-ring" x="\${centerX - 4}" y="\${midY - 46}" width="\${centerW + 8}" height="92" rx="14" fill="none" stroke="\${fwColor}" stroke-width="1.5" />
-          <rect class="node-box" x="\${centerX}" y="\${midY - 42}" width="\${centerW}" height="84" rx="11" fill="#14141c" stroke="\${fwColor}" stroke-width="1.6" />
-          <text x="\${centerX + centerW / 2}" y="\${midY - 18}" text-anchor="middle" fill="\${fwColor}" font-size="10" font-weight="700" letter-spacing="0.08em" font-family="var(--mono)">\${esc(fwPosture)}</text>
-          <text x="\${centerX + centerW / 2}" y="\${midY + 2}" text-anchor="middle" fill="#f4f4f5" font-size="13.5" font-weight="700" font-family="var(--sans)">MASB</text>
-          <text x="\${centerX + centerW / 2}" y="\${midY + 22}" text-anchor="middle" fill="#a1a1aa" font-size="10.5" font-family="var(--mono)">p95 \${esc(Number(o.p95LatencyMs).toFixed(2))}ms · \${esc(p.preset.toUpperCase())}</text>
+          <rect class="topo-ring" x="\${centerX - 4}" y="\${midY - 46}" width="\${centerW + 8}" height="92" rx="6" fill="none" stroke="\${fwColor}" stroke-width="1.4" />
+          <rect class="node-box" x="\${centerX}" y="\${midY - 42}" width="\${centerW}" height="84" rx="4" fill="#111114" stroke="#f4f4f0" stroke-width="1.5" />
+          <rect x="\${centerX}" y="\${midY - 42}" width="4" height="84" rx="1" fill="\${fwColor}" />
+          <text x="\${centerX + centerW / 2}" y="\${midY - 18}" text-anchor="middle" fill="\${fwColor}" font-size="9.5" font-weight="700" letter-spacing="0.12em" font-family="var(--mono)">\${esc(fwPosture)}</text>
+          <text x="\${centerX + centerW / 2}" y="\${midY + 3}" text-anchor="middle" fill="#f4f4f0" font-size="15" font-weight="900" letter-spacing="-0.02em" font-family="var(--sans)">MASB<tspan fill="#ff4d00">.</tspan></text>
+          <text x="\${centerX + centerW / 2}" y="\${midY + 23}" text-anchor="middle" fill="#8c8c96" font-size="10.5" font-family="var(--mono)">p95 \${esc(Number(o.p95LatencyMs).toFixed(2))}ms · \${esc(p.preset.toUpperCase())}</text>
         </g>
       \`;
 
@@ -1082,16 +1086,16 @@ export function renderAdminHtml(): string {
             </div>
           </div>
           <div class="topo-wrap">
-            <svg class="topo-svg" viewBox="0 0 \${svgW} \${svgH}" role="img" aria-label="Live MCP Firewall Topology Diagram">
+            <svg class="topo-svg" viewBox="0 0 \${svgW} \${svgH}" role="img" aria-label="Live MASB Edge Topology Diagram">
               \${pathsHtml}
               \${centerNode}
               \${nodesHtml}
             </svg>
             <div class="topo-legend">
-              <span><i class="legend-line" style="background:#06b6d4;"></i> Agent / Audit Traffic</span>
-              <span><i class="legend-line" style="background:#10b981;"></i> Enforced (Protected)</span>
+              <span><i class="legend-line" style="background:#f4f4f0;"></i> Agent / Audit Traffic</span>
+              <span><i class="legend-line" style="background:#00e599;"></i> Enforced (Protected)</span>
               <span><i class="legend-line" style="background:#f59e0b;"></i> Dry-Run (Shadow / Would-Block)</span>
-              <span><i class="legend-line" style="background:#ef4444;"></i> Blocked at Edge</span>
+              <span><i class="legend-line" style="background:#ef4444;"></i> Blocked at Airlock</span>
             </div>
           </div>
         </div>
@@ -1109,17 +1113,17 @@ export function renderAdminHtml(): string {
       const origin = location.origin;
       const sample = {
         mcpServers: {
-          'github-mcp': {
-            url: origin + '/mcp/github-mcp',
+          github: {
+            url: origin + '/mcp?target=https://api.githubcopilot.com/mcp/',
             headers: {
-              'X-MCP-Shield-Key': '<YOUR_PROXY_API_KEY>',
+              'X-MASB-Key': '<YOUR_PROXY_API_KEY>',
               Authorization: 'Bearer <YOUR_UPSTREAM_OAUTH_TOKEN>',
             },
           },
         },
       };
       if (client === 'codex') {
-        return '[mcp_servers.github_mcp]\\nurl = "' + origin + '/mcp/github-mcp"\\nhttp_headers = { "X-MCP-Shield-Key" = "<YOUR_PROXY_API_KEY>" }';
+        return '[mcp_servers.github]\\nurl = "' + origin + '/mcp?target=https://api.githubcopilot.com/mcp/"\\nhttp_headers = { "X-MASB-Key" = "<YOUR_PROXY_API_KEY>" }';
       }
       return JSON.stringify(sample, null, 2);
     }
@@ -1136,12 +1140,12 @@ export function renderAdminHtml(): string {
       const setupStrip = showSetup ? \`
         <div class="card highlight-amber">
           <div class="section-title">
-            <span>Quick Connect — Live in 60 Seconds</span>
+            <span>Quick Connect — Zero-Config Auto-Discovery</span>
             <button class="btn ghost sm" data-action="dismiss-setup">Dismiss</button>
           </div>
           <div class="grid-2">
             <div>
-              <div class="sub" style="margin-bottom:8px;">1. Pick your agent client and paste into its MCP config (or use <code>/mcp?target=https://...</code> for zero-config auto-discovery):</div>
+              <div class="sub" style="margin-bottom:8px;">1. Point any agent to <code>/mcp?target=https://...</code> — MASB auto-discovers new MCPs in safe Dry-Run mode and ranks their risk live:</div>
               <div class="chip-bar" style="margin-bottom:10px;">
                 \${[['claude','Claude Desktop'],['cursor','Cursor'],['codex','Codex'],['antigravity','Antigravity']].map(([k, lbl]) => \`
                   <button class="chip \${state.setupClient === k ? 'active' : ''}" data-action="pick-client" data-client="\${k}">\${lbl}</button>
@@ -1157,8 +1161,8 @@ export function renderAdminHtml(): string {
               <div class="sub" style="margin-bottom:8px;">2. Verify edge blocking right now (zero-pollution synthetic probe):</div>
               <button class="btn primary" id="test-attack-btn" data-action="run-test-attack">Send 1-Click Test Attack</button>
               \${state.testAttackResult ? \`
-                <div style="margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);">
-                  <div style="font-weight:600;color:#6ee7b7;">✓ Blocked in \${esc(Number(state.testAttackResult.latencyMs).toFixed(2))}ms (\${esc(state.testAttackResult.matches.length)} threats caught)</div>
+                <div style="margin-top:10px;padding:10px 12px;border-radius:5px;background:rgba(0,229,153,0.1);border:1px solid rgba(0,229,153,0.38);">
+                  <div style="font-weight:600;color:#6ef7c8;">✓ Blocked in \${esc(Number(state.testAttackResult.latencyMs).toFixed(2))}ms (\${esc(state.testAttackResult.matches.length)} threats caught)</div>
                   <div class="mono" style="color:var(--muted);margin-top:4px;">\${esc(state.testAttackResult.matches.map(m => m.ruleId).join(' · '))}</div>
                 </div>
               \` : '<div class="sub" style="margin-top:10px;">Fires a safe synthetic zotero-mcp-server + secret-leak payload through your live rulepack without polluting audit logs.</div>'}
