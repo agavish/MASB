@@ -3,8 +3,8 @@ import type { ThreatRulepack } from '../types.ts';
 
 export const BUNDLED_RULEPACK: ThreatRulepack = {
   "schemaVersion": "1.0",
-  "version": "2026.12.28-0930",
-  "generatedAt": "2026-12-28T09:30:56.163Z",
+  "version": "2026.12.28-0934",
+  "generatedAt": "2026-12-28T09:34:49.139Z",
   "sources": [
     "OSV.dev (Open Source Vulnerabilities)",
     "CISA KEV (Known Exploited Vulnerabilities)",
@@ -514,5 +514,5 @@ export const BUNDLED_RULEPACK: ThreatRulepack = {
       "reason": "Database connection string containing embedded password detected."
     }
   ],
-  "sha256": "8383f7efa521984a05deb1bff5e19454f5f85011a37c1dd5e907c691fd450e24"
+  "sha256": "fa143a829e66e8e9f29dd775370350b706f10f4f0eef1db6ba6fcf44772adfd0"
 };
