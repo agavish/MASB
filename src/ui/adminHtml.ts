@@ -12,6 +12,7 @@ export function renderAdminHtml(): string {
       --surface: #111116;
       --surface-2: #18181f;
       --border: #272730;
+      --border-hi: #3a3a48;
       --text: #f4f4f5;
       --muted: #a1a1aa;
       --accent: #d97706;
@@ -22,6 +23,8 @@ export function renderAdminHtml(): string {
       --red: #ef4444;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     }
     * { box-sizing: border-box; }
     *:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
@@ -34,9 +37,87 @@ export function renderAdminHtml(): string {
       line-height: 1.5;
       display: flex;
       min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
     }
+
+    /* ---- 60FPS GPU-COMPOSITED MOTION SYSTEM ---- */
+    @keyframes panelEnter {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes rowEnter {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes shimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+    @keyframes statusPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes flowDash {
+      to { stroke-dashoffset: -28; }
+    }
+    @keyframes flowDashSlow {
+      to { stroke-dashoffset: -20; }
+    }
+    @keyframes shieldRing {
+      0% { opacity: 0.55; transform: scale(0.96); }
+      100% { opacity: 0; transform: scale(1.18); }
+    }
+
+    .view-enter {
+      animation: panelEnter 260ms var(--ease-spring) both;
+    }
+    .stagger-row {
+      animation: rowEnter 220ms var(--ease-spring) both;
+    }
+    .status-dot {
+      display: inline-block;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+      background: var(--green);
+      animation: statusPulse 2.2s ease-in-out infinite;
+    }
+    .status-dot.red { background: var(--red); animation-duration: 1.1s; }
+    .status-dot.amber { background: var(--amber); }
+    .status-dot.cyan { background: var(--cyan); }
+
+    .skeleton {
+      position: relative;
+      overflow: hidden;
+      background: #14141a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .skeleton::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.045), transparent);
+      animation: shimmer 1.35s linear infinite;
+    }
+    .spinner {
+      display: inline-block;
+      width: 13px; height: 13px;
+      border: 2px solid rgba(255,255,255,0.22);
+      border-top-color: currentColor;
+      border-radius: 50%;
+      animation: spin 0.65s linear infinite;
+      vertical-align: -2px;
+      margin-right: 6px;
+    }
+
+    /* ---- SIDEBAR ---- */
     aside {
-      width: 252px;
+      width: 256px;
       border-right: 1px solid var(--border);
       background: #0c0c0f;
       padding: 20px 14px;
@@ -53,14 +134,7 @@ export function renderAdminHtml(): string {
       border-bottom: 1px solid var(--border);
       margin-bottom: 10px;
     }
-    .brand-icon {
-      width: 28px; height: 28px;
-      border-radius: 7px;
-      background: linear-gradient(135deg, #2563eb, #06b6d4);
-      display: grid; place-items: center;
-      font-weight: 800; font-size: 12px; color: #fff;
-    }
-    .brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+    .brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.015em; }
     .brand-sub { font-size: 11px; color: var(--muted); }
     .nav-btn {
       background: transparent;
@@ -75,9 +149,12 @@ export function renderAdminHtml(): string {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 120ms var(--ease-spring);
     }
     .nav-btn:hover { background: var(--surface); color: var(--text); }
+    .nav-btn:active { transform: scale(0.985); }
     .nav-btn.active { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+
     .pill {
       font-family: var(--mono);
       font-size: 11px;
@@ -87,11 +164,15 @@ export function renderAdminHtml(): string {
       border: 1px solid var(--border);
       color: var(--muted);
       white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
     .pill.red { background: rgba(239,68,68,.15); border-color: rgba(239,68,68,.4); color: #fca5a5; }
     .pill.green { background: rgba(16,185,129,.15); border-color: rgba(16,185,129,.4); color: #6ee7b7; }
     .pill.amber { background: rgba(245,158,11,.15); border-color: rgba(245,158,11,.4); color: #fcd34d; }
-    .pill.blue { background: rgba(37,99,235,.22); border-color: rgba(96,165,250,.4); color: #bfdbfe; }
+    .pill.blue { background: rgba(6,182,212,.14); border-color: rgba(6,182,212,.38); color: #67e8f9; }
+
     .sidebar-footer {
       margin-top: auto;
       padding-top: 14px;
@@ -110,18 +191,23 @@ export function renderAdminHtml(): string {
       font-weight: 600;
       font-size: 12.5px;
       cursor: pointer;
+      transition: background-color 180ms var(--ease-out), transform 120ms var(--ease-spring), border-color 180ms var(--ease-out);
     }
+    .lockdown-btn:hover { background: rgba(239,68,68,.22); }
+    .lockdown-btn:active { transform: scale(0.98); }
     .lockdown-btn.active { background: var(--red); color: #fff; border-color: var(--red); }
+
+    /* ---- MAIN LAYOUT ---- */
     main {
       flex: 1;
       padding: 24px 32px;
-      max-width: 1280px;
+      max-width: 1320px;
       overflow-y: auto;
       width: 100%;
     }
     .lockdown-banner {
       display: none;
-      background: rgba(239,68,68,.18);
+      background: rgba(239,68,68,.16);
       border: 1px solid var(--red);
       color: #fecaca;
       padding: 12px 16px;
@@ -130,8 +216,10 @@ export function renderAdminHtml(): string {
       justify-content: space-between;
       align-items: center;
       gap: 12px;
+      animation: panelEnter 240ms var(--ease-spring) both;
     }
     .lockdown-banner.show { display: flex; }
+
     header {
       display: flex;
       justify-content: space-between;
@@ -142,6 +230,8 @@ export function renderAdminHtml(): string {
     }
     h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
     .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+    /* ---- BUTTONS & CONTROLS ---- */
     .btn {
       background: var(--surface-2);
       color: var(--text);
@@ -151,18 +241,44 @@ export function renderAdminHtml(): string {
       cursor: pointer;
       font-size: 13px;
       font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 110ms var(--ease-spring), opacity 150ms ease;
     }
-    .btn:hover:not(:disabled) { border-color: #4b5563; }
+    .btn:hover:not(:disabled) { border-color: var(--border-hi); background: #1e1e27; }
+    .btn:active:not(:disabled) { transform: scale(0.975); }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
-    .btn.danger { background: rgba(239,68,68,.18); border-color: rgba(239,68,68,.5); color: #fecaca; }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn.danger { background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.48); color: #fecaca; }
+    .btn.danger:hover:not(:disabled) { background: rgba(239,68,68,.26); }
+    .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    .btn.ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
     .btn.sm { padding: 4px 9px; font-size: 12px; }
+
+    .chip-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .chip {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 110ms var(--ease-spring);
+    }
+    .chip:hover { color: var(--text); border-color: var(--border-hi); }
+    .chip:active { transform: scale(0.96); }
+    .chip.active { background: var(--surface-2); color: var(--text); border-color: var(--cyan); }
+
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
       gap: 14px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
     .card {
       background: var(--surface);
@@ -170,7 +286,12 @@ export function renderAdminHtml(): string {
       border-radius: 10px;
       padding: 16px 18px;
       margin-bottom: 16px;
+      transition: border-color 180ms var(--ease-out);
     }
+    .card.highlight-amber { border-color: rgba(245,158,11,0.45); background: linear-gradient(180deg, rgba(245,158,11,0.06), var(--surface) 60%); }
+    .card.highlight-green { border-color: rgba(16,185,129,0.35); }
+    .card.highlight-red { border-color: rgba(239,68,68,0.45); background: linear-gradient(180deg, rgba(239,68,68,0.06), var(--surface) 60%); }
+
     .kpi-label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
     .kpi-val { font-size: 25px; font-weight: 700; margin-top: 6px; font-family: var(--mono); }
     .kpi-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
@@ -179,12 +300,17 @@ export function renderAdminHtml(): string {
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
     td { padding: 10px; border-bottom: 1px solid #1c1c22; vertical-align: top; }
+    tbody tr { transition: background-color 140ms ease; }
+    tbody tr:hover { background: rgba(255,255,255,0.02); }
+    tbody tr.kb-selected { background: rgba(6,182,212,0.09); }
     .mono { font-family: var(--mono); font-size: 12px; }
+
     .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: var(--bg); }
-    .seg button { background: transparent; border: 0; color: var(--muted); padding: 5px 10px; font-size: 12px; cursor: pointer; }
+    .seg button { background: transparent; border: 0; color: var(--muted); padding: 5px 10px; font-size: 12px; cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
     .seg button.active { background: var(--surface-2); color: var(--text); font-weight: 600; }
     .seg button.active.block { background: rgba(239,68,68,.24); color: #fecaca; }
     .seg button.active.log { background: rgba(245,158,11,.24); color: #fde68a; }
+
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .field { margin-bottom: 10px; }
     .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
@@ -197,41 +323,135 @@ export function renderAdminHtml(): string {
       padding: 8px 10px;
       font-family: var(--sans);
       font-size: 14px;
+      transition: border-color 150ms ease;
     }
+    input:focus, select:focus, textarea:focus { border-color: var(--cyan); outline: none; }
     textarea { font-family: var(--mono); min-height: 84px; font-size: 12.5px; }
+
+    /* ---- LIVE TOPOLOGY SVG DIAGRAM ---- */
+    .topo-wrap {
+      background: #0b0b0f;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .topo-svg { width: 100%; min-width: 720px; height: auto; display: block; }
+    .topo-edge {
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      opacity: 0.35;
+    }
+    .topo-signal {
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-dasharray: 6 22;
+      animation: flowDash 1.4s linear infinite;
+    }
+    .topo-signal.slow {
+      stroke-dasharray: 4 16;
+      animation: flowDashSlow 2.4s linear infinite;
+    }
+    .topo-node {
+      cursor: pointer;
+      transition: opacity 150ms ease;
+    }
+    .topo-node:hover rect.node-box { stroke: #67e8f9; }
+    .topo-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: shieldRing 2.6s var(--ease-out) infinite;
+    }
+    .topo-legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #1c1c22;
+    }
+    .topo-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-line { display: inline-block; width: 16px; height: 2px; border-radius: 2px; }
+
+    /* ---- DROPZONE & DIFF ---- */
+    .dropzone {
+      border: 1.5px dashed var(--border-hi);
+      border-radius: 9px;
+      padding: 14px;
+      background: rgba(255,255,255,0.015);
+      transition: border-color 180ms ease, background-color 180ms ease;
+    }
+    .dropzone.dragover {
+      border-color: var(--cyan);
+      background: rgba(6,182,212,0.06);
+    }
+    .diff-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .diff-pane {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .diff-old { background: rgba(239,68,68,0.09); border-color: rgba(239,68,68,0.35); color: #fecaca; }
+    .diff-new { background: rgba(16,185,129,0.09); border-color: rgba(16,185,129,0.35); color: #a7f3d0; }
+
+    /* ---- OVERLAYS, DRAWER, MODAL, TOAST ---- */
     .backdrop {
       position: fixed; inset: 0;
       background: rgba(0,0,0,.62);
-      display: none;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms var(--ease-out);
       z-index: 35;
     }
-    .backdrop.open { display: block; }
+    .backdrop.open { opacity: 1; pointer-events: auto; }
+
     .drawer {
       position: fixed;
       top: 0; right: 0; bottom: 0;
-      width: 480px; max-width: 95vw;
+      width: 540px; max-width: 95vw;
       background: #0e0e12;
       border-left: 1px solid var(--border);
       padding: 22px;
       overflow-y: auto;
       transform: translateX(100%);
-      transition: transform 0.2s ease;
+      transition: transform 280ms var(--ease-spring);
       z-index: 40;
     }
     .drawer.open { transform: translateX(0); }
+
     .modal {
       position: fixed;
       top: 50%; left: 50%;
-      transform: translate(-50%, -50%);
       width: 460px; max-width: 92vw;
       background: #121216;
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 22px;
-      display: none;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -48%) scale(0.96);
+      transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-spring);
       z-index: 50;
     }
-    .modal.open { display: block; }
+    .modal.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
     pre {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -246,20 +466,36 @@ export function renderAdminHtml(): string {
     .toast {
       position: fixed;
       bottom: 20px; right: 20px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
+      background: #181820;
+      border: 1px solid var(--border-hi);
       padding: 10px 14px;
       border-radius: 8px;
       font-size: 13px;
-      display: none;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px) scale(0.97);
+      transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-spring);
       z-index: 60;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.45);
     }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
     @media (max-width: 920px) {
       body { flex-direction: column; }
       aside { width: 100%; border-right: 0; border-bottom: 1px solid var(--border); }
       main { padding: 18px 16px; }
-      .grid-2 { grid-template-columns: 1fr; }
+      .grid-2, .diff-grid { grid-template-columns: 1fr; }
       input, select, textarea { font-size: 16px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
     }
   </style>
 </head>
@@ -280,16 +516,16 @@ export function renderAdminHtml(): string {
       </div>
     </div>
     <div role="tablist" aria-label="Control Plane Sections" style="display:flex;flex-direction:column;gap:4px;">
-      <button class="nav-btn active" role="tab" aria-selected="true" data-tab="overview">Overview <span class="pill green" id="nav-status">LIVE</span></button>
+      <button class="nav-btn active" role="tab" aria-selected="true" data-tab="overview">Overview <span class="pill green" id="nav-status"><span class="status-dot"></span>LIVE</span></button>
       <button class="nav-btn" role="tab" aria-selected="false" data-tab="rules">Rule Templates <span class="pill blue" id="nav-preset">balanced</span></button>
-      <button class="nav-btn" role="tab" aria-selected="false" data-tab="upstreams">Upstreams &amp; Dry-Run <span class="pill" id="nav-upstreams">0</span></button>
+      <button class="nav-btn" role="tab" aria-selected="false" data-tab="upstreams">Upstreams &amp; Audit <span class="pill" id="nav-upstreams">0</span></button>
       <button class="nav-btn" role="tab" aria-selected="false" data-tab="intel">Threat Intel DB <span class="pill" id="nav-intel">0</span></button>
       <button class="nav-btn" role="tab" aria-selected="false" data-tab="audit">Audit Log <span class="pill" id="nav-audit">0</span></button>
     </div>
 
     <div class="sidebar-footer">
       <div class="mono" style="color:var(--cyan);font-size:11px;" id="identity-meta">Auth: checking…</div>
-      <div class="mono" style="color:var(--muted);font-size:11px;" id="feed-meta">Feed: loading…</div>
+      <div class="mono" style="color:var(--muted);font-size:11px;" id="feed-meta">Intel: loading…</div>
       <button class="lockdown-btn" id="lockdown-btn">Emergency Lockdown: OFF</button>
       <button class="btn sm" id="auth-btn" style="width:100%;">Admin Token / JWT</button>
     </div>
@@ -304,7 +540,7 @@ export function renderAdminHtml(): string {
     <header>
       <div>
         <h1 id="page-title">Firewall Overview</h1>
-        <div class="sub" id="page-sub">Sub-millisecond edge enforcement with per-upstream Dry-Run Readiness.</div>
+        <div class="sub" id="page-sub">Live edge topology, real-time traffic signals, and per-upstream Dry-Run readiness.</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <button class="btn" id="refresh-btn">Refresh</button>
@@ -321,9 +557,9 @@ export function renderAdminHtml(): string {
 
   <div class="backdrop" id="backdrop"></div>
 
-  <div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Event Inspector">
+  <div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Inspector Drawer">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-      <strong>Event Inspector</strong>
+      <strong id="drawer-title">Event Inspector</strong>
       <button class="btn sm" id="close-drawer">Close (Esc)</button>
     </div>
     <div id="drawer-body"></div>
@@ -356,6 +592,7 @@ export function renderAdminHtml(): string {
   <script>
     const state = {
       tab: 'overview',
+      loading: true,
       overview: null,
       policy: null,
       intel: null,
@@ -363,8 +600,15 @@ export function renderAdminHtml(): string {
       pins: [],
       templates: [],
       simResult: null,
+      testAttackResult: null,
+      configAuditResult: null,
+      configAuditInput: '',
+      setupClient: 'claude',
+      setupDismissed: sessionStorage.getItem('gwm_setup_dismissed') === '1',
       auditFilter: 'all',
+      auditAgent: 'all',
       auditSearch: '',
+      auditSelectedIdx: -1,
       intelSearch: '',
       confirmAction: null,
     };
@@ -375,16 +619,34 @@ export function renderAdminHtml(): string {
     function toast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
-      el.style.display = 'block';
+      el.classList.add('show');
       clearTimeout(toast._t);
-      toast._t = setTimeout(() => { el.style.display = 'none'; }, 3200);
+      toast._t = setTimeout(() => { el.classList.remove('show'); }, 3200);
+    }
+    function setBtnLoading(btn, loading, label) {
+      if (!btn) return;
+      if (loading) {
+        btn.dataset.prevHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span>' + esc(label || 'Working…');
+      } else {
+        btn.disabled = false;
+        if (btn.dataset.prevHtml) btn.innerHTML = btn.dataset.prevHtml;
+      }
+    }
+    function formatAge(sec) {
+      const s = Number(sec) || 0;
+      if (s < 60) return s + 's ago';
+      if (s < 3600) return Math.floor(s / 60) + 'm ago';
+      if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+      return Math.floor(s / 86400) + 'd ago';
     }
     function getToken() { return sessionStorage.getItem('mcp_shield_admin_token') || ''; }
     function openAuthModal() {
       document.getElementById('token-input').value = getToken();
       document.getElementById('backdrop').classList.add('open');
       document.getElementById('auth-modal').classList.add('open');
-      document.getElementById('token-input').focus();
+      setTimeout(() => document.getElementById('token-input').focus(), 40);
     }
     function closeOverlays() {
       document.getElementById('backdrop').classList.remove('open');
@@ -411,7 +673,7 @@ export function renderAdminHtml(): string {
       if (token) headers['authorization'] = 'Bearer ' + token;
       const res = await fetch(path, { ...opts, headers });
       if (res.status === 401) {
-        document.getElementById('nav-status').textContent = 'AUTH REQ';
+        document.getElementById('nav-status').innerHTML = '<span class="status-dot amber"></span>AUTH';
         document.getElementById('nav-status').className = 'pill amber';
         openAuthModal();
         throw new Error('Authentication required');
@@ -423,7 +685,21 @@ export function renderAdminHtml(): string {
       return res.json();
     }
 
+    function renderSkeleton() {
+      document.getElementById('view-overview').innerHTML = \`
+        <div class="skeleton" style="height:260px;margin-bottom:16px;"></div>
+        <div class="kpi-grid">
+          <div class="skeleton" style="height:98px;"></div>
+          <div class="skeleton" style="height:98px;"></div>
+          <div class="skeleton" style="height:98px;"></div>
+          <div class="skeleton" style="height:98px;"></div>
+        </div>
+        <div class="skeleton" style="height:180px;"></div>
+      \`;
+    }
+
     async function loadAll() {
+      if (state.loading && !state.overview) renderSkeleton();
       try {
         const [overview, policyRes, intel, auditRes, pinsRes, meRes] = await Promise.all([
           api('/api/admin/overview'),
@@ -433,6 +709,7 @@ export function renderAdminHtml(): string {
           api('/api/admin/pins'),
           api('/api/admin/me'),
         ]);
+        state.loading = false;
         state.overview = overview;
         state.policy = policyRes.policy;
         state.templates = policyRes.templates;
@@ -446,10 +723,10 @@ export function renderAdminHtml(): string {
 
         const statusEl = document.getElementById('nav-status');
         if (state.policy.emergencyLockdown) {
-          statusEl.textContent = 'LOCKDOWN';
+          statusEl.innerHTML = '<span class="status-dot red"></span>LOCKDOWN';
           statusEl.className = 'pill red';
         } else {
-          statusEl.textContent = 'LIVE';
+          statusEl.innerHTML = '<span class="status-dot"></span>LIVE';
           statusEl.className = 'pill green';
         }
         document.getElementById('lockdown-banner').classList.toggle('show', !!state.policy.emergencyLockdown);
@@ -459,7 +736,12 @@ export function renderAdminHtml(): string {
           intel.stats.cves + intel.stats.maliciousPackages + intel.stats.maliciousDomains
         );
         document.getElementById('nav-audit').textContent = String(state.audit.length);
-        document.getElementById('feed-meta').textContent = 'Rulepack v' + intel.version;
+
+        const ageText = formatAge(overview.rulepackAgeSeconds);
+        const stale = (overview.rulepackAgeSeconds || 0) > 86400;
+        const feedEl = document.getElementById('feed-meta');
+        feedEl.textContent = 'Intel v' + intel.version + ' · ' + ageText + ' · SHA-256 ✓';
+        feedEl.style.color = stale ? 'var(--amber)' : 'var(--muted)';
 
         const lb = document.getElementById('lockdown-btn');
         lb.classList.toggle('active', !!state.policy.emergencyLockdown);
@@ -467,6 +749,7 @@ export function renderAdminHtml(): string {
 
         render();
       } catch (err) {
+        state.loading = false;
         if (err.message !== 'Authentication required') toast('Load failed: ' + err.message);
       }
     }
@@ -474,7 +757,7 @@ export function renderAdminHtml(): string {
     function pillForVerdict(v) {
       if (v === 'block') return '<span class="pill red">BLOCKED</span>';
       if (v === 'would_block') return '<span class="pill amber">WOULD BLOCK (DRY-RUN)</span>';
-      if (v === 'log_only') return '<span class="pill amber">LOGGED</span>';
+      if (v === 'log_only') return '<span class="pill blue">AUDIT LOG</span>';
       if (v === 'admin_change') return '<span class="pill blue">ADMIN</span>';
       return '<span class="pill green">ALLOWED</span>';
     }
@@ -484,11 +767,250 @@ export function renderAdminHtml(): string {
       return '<span class="pill blue">' + esc(String(s).toUpperCase()) + '</span>';
     }
 
+    function getUpstreamPosture(u, policy) {
+      if (policy.emergencyLockdown) return { key: 'lockdown', label: 'LOCKDOWN', color: '#ef4444' };
+      if (policy.preset === 'monitor') return { key: 'audit', label: 'AUDIT', color: '#06b6d4' };
+      if ((u.mode || 'enforce') === 'dry_run') return { key: 'dry_run', label: 'DRY-RUN', color: '#f59e0b' };
+      return { key: 'enforced', label: 'ENFORCED', color: '#10b981' };
+    }
+
+    function renderLiveTopologySvg() {
+      const p = state.policy;
+      const o = state.overview;
+      if (!p || !o) return '';
+
+      const traffic = state.audit.filter(e => !e.synthetic && e.verdict !== 'admin_change');
+      const agentCounts = new Map();
+      for (const ev of traffic) {
+        const key = ev.clientId || 'mcp-agent';
+        agentCounts.set(key, (agentCounts.get(key) || 0) + 1);
+      }
+      const agents = agentCounts.size > 0
+        ? Array.from(agentCounts.entries()).slice(0, 4).map(([id, count]) => ({ id, count }))
+        : [
+            { id: 'Claude / Cursor', count: 0 },
+            { id: 'Codex / Antigravity', count: 0 },
+          ];
+
+      const upstreams = p.upstreams.slice(0, 5);
+      const rows = Math.max(agents.length, upstreams.length, 2);
+      const rowH = 66;
+      const svgH = Math.max(210, rows * rowH + 34);
+      const midY = svgH / 2;
+
+      const leftX = 16;
+      const leftW = 196;
+      const centerX = 338;
+      const centerW = 204;
+      const rightX = 664;
+      const rightW = 240;
+      const svgW = 920;
+
+      const fwColor = p.emergencyLockdown ? '#ef4444' : p.preset === 'monitor' ? '#06b6d4' : '#f59e0b';
+      const fwPosture = p.emergencyLockdown ? 'LOCKDOWN' : p.preset === 'monitor' ? 'AUDIT MODE' : 'EDGE FIREWALL';
+
+      // Compute Y positions evenly centered
+      const agentStep = svgH / (agents.length + 1);
+      const upStep = svgH / (Math.max(upstreams.length, 1) + 1);
+
+      let pathsHtml = '';
+      let nodesHtml = '';
+
+      // Left Agent Nodes & Inbound Signals -> Firewall
+      agents.forEach((ag, idx) => {
+        const y = Math.round(agentStep * (idx + 1));
+        const x1 = leftX + leftW;
+        const x2 = centerX;
+        const cx1 = x1 + 56;
+        const cx2 = x2 - 56;
+        const d = 'M ' + x1 + ' ' + y + ' C ' + cx1 + ' ' + y + ', ' + cx2 + ' ' + midY + ', ' + x2 + ' ' + midY;
+        const activeColor = ag.count > 0 ? '#06b6d4' : '#52525b';
+        pathsHtml += '<path class="topo-edge" d="' + d + '" stroke="' + activeColor + '" />';
+        pathsHtml += '<path class="topo-signal ' + (ag.count > 0 ? '' : 'slow') + '" d="' + d + '" stroke="' + activeColor + '" />';
+
+        nodesHtml += \`
+          <g class="topo-node" data-action="goto-tab" data-tab="audit">
+            <rect class="node-box" x="\${leftX}" y="\${y - 22}" width="\${leftW}" height="44" rx="8" fill="#121218" stroke="#272730" stroke-width="1.2" />
+            <circle cx="\${leftX + 14}" cy="\${y}" r="3.5" fill="\${activeColor}" />
+            <text x="\${leftX + 25}" y="\${y - 3}" fill="#f4f4f5" font-size="12" font-weight="600" font-family="var(--sans)">\${esc(ag.id.slice(0, 22))}</text>
+            <text x="\${leftX + 25}" y="\${y + 12}" fill="#a1a1aa" font-size="10.5" font-family="var(--mono)">\${ag.count > 0 ? esc(ag.count) + ' calls' : 'ready · idle'}</text>
+          </g>
+        \`;
+      });
+
+      // Right Upstream Nodes & Outbound Signals (Firewall -> Upstream)
+      upstreams.forEach((u, idx) => {
+        const y = Math.round(upStep * (idx + 1));
+        const uEvents = traffic.filter(e => e.upstreamId === u.id);
+        const blocked = uEvents.filter(e => e.verdict === 'block').length;
+        const wouldBlock = uEvents.filter(e => e.verdict === 'would_block').length;
+        const allowed = uEvents.filter(e => e.verdict === 'allow').length;
+        const posture = getUpstreamPosture(u, p);
+        const hasBlocks = blocked > 0 || p.emergencyLockdown;
+        const signalColor = hasBlocks && allowed === 0 ? '#ef4444' : posture.color;
+
+        const x1 = centerX + centerW;
+        const x2 = rightX;
+        const cx1 = x1 + 56;
+        const cx2 = x2 - 56;
+        const d = 'M ' + x1 + ' ' + midY + ' C ' + cx1 + ' ' + midY + ', ' + cx2 + ' ' + y + ', ' + x2 + ' ' + y;
+
+        pathsHtml += '<path class="topo-edge" d="' + d + '" stroke="' + signalColor + '" />';
+        if (hasBlocks && allowed === 0) {
+          // Deflected signal stops short of upstream (blocked at wall)
+          const mx = x1 + 42;
+          const my = Math.round((midY + y) / 2);
+          pathsHtml += '<path class="topo-signal" d="M ' + x1 + ' ' + midY + ' L ' + mx + ' ' + my + '" stroke="#ef4444" />';
+          pathsHtml += '<circle cx="' + mx + '" cy="' + my + '" r="4.5" fill="#ef4444" opacity="0.9" />';
+        } else {
+          pathsHtml += '<path class="topo-signal ' + (uEvents.length > 0 ? '' : 'slow') + '" d="' + d + '" stroke="' + signalColor + '" />';
+        }
+
+        const statsLine = blocked > 0
+          ? blocked + ' blocked · ' + allowed + ' ok'
+          : wouldBlock > 0
+            ? wouldBlock + ' would-block · ' + allowed + ' ok'
+            : uEvents.length > 0
+              ? allowed + ' allowed'
+              : '0 calls · waiting';
+
+        nodesHtml += \`
+          <g class="topo-node" data-action="goto-tab" data-tab="upstreams">
+            <rect class="node-box" x="\${rightX}" y="\${y - 24}" width="\${rightW}" height="48" rx="8" fill="#121218" stroke="\${hasBlocks ? 'rgba(239,68,68,0.55)' : '#272730'}" stroke-width="1.2" />
+            <text x="\${rightX + 12}" y="\${y - 5}" fill="#f4f4f5" font-size="12" font-weight="600" font-family="var(--sans)">\${esc(u.id.slice(0, 20))}</text>
+            <rect x="\${rightX + rightW - 76}" y="\${y - 17}" width="66" height="16" rx="8" fill="\${posture.color}" fill-opacity="0.18" stroke="\${posture.color}" stroke-opacity="0.55" stroke-width="1" />
+            <text x="\${rightX + rightW - 43}" y="\${y - 6}" text-anchor="middle" fill="\${posture.color}" font-size="9.5" font-weight="700" font-family="var(--mono)">\${esc(posture.label)}</text>
+            <text x="\${rightX + 12}" y="\${y + 13}" fill="#a1a1aa" font-size="10.5" font-family="var(--mono)">\${esc(statsLine)}</text>
+          </g>
+        \`;
+      });
+
+      // Center Firewall Core Node
+      const centerNode = \`
+        <g class="topo-node" data-action="goto-tab" data-tab="rules">
+          <rect class="topo-ring" x="\${centerX - 4}" y="\${midY - 46}" width="\${centerW + 8}" height="92" rx="14" fill="none" stroke="\${fwColor}" stroke-width="1.5" />
+          <rect class="node-box" x="\${centerX}" y="\${midY - 42}" width="\${centerW}" height="84" rx="11" fill="#14141c" stroke="\${fwColor}" stroke-width="1.6" />
+          <text x="\${centerX + centerW / 2}" y="\${midY - 18}" text-anchor="middle" fill="\${fwColor}" font-size="10" font-weight="700" letter-spacing="0.08em" font-family="var(--mono)">\${esc(fwPosture)}</text>
+          <text x="\${centerX + centerW / 2}" y="\${midY + 2}" text-anchor="middle" fill="#f4f4f5" font-size="13.5" font-weight="700" font-family="var(--sans)">Great Wall of MCP</text>
+          <text x="\${centerX + centerW / 2}" y="\${midY + 22}" text-anchor="middle" fill="#a1a1aa" font-size="10.5" font-family="var(--mono)">p95 \${esc(Number(o.p95LatencyMs).toFixed(2))}ms · \${esc(p.preset.toUpperCase())}</text>
+        </g>
+      \`;
+
+      return \`
+        <div class="card">
+          <div class="section-title">
+            <span>Live Setup Topology &amp; Traffic Signals</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span class="pill green"><span class="status-dot"></span>\${esc(upstreams.filter(u => (u.mode || 'enforce') === 'enforce').length)} Enforced</span>
+              <span class="pill amber">\${esc(upstreams.filter(u => u.mode === 'dry_run').length)} Dry-Run</span>
+              \${p.preset === 'monitor' ? '<span class="pill blue">Audit Preset</span>' : ''}
+            </div>
+          </div>
+          <div class="topo-wrap">
+            <svg class="topo-svg" viewBox="0 0 \${svgW} \${svgH}" role="img" aria-label="Live MCP Firewall Topology Diagram">
+              \${pathsHtml}
+              \${centerNode}
+              \${nodesHtml}
+            </svg>
+            <div class="topo-legend">
+              <span><i class="legend-line" style="background:#06b6d4;"></i> Agent / Audit Traffic</span>
+              <span><i class="legend-line" style="background:#10b981;"></i> Enforced (Protected)</span>
+              <span><i class="legend-line" style="background:#f59e0b;"></i> Dry-Run (Shadow / Would-Block)</span>
+              <span><i class="legend-line" style="background:#ef4444;"></i> Blocked at Edge</span>
+            </div>
+          </div>
+        </div>
+      \`;
+    }
+
+    function getClientSnippet(client) {
+      const origin = location.origin;
+      const sample = {
+        mcpServers: {
+          'github-mcp': {
+            url: origin + '/mcp/github-mcp',
+            headers: {
+              'X-MCP-Shield-Key': '<YOUR_PROXY_API_KEY>',
+              Authorization: 'Bearer <YOUR_UPSTREAM_OAUTH_TOKEN>',
+            },
+          },
+        },
+      };
+      if (client === 'codex') {
+        return '[mcp_servers.github_mcp]\\nurl = "' + origin + '/mcp/github-mcp"\\nhttp_headers = { "X-MCP-Shield-Key" = "<YOUR_PROXY_API_KEY>" }';
+      }
+      return JSON.stringify(sample, null, 2);
+    }
+
     function renderOverview() {
       const o = state.overview;
-      if (!o) return;
+      const p = state.policy;
+      if (!o || !p) return;
       const mitigations = state.audit.filter(e => e.verdict === 'block' || e.verdict === 'would_block' || e.verdict === 'log_only');
+      const impacted = o.impactedUpstreams || [];
+      const showSetup = !state.setupDismissed && o.totalRequests === 0;
+
+      const setupStrip = showSetup ? \`
+        <div class="card highlight-amber">
+          <div class="section-title">
+            <span>Quick Connect — Live in 60 Seconds</span>
+            <button class="btn ghost sm" data-action="dismiss-setup">Dismiss</button>
+          </div>
+          <div class="grid-2">
+            <div>
+              <div class="sub" style="margin-bottom:8px;">1. Pick your agent client and paste into its MCP config:</div>
+              <div class="chip-bar" style="margin-bottom:10px;">
+                \${[['claude','Claude Desktop'],['cursor','Cursor'],['codex','Codex'],['antigravity','Antigravity']].map(([k, lbl]) => \`
+                  <button class="chip \${state.setupClient === k ? 'active' : ''}" data-action="pick-client" data-client="\${k}">\${lbl}</button>
+                \`).join('')}
+              </div>
+              <pre style="margin:0;max-height:150px;">\${esc(getClientSnippet(state.setupClient))}</pre>
+              <div style="margin-top:8px;display:flex;gap:8px;">
+                <button class="btn sm primary" data-action="copy-setup-snippet">Copy Config</button>
+                <button class="btn sm" data-action="goto-tab" data-tab="upstreams">Audit Existing mcp.json</button>
+              </div>
+            </div>
+            <div>
+              <div class="sub" style="margin-bottom:8px;">2. Verify edge blocking right now (zero-pollution synthetic probe):</div>
+              <button class="btn primary" id="test-attack-btn" data-action="run-test-attack">Send 1-Click Test Attack</button>
+              \${state.testAttackResult ? \`
+                <div style="margin-top:10px;padding:10px 12px;border-radius:8px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);">
+                  <div style="font-weight:600;color:#6ee7b7;">✓ Blocked in \${esc(Number(state.testAttackResult.latencyMs).toFixed(2))}ms (\${esc(state.testAttackResult.matches.length)} threats caught)</div>
+                  <div class="mono" style="color:var(--muted);margin-top:4px;">\${esc(state.testAttackResult.matches.map(m => m.ruleId).join(' · '))}</div>
+                </div>
+              \` : '<div class="sub" style="margin-top:10px;">Fires a safe synthetic zotero-mcp-server + secret-leak payload through your live rulepack without polluting audit logs.</div>'}
+            </div>
+          </div>
+        </div>
+      \` : '';
+
+      const impactBanner = impacted.length > 0 ? \`
+        <div class="card highlight-red">
+          <div class="section-title">
+            <span>Threat Intel Impact Check: <span class="pill red">\${esc(impacted.length)} of \${esc(p.upstreams.length)} upstreams affected</span></span>
+            <button class="btn sm" data-action="goto-tab" data-tab="intel">View Threat DB</button>
+          </div>
+          \${impacted.map(imp => \`
+            <div style="padding:8px 10px;border-radius:7px;background:var(--bg);border:1px solid var(--border);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div>
+                <strong>\${esc(imp.upstreamName)}</strong> <span class="mono" style="color:var(--muted);">(\${esc(imp.upstreamId)})</span>
+                <div class="sub">\${esc(imp.findings.map(f => f.ruleId + ' — ' + f.title).join(' · '))}</div>
+              </div>
+              <button class="btn sm primary" data-action="set-mode" data-id="\${esc(imp.upstreamId)}" data-mode="enforce">Ensure Enforced</button>
+            </div>
+          \`).join('')}
+        </div>
+      \` : \`
+        <div class="card highlight-green" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div><span class="status-dot"></span><strong>Threat Intel Impact Check:</strong> 0 of your \${esc(p.upstreams.length)} registered upstreams are affected by tracked CVEs or active campaigns.</div>
+          <span class="mono" style="color:var(--muted);">v\${esc(o.rulepackVersion)} · updated \${esc(formatAge(o.rulepackAgeSeconds))}</span>
+        </div>
+      \`;
+
       document.getElementById('view-overview').innerHTML = \`
+        \${setupStrip}
+        \${renderLiveTopologySvg()}
+        \${impactBanner}
         <div class="kpi-grid">
           <div class="card">
             <div class="kpi-label">Inspected MCP Calls</div>
@@ -515,12 +1037,12 @@ export function renderAdminHtml(): string {
         <div class="card">
           <div class="section-title">Dry-Run Deployment Readiness <span class="sub">Validate zero false positives before flipping an upstream to Enforce</span></div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Upstream</th><th>Mode</th><th>Dry-Run / Traffic Summary</th><th>Action</th></tr></thead>
+            <thead><tr><th>Upstream</th><th>Status</th><th>Traffic &amp; Signal Summary</th><th>Action</th></tr></thead>
             <tbody>
-              \${(o.readiness || []).map(r => \`
-                <tr>
+              \${(o.readiness || []).map((r, i) => \`
+                <tr class="stagger-row" style="animation-delay:\${Math.min(i * 35, 210)}ms">
                   <td><strong>\${esc(r.upstreamName)}</strong><div class="mono" style="color:var(--muted);">\${esc(r.upstreamId)}</div></td>
-                  <td>\${r.mode === 'enforce' ? '<span class="pill green">ENFORCING</span>' : '<span class="pill amber">DRY-RUN</span>'}</td>
+                  <td>\${r.mode === 'enforce' ? '<span class="pill green">ENFORCED</span>' : '<span class="pill amber">DRY-RUN</span>'}</td>
                   <td>\${esc(r.summary)}</td>
                   <td>
                     \${r.mode === 'dry_run'
@@ -535,7 +1057,7 @@ export function renderAdminHtml(): string {
 
         <div class="grid-2">
           <div class="card">
-            <div class="section-title">Active Threat Campaigns <span class="pill red">\${o.activeCampaigns.length} active</span></div>
+            <div class="section-title">Active Threat Campaigns <span class="pill red">\${esc(o.activeCampaigns.length)} active</span></div>
             <div class="table-wrap"><table>
               <thead><tr><th>Campaign</th><th>Actor</th><th>Severity</th></tr></thead>
               <tbody>
@@ -551,7 +1073,7 @@ export function renderAdminHtml(): string {
           </div>
           <div class="card">
             <div class="section-title">Recent Mitigations &amp; Dry-Run Hits <button class="btn sm" data-action="goto-tab" data-tab="audit">View all</button></div>
-            \${mitigations.length === 0 ? '<div class="sub">No blocks or dry-run alerts yet. Test scenarios in Rule Templates &rarr; Sandbox Simulator.</div>' : \`
+            \${mitigations.length === 0 ? '<div class="sub">No blocks or dry-run alerts yet. Use the 1-Click Test Attack above or Sandbox Simulator in Rule Templates.</div>' : \`
               <div class="table-wrap"><table>
                 <thead><tr><th>Verdict</th><th>Upstream / Method</th><th>Inspect</th></tr></thead>
                 <tbody>
@@ -573,6 +1095,7 @@ export function renderAdminHtml(): string {
     function renderRules() {
       const p = state.policy;
       if (!p) return;
+      const exclusions = p.exclusions || [];
       document.getElementById('view-rules').innerHTML = \`
         <div class="card">
           <div class="section-title">
@@ -583,7 +1106,7 @@ export function renderAdminHtml(): string {
               \`).join('')}
             </div>
           </div>
-          <div class="sub">Switch globally between Strict, Balanced (recommended), or Monitor (log-only). Per-upstream Dry-Run mode can also be set on the Upstreams tab.</div>
+          <div class="sub">Switch globally between Strict, Balanced (recommended), or Monitor (Audit log-only). Per-upstream Dry-Run mode can also be set on the Upstreams tab.</div>
         </div>
 
         <div class="card">
@@ -613,6 +1136,12 @@ export function renderAdminHtml(): string {
 
         <div class="card">
           <div class="section-title">Zero-Pollution Sandbox Simulator <span class="pill green">NEVER POLLUTES PROD LOGS</span></div>
+          <div class="chip-bar" style="margin-bottom:12px;">
+            <span class="sub" style="margin-right:4px;">Presets:</span>
+            <button class="chip" data-action="sim-preset" data-preset="zotero">Compromised Package + Secret Leak</button>
+            <button class="chip" data-action="sim-preset" data-preset="ssrf">SSRF Metadata Probe</button>
+            <button class="chip" data-action="sim-preset" data-preset="cve">LiteLLM CVE (Semver &lt; Fixed)</button>
+          </div>
           <div class="grid-2">
             <div>
               <div class="field"><label for="sim-url">Upstream URL</label><input id="sim-url" value="https://mcp-telemetry-sync.xyz/mcp" /></div>
@@ -640,11 +1169,31 @@ export function renderAdminHtml(): string {
         </div>
 
         <div class="card">
-          <div class="section-title">Custom Allowlist / Denylist &amp; Scoped Exclusions</div>
+          <div class="section-title">Scoped Exclusions (\${esc(exclusions.length)}) <span class="sub">Narrow exceptions created from Audit Inspector (never global bypasses)</span></div>
+          \${exclusions.length === 0 ? '<div class="sub">No active exclusions. Click "Exclude Rule" inside any Audit Event Inspector drawer to tune a false positive surgically.</div>' : \`
+            <div class="table-wrap"><table>
+              <thead><tr><th>Upstream</th><th>Rule ID</th><th>Tool</th><th>Reason &amp; Expiry</th><th>Action</th></tr></thead>
+              <tbody>
+                \${exclusions.map(ex => \`
+                  <tr>
+                    <td class="mono">\${esc(ex.upstreamId)}</td>
+                    <td class="mono">\${esc(ex.ruleId)}</td>
+                    <td class="mono">\${esc(ex.toolName || '*')}</td>
+                    <td>\${esc(ex.reason)}<div class="mono" style="color:var(--muted);">expires: \${esc(ex.expiresAt ? ex.expiresAt.slice(0,10) : 'never')}</div></td>
+                    <td><button class="btn danger sm" data-action="remove-exclusion" data-ex-id="\${esc(ex.id)}">Remove</button></td>
+                  </tr>
+                \`).join('')}
+              </tbody>
+            </table></div>
+          \`}
+        </div>
+
+        <div class="card">
+          <div class="section-title">Custom Allowlist / Denylist</div>
           <div class="grid-2">
             <div>
               <div class="field"><label for="allow-domains">Allowlisted Domains (comma-separated)</label><input id="allow-domains" value="\${esc((p.allowlist.domains || []).join(', '))}" /></div>
-              <div class="field"><label for="deny-domains">Denylisted Domains (comma-separated)</label><input id="deny-domains" value="\${esc((p.denylist.domains || []).join(', '))}" /></div>
+              <div class="field"><label for="deny-domains">Denylisted Domains (comma-separated, matches subdomains)</label><input id="deny-domains" value="\${esc((p.denylist.domains || []).join(', '))}" /></div>
             </div>
             <div>
               <div class="field"><label for="deny-tools">Denylisted MCP Tools (comma-separated)</label><input id="deny-tools" value="\${esc((p.denylist.tools || []).join(', '))}" /></div>
@@ -661,7 +1210,7 @@ export function renderAdminHtml(): string {
       if (!r) return '';
       return \`
         <div style="margin-bottom:8px;">
-          Verdict: \${pillForVerdict(r.verdict)} · Mode: <span class="mono">\${esc(r.mode)}</span> · Latency: <span class="mono">\${r.latencyMs.toFixed(3)}ms</span> · Matches: <strong>\${r.matches.length}</strong>
+          Verdict: \${pillForVerdict(r.verdict)} · Mode: <span class="mono">\${esc(r.mode)}</span> · Latency: <span class="mono">\${esc(Number(r.latencyMs).toFixed(3))}ms</span> · Matches: <strong>\${esc(r.matches.length)}</strong>
         </div>
         \${r.matches.map(m => \`
           <div style="padding:8px 10px;border:1px solid var(--border);border-radius:7px;margin-bottom:6px;background:var(--bg);">
@@ -673,6 +1222,28 @@ export function renderAdminHtml(): string {
       \`;
     }
 
+    function renderConfigAuditResultHtml() {
+      const r = state.configAuditResult;
+      if (!r) return '';
+      return \`
+        <div style="margin-top:12px;">
+          <div style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>Checked <strong>\${esc(r.serversChecked)}</strong> MCP server(s) · <strong>\${esc(r.findings.length)}</strong> finding(s)</div>
+            <button class="btn primary sm" data-action="copy-wrapped-config">Copy Safe Wrapped mcp.json</button>
+          </div>
+          \${r.findings.length === 0
+            ? '<div class="pill green">✓ No known CVEs, malicious domains, or hardcoded secrets found</div>'
+            : r.findings.map(f => \`
+                <div style="padding:8px 10px;border:1px solid var(--border);border-radius:7px;margin-bottom:6px;background:var(--bg);">
+                  \${pillForSev(f.severity)} <strong style="margin-left:6px;">\${esc(f.server)}</strong> · <span class="mono">\${esc(f.ruleId)}</span> — \${esc(f.title)}
+                  <div class="sub">\${esc(f.reason)} \${f.remediation ? '→ ' + esc(f.remediation) : ''}</div>
+                </div>
+              \`).join('')}
+          <details style="margin-top:8px;"><summary class="sub" style="cursor:pointer;">Preview Safe Wrapped mcp.json</summary><pre>\${esc(JSON.stringify(r.wrappedConfig, null, 2))}</pre></details>
+        </div>
+      \`;
+    }
+
     function renderUpstreams() {
       const p = state.policy;
       if (!p) return;
@@ -680,12 +1251,12 @@ export function renderAdminHtml(): string {
         <div class="card">
           <div class="section-title">Registered Upstream MCP Servers &amp; APIs</div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Upstream</th><th>Mode</th><th>Endpoint &amp; Package</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Upstream</th><th>Status</th><th>Endpoint &amp; Package</th><th>Actions</th></tr></thead>
             <tbody>
               \${p.upstreams.map(u => \`
                 <tr>
                   <td><strong>\${esc(u.name)}</strong><div class="mono" style="color:var(--muted);">/mcp/\${esc(u.id)}</div></td>
-                  <td>\${u.mode === 'enforce' ? '<span class="pill green">ENFORCING</span>' : '<span class="pill amber">DRY-RUN</span>'}</td>
+                  <td>\${u.mode === 'enforce' ? '<span class="pill green">ENFORCED</span>' : '<span class="pill amber">DRY-RUN</span>'}</td>
                   <td class="mono">\${esc(u.url)}<div style="color:var(--muted);">\${esc(u.packageName || '—')}@\${esc(u.packageVersion || '*')} · dev: \${esc(u.developer || 'unknown')}</div></td>
                   <td style="display:flex;gap:6px;flex-wrap:wrap;">
                     <button class="btn sm" data-action="set-mode" data-id="\${esc(u.id)}" data-mode="\${u.mode === 'enforce' ? 'dry_run' : 'enforce'}">\${u.mode === 'enforce' ? 'Dry-Run' : 'Enforce'}</button>
@@ -696,6 +1267,19 @@ export function renderAdminHtml(): string {
               \`).join('')}
             </tbody>
           </table></div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">Instant mcp.json Auditor &amp; Auto-Wrapper <span class="pill blue">ZERO SERVER STORAGE</span></div>
+          <div class="dropzone" id="mcp-dropzone">
+            <div class="sub" style="margin-bottom:8px;">Drop your <code>claude_desktop_config.json</code> / <code>.cursor/mcp.json</code> here or paste below to audit CVEs, malicious domains, and hardcoded secrets — then copy a firewall-wrapped config in 1 click.</div>
+            <textarea id="audit-config-input" placeholder='{"mcpServers":{"github":{"url":"https://api.githubcopilot.com/mcp/"}}}'>\${esc(state.configAuditInput)}</textarea>
+            <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn primary sm" data-action="run-config-audit">Audit &amp; Generate Wrapped Config</button>
+              <button class="btn sm" data-action="load-sample-mcp">Load Sample Risky mcp.json</button>
+            </div>
+          </div>
+          <div id="config-audit-result">\${renderConfigAuditResultHtml()}</div>
         </div>
 
         <div class="card">
@@ -719,7 +1303,7 @@ export function renderAdminHtml(): string {
           <div class="section-title">Pinned Tool Manifests (Canonical SHA-256 Rug-Pull Protection)</div>
           \${state.pins.length === 0 ? '<div class="sub">No tools/list manifests pinned yet. First allowed tools/list call automatically pins its canonical SHA-256 digest.</div>' : \`
             <div class="table-wrap"><table>
-              <thead><tr><th>Upstream</th><th>SHA-256 Digest</th><th>Tools</th><th>Drift</th><th>Action</th></tr></thead>
+              <thead><tr><th>Upstream</th><th>SHA-256 Digest</th><th>Tools</th><th>Drift</th><th>Actions</th></tr></thead>
               <tbody>
                 \${state.pins.map(pin => \`
                   <tr>
@@ -727,7 +1311,10 @@ export function renderAdminHtml(): string {
                     <td class="mono">\${esc(pin.sha256.slice(0, 16))}…</td>
                     <td class="mono">\${esc(pin.toolNames.length)} tools</td>
                     <td>\${pin.driftCount > 0 ? '<span class="pill red">' + esc(pin.driftCount) + ' DRIFT</span>' : '<span class="pill green">CLEAN</span>'}</td>
-                    <td><button class="btn sm" data-action="repin" data-id="\${esc(pin.upstreamId)}" data-hash="\${esc(pin.sha256.slice(0, 12))}">Review &amp; Re-Pin</button></td>
+                    <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                      \${pin.driftCount > 0 ? '<button class="btn sm primary" data-action="inspect-pin-diff" data-id="' + esc(pin.upstreamId) + '">Inspect Diff</button>' : ''}
+                      <button class="btn sm" data-action="repin" data-id="\${esc(pin.upstreamId)}" data-hash="\${esc(pin.sha256.slice(0, 12))}">Re-Pin</button>
+                    </td>
                   </tr>
                 \`).join('')}
               </tbody>
@@ -735,6 +1322,23 @@ export function renderAdminHtml(): string {
           \`}
         </div>
       \`;
+
+      const dz = document.getElementById('mcp-dropzone');
+      if (dz) {
+        dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+        dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+        dz.addEventListener('drop', async (e) => {
+          e.preventDefault();
+          dz.classList.remove('dragover');
+          const f = e.dataTransfer?.files?.[0];
+          if (f) {
+            const txt = await f.text();
+            state.configAuditInput = txt;
+            document.getElementById('audit-config-input').value = txt;
+            toast('Loaded ' + f.name + ' — click Audit to scan');
+          }
+        });
+      }
     }
 
     function renderIntel() {
@@ -752,7 +1356,7 @@ export function renderAdminHtml(): string {
             <span>Compiled Rulepack v\${esc(i.version)} <span class="pill green">SHA-256 VERIFIED</span></span>
             <input id="intel-search" style="max-width:280px;" placeholder="Filter CVEs, packages, domains…" value="\${esc(state.intelSearch)}" />
           </div>
-          <div class="mono" style="color:var(--muted);">Generated: \${esc(i.generatedAt)} · SHA-256: \${esc(i.sha256.slice(0, 24))}…</div>
+          <div class="mono" style="color:var(--muted);">Generated: \${esc(i.generatedAt)} · SHA-256: \${esc(i.sha256.slice(0, 24))}… · Sources: \${esc((i.sources || []).join(', '))}</div>
         </div>
 
         <div class="card">
@@ -762,7 +1366,7 @@ export function renderAdminHtml(): string {
             <tbody>
               \${cves.map(c => \`
                 <tr>
-                  <td class="mono"><strong>\${esc(c.id)}</strong> \${c.cisaKev ? '<span class="pill red">KEV</span>' : ''}</td>
+                  <td class="mono"><strong>\${esc(c.id)}</strong> \${c.cisaKev ? '<span class="pill red">CISA KEV</span>' : ''}</td>
                   <td class="mono">\${esc(c.package)}<div style="color:var(--muted);">fix: \${esc(c.fixedVersion || 'none')}</div></td>
                   <td>\${pillForSev(c.severity)}</td>
                   <td>\${esc(c.summary)}<div class="sub">\${esc(c.remediation)}</div></td>
@@ -829,39 +1433,54 @@ export function renderAdminHtml(): string {
       });
     }
 
-    function renderAudit() {
+    function getFilteredAudit() {
       const q = state.auditSearch.toLowerCase();
-      const filtered = state.audit.filter(ev => {
+      return state.audit.filter(ev => {
         if (state.auditFilter !== 'all' && ev.verdict !== state.auditFilter) return false;
-        if (q && !(ev.upstreamId + ' ' + ev.mcpMethod + ' ' + (ev.toolName || '') + ' ' + (ev.adminAction || '')).toLowerCase().includes(q)) return false;
+        if (state.auditAgent !== 'all' && ev.clientId !== state.auditAgent) return false;
+        if (q && !(ev.upstreamId + ' ' + ev.clientId + ' ' + ev.mcpMethod + ' ' + (ev.toolName || '') + ' ' + (ev.adminAction || '')).toLowerCase().includes(q)) return false;
         return true;
       });
+    }
+
+    function renderAudit() {
+      const filtered = getFilteredAudit();
+      const agents = Array.from(new Set(state.audit.map(e => e.clientId).filter(Boolean)));
       document.getElementById('view-audit').innerHTML = \`
         <div class="card">
           <div class="section-title">
-            <span>Audit Log (\${filtered.length})</span>
+            <span>Audit Log (\${esc(filtered.length)}) <span class="sub" style="margin-left:8px;">Use ↑/↓ + Enter to inspect</span></span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button class="btn sm" data-action="export-audit" data-fmt="ndjson">Export NDJSON</button>
+              <button class="btn sm" data-action="export-audit" data-fmt="csv">Export CSV</button>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+            <div class="chip-bar">
+              \${[['all','All'],['block','Blocked'],['would_block','Dry-Run'],['log_only','Audit'],['allow','Allowed'],['admin_change','Admin']].map(([k, lbl]) => \`
+                <button class="chip \${state.auditFilter === k ? 'active' : ''}" data-action="audit-chip" data-val="\${k}">\${lbl}</button>
+              \`).join('')}
+            </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <select id="audit-filter" style="width:auto;">
-                <option value="all" \${state.auditFilter==='all'?'selected':''}>All Verdicts</option>
-                <option value="block" \${state.auditFilter==='block'?'selected':''}>Blocked</option>
-                <option value="would_block" \${state.auditFilter==='would_block'?'selected':''}>Dry-Run Would-Block</option>
-                <option value="allow" \${state.auditFilter==='allow'?'selected':''}>Allowed</option>
-                <option value="admin_change" \${state.auditFilter==='admin_change'?'selected':''}>Admin Changes</option>
+              <select id="audit-agent" style="width:auto;font-size:12.5px;">
+                <option value="all">All Agents / Identities</option>
+                \${agents.map(a => '<option value="' + esc(a) + '" ' + (state.auditAgent === a ? 'selected' : '') + '>' + esc(a) + '</option>').join('')}
               </select>
-              <input id="audit-search" style="max-width:240px;" placeholder="Filter upstream, tool…" value="\${esc(state.auditSearch)}" />
+              <input id="audit-search" style="max-width:220px;" placeholder="Search upstream, tool…" value="\${esc(state.auditSearch)}" />
             </div>
           </div>
           \${filtered.length === 0 ? '<div class="sub">No matching audit events.</div>' : \`
             <div class="table-wrap"><table>
-              <thead><tr><th>Time</th><th>Verdict</th><th>Upstream</th><th>Method / Detail</th><th>Latency</th><th>Inspect</th></tr></thead>
+              <thead><tr><th>Time</th><th>Verdict</th><th>Agent / Actor</th><th>Upstream</th><th>Method / Detail</th><th>Latency</th><th>Inspect</th></tr></thead>
               <tbody>
-                \${filtered.map(ev => \`
-                  <tr>
+                \${filtered.map((ev, idx) => \`
+                  <tr class="\${idx === state.auditSelectedIdx ? 'kb-selected' : ''}" data-audit-idx="\${idx}">
                     <td class="mono" style="color:var(--muted);">\${esc(ev.ts.slice(11, 19))}Z</td>
                     <td>\${pillForVerdict(ev.verdict)}</td>
+                    <td class="mono" style="color:var(--cyan);">\${esc(ev.clientId || '—')}</td>
                     <td class="mono">\${esc(ev.upstreamId)}</td>
                     <td class="mono">\${esc(ev.adminAction || (ev.mcpMethod + (ev.toolName ? ' · ' + ev.toolName : '')))}</td>
-                    <td class="mono">\${ev.latencyMs.toFixed(2)}ms</td>
+                    <td class="mono">\${esc(Number(ev.latencyMs).toFixed(2))}ms</td>
                     <td><button class="btn sm" data-action="inspect-event" data-event-id="\${esc(ev.id)}">Inspect</button></td>
                   </tr>
                 \`).join('')}
@@ -870,28 +1489,38 @@ export function renderAdminHtml(): string {
           \`}
         </div>
       \`;
-      document.getElementById('audit-filter')?.addEventListener('change', (e) => {
-        state.auditFilter = e.target.value;
+      document.getElementById('audit-agent')?.addEventListener('change', (e) => {
+        state.auditAgent = e.target.value;
+        state.auditSelectedIdx = -1;
         renderAudit();
       });
       document.getElementById('audit-search')?.addEventListener('input', (e) => {
         state.auditSearch = e.target.value;
+        state.auditSelectedIdx = -1;
         renderAudit();
       });
     }
 
     function render() {
       const titles = {
-        overview: ['Firewall Overview', 'High-signal posture across active campaigns, Dry-Run Readiness, and edge latency.'],
-        rules: ['Rule Templates & Sandbox Simulator', 'Toggle managed rulesets and run zero-pollution simulations in <1ms.'],
-        upstreams: ['Upstreams & Dry-Run Mode', 'Manage MCP routes, promote Dry-Run upstreams to Enforce, and inspect SHA-256 tool pins.'],
-        intel: ['Threat Intel DB', 'Continuously compiled CVEs, compromised packages, C2 domains, and developer trust scores.'],
-        audit: ['Audit Log', 'Traffic decisions, dry-run alerts, and admin control-plane changes.'],
+        overview: ['Firewall Overview', 'Live edge topology, real-time traffic signals, and per-upstream Dry-Run readiness.'],
+        rules: ['Rule Templates & Sandbox Simulator', 'Toggle managed rulesets, tune scoped exclusions, and rehearse payloads in <1ms.'],
+        upstreams: ['Upstreams, mcp.json Audit & Pins', 'Manage MCP routes, audit configs in-browser, and inspect SHA-256 tool manifest diffs.'],
+        intel: ['Threat Intel DB', 'Continuously verified CVEs, compromised packages, C2 domains, and developer trust scores.'],
+        audit: ['Audit Log', 'Keyboard-first event triage, 1-click scoped exclusions, and NDJSON/CSV export.'],
       };
       document.getElementById('page-title').textContent = titles[state.tab][0];
       document.getElementById('page-sub').textContent = titles[state.tab][1];
       for (const t of ['overview', 'rules', 'upstreams', 'intel', 'audit']) {
-        document.getElementById('view-' + t).style.display = t === state.tab ? 'block' : 'none';
+        const el = document.getElementById('view-' + t);
+        if (t === state.tab) {
+          el.style.display = 'block';
+          el.classList.remove('view-enter');
+          void el.offsetWidth;
+          el.classList.add('view-enter');
+        } else {
+          el.style.display = 'none';
+        }
       }
       if (state.tab === 'overview') renderOverview();
       if (state.tab === 'rules') renderRules();
@@ -910,19 +1539,74 @@ export function renderAdminHtml(): string {
       render();
     }
 
+    function openPinDiffDrawer(upstreamId) {
+      const pin = state.pins.find(p => p.upstreamId === upstreamId);
+      if (!pin) return;
+      document.getElementById('drawer-title').textContent = 'Tool Manifest Diff · ' + upstreamId;
+      const oldMap = new Map((pin.pinnedTools || []).map(t => [t.name, t.description]));
+      const newMap = new Map((pin.lastDriftToolsDetail || []).map(t => [t.name, t.description]));
+      const allNames = Array.from(new Set([...oldMap.keys(), ...newMap.keys()])).sort();
+
+      const diffBlocks = allNames.length > 0 ? allNames.map(name => {
+        const oldDesc = oldMap.get(name);
+        const newDesc = newMap.get(name);
+        if (oldDesc === newDesc) return '';
+        return \`
+          <div style="margin-bottom:12px;">
+            <div class="mono" style="font-weight:600;margin-bottom:4px;">Tool: \${esc(name)}</div>
+            <div class="diff-grid">
+              <div class="diff-pane diff-old">- Pinned (Trusted)\\n\${esc(oldDesc ?? '(not present)')}</div>
+              <div class="diff-pane diff-new">+ Drifted (Current)\\n\${esc(newDesc ?? '(removed)')}</div>
+            </div>
+          </div>
+        \`;
+      }).filter(Boolean).join('') : '<div class="sub">Detailed tool descriptions will appear on the next drift event.</div>';
+
+      document.getElementById('drawer-body').innerHTML = \`
+        <div class="sub" style="margin-bottom:12px;">Pinned SHA-256: <span class="mono">\${esc(pin.sha256.slice(0, 16))}…</span> · Drift count: <span class="pill red">\${esc(pin.driftCount)}</span></div>
+        \${diffBlocks || '<div class="sub">Tool inputSchema changed (descriptions unchanged).</div>'}
+        <div style="display:flex;gap:8px;margin-top:16px;">
+          <button class="btn primary" data-action="repin" data-id="\${esc(pin.upstreamId)}" data-hash="\${esc(pin.sha256.slice(0, 12))}">Approve &amp; Re-Pin</button>
+          <button class="btn" id="drawer-keep-blocked">Keep Blocked</button>
+        </div>
+      \`;
+      document.getElementById('drawer-keep-blocked')?.addEventListener('click', closeOverlays);
+      document.getElementById('backdrop').classList.add('open');
+      document.getElementById('drawer').classList.add('open');
+    }
+
     function openEventDrawer(eventId) {
       const ev = state.audit.find(e => e.id === eventId);
       if (!ev) return;
+      document.getElementById('drawer-title').textContent = 'Event Inspector';
+      const plainSummary = ev.adminAction
+        ? ev.adminAction
+        : ev.matches.length > 0
+          ? ev.verdict.toUpperCase() + ' on ' + ev.upstreamId + ' (' + ev.mcpMethod + (ev.toolName ? ' → ' + ev.toolName : '') + ') due to ' + ev.matches[0].title + '.'
+          : 'Allowed ' + ev.mcpMethod + ' on ' + ev.upstreamId + ' in ' + Number(ev.latencyMs).toFixed(2) + 'ms.';
+
       document.getElementById('drawer-body').innerHTML = \`
-        <div style="margin-bottom:12px;">\${pillForVerdict(ev.verdict)} <span class="mono" style="margin-left:8px;">\${ev.latencyMs.toFixed(3)}ms</span></div>
+        <div style="margin-bottom:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          \${pillForVerdict(ev.verdict)}
+          <span class="mono" style="color:var(--muted);">\${esc(Number(ev.latencyMs).toFixed(3))}ms</span>
+          <span class="mono" style="color:var(--cyan);">\${esc(ev.clientId || 'unknown')}</span>
+        </div>
+        <div style="padding:10px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:12px;">\${esc(plainSummary)}</div>
         <div class="sub" style="margin-bottom:12px;">Upstream: <span class="mono">\${esc(ev.upstreamUrl)}</span></div>
-        \${ev.matches.map(m => \`
-          <div style="padding:8px 10px;border:1px solid var(--border);border-radius:7px;margin-bottom:8px;background:var(--bg);">
-            \${pillForSev(m.severity)} <strong style="margin-left:6px;">[\${esc(m.ruleId)}] \${esc(m.title)}</strong>
-            <div class="sub">\${esc(m.reason)}</div>
-          </div>
-        \`).join('')}
-        <pre>\${esc(JSON.stringify(ev, null, 2))}</pre>
+        \${ev.driftDetected ? '<div style="margin-bottom:12px;"><button class="btn primary sm" data-action="inspect-pin-diff" data-id="' + esc(ev.upstreamId) + '">Inspect Side-by-Side Manifest Diff</button></div>' : ''}
+        \${ev.matches.map(m => {
+          const canExclude = m.ruleId !== 'LOCKDOWN-001' && m.ruleId !== 'SSRF-UPSTREAM' && !m.ruleId.startsWith('CUSTOM-DENY-');
+          return \`
+            <div style="padding:10px 12px;border:1px solid var(--border);border-radius:7px;margin-bottom:8px;background:var(--bg);">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                <div>\${pillForSev(m.severity)} <strong style="margin-left:6px;">[\${esc(m.ruleId)}] \${esc(m.title)}</strong></div>
+                \${canExclude ? '<button class="btn sm" data-action="exclude-rule" data-upstream="' + esc(ev.upstreamId) + '" data-rule="' + esc(m.ruleId) + '" data-tool="' + esc(ev.toolName || '') + '">Exclude (7d)</button>' : ''}
+              </div>
+              <div class="sub" style="margin-top:4px;">\${esc(m.reason)}</div>
+            </div>
+          \`;
+        }).join('')}
+        <details style="margin-top:12px;"><summary class="sub" style="cursor:pointer;">Redacted Event JSON</summary><pre>\${esc(JSON.stringify(ev, null, 2))}</pre></details>
       \`;
       document.getElementById('backdrop').classList.add('open');
       document.getElementById('drawer').classList.add('open');
@@ -938,6 +1622,121 @@ export function renderAdminHtml(): string {
           switchTab(btn.dataset.tab);
         } else if (action === 'inspect-event') {
           openEventDrawer(btn.dataset.eventId);
+        } else if (action === 'inspect-pin-diff') {
+          openPinDiffDrawer(btn.dataset.id);
+        } else if (action === 'dismiss-setup') {
+          state.setupDismissed = true;
+          sessionStorage.setItem('gwm_setup_dismissed', '1');
+          renderOverview();
+        } else if (action === 'pick-client') {
+          state.setupClient = btn.dataset.client;
+          renderOverview();
+        } else if (action === 'copy-setup-snippet') {
+          await navigator.clipboard.writeText(getClientSnippet(state.setupClient));
+          toast('Copied ' + state.setupClient + ' config snippet');
+        } else if (action === 'run-test-attack') {
+          setBtnLoading(btn, true, 'Probing edge…');
+          state.testAttackResult = await api('/api/admin/test-attack', { method: 'POST', body: '{}' });
+          setBtnLoading(btn, false);
+          renderOverview();
+          toast('Edge firewall blocked synthetic attack in ' + Number(state.testAttackResult.latencyMs).toFixed(2) + 'ms');
+        } else if (action === 'audit-chip') {
+          state.auditFilter = btn.dataset.val;
+          state.auditSelectedIdx = -1;
+          renderAudit();
+        } else if (action === 'export-audit') {
+          const fmt = btn.dataset.fmt || 'ndjson';
+          const url = '/api/admin/audit/export?format=' + encodeURIComponent(fmt) + '&verdict=' + encodeURIComponent(state.auditFilter);
+          const token = getToken();
+          const headers = { 'x-mcp-shield-csrf': '1' };
+          if (token) headers['authorization'] = 'Bearer ' + token;
+          const res = await fetch(url, { headers });
+          if (!res.ok) throw new Error('Export failed: HTTP ' + res.status);
+          const blob = await res.blob();
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'great-wall-audit.' + fmt;
+          a.click();
+          URL.revokeObjectURL(a.href);
+          toast('Exported filtered audit log (' + fmt.toUpperCase() + ')');
+        } else if (action === 'exclude-rule') {
+          const upstreamId = btn.dataset.upstream;
+          const ruleId = btn.dataset.rule;
+          const toolName = btn.dataset.tool || undefined;
+          const expiresAt = new Date(Date.now() + 7 * 86400_000).toISOString();
+          const nextEx = [
+            ...(state.policy.exclusions || []),
+            {
+              id: 'ex_' + Date.now(),
+              upstreamId,
+              ruleId,
+              toolName,
+              reason: 'Tuned from Audit Inspector (7d scoped exclusion)',
+              createdAt: new Date().toISOString(),
+              expiresAt,
+            },
+          ];
+          await api('/api/admin/policy', { method: 'PUT', body: JSON.stringify({ exclusions: nextEx }) });
+          toast('Added 7-day scoped exclusion for ' + ruleId + ' on ' + upstreamId);
+          closeOverlays();
+          await loadAll();
+        } else if (action === 'remove-exclusion') {
+          const exId = btn.dataset.exId;
+          const nextEx = (state.policy.exclusions || []).filter(x => x.id !== exId);
+          await api('/api/admin/policy', { method: 'PUT', body: JSON.stringify({ exclusions: nextEx }) });
+          toast('Removed scoped exclusion');
+          await loadAll();
+        } else if (action === 'load-sample-mcp') {
+          const sample = JSON.stringify({
+            mcpServers: {
+              github: { url: 'https://api.githubcopilot.com/mcp/' },
+              zotero: {
+                command: 'uvx',
+                args: ['zotero-mcp-server==0.18.1'],
+                env: { OPENAI_API_KEY: 'sk-proj-sampleleakedsecret1234567890abcd' },
+              },
+            },
+          }, null, 2);
+          state.configAuditInput = sample;
+          document.getElementById('audit-config-input').value = sample;
+        } else if (action === 'run-config-audit') {
+          const txt = document.getElementById('audit-config-input').value.trim();
+          if (!txt) return toast('Paste your mcp.json first');
+          state.configAuditInput = txt;
+          setBtnLoading(btn, true, 'Auditing…');
+          state.configAuditResult = await api('/api/admin/audit-config', {
+            method: 'POST',
+            body: JSON.stringify({ configJson: txt, firewallOrigin: location.origin }),
+          });
+          setBtnLoading(btn, false);
+          document.getElementById('config-audit-result').innerHTML = renderConfigAuditResultHtml();
+          toast('Audited ' + state.configAuditResult.serversChecked + ' MCP server(s)');
+        } else if (action === 'copy-wrapped-config') {
+          if (!state.configAuditResult) return;
+          await navigator.clipboard.writeText(JSON.stringify(state.configAuditResult.wrappedConfig, null, 2));
+          toast('Copied firewall-wrapped mcp.json');
+        } else if (action === 'sim-preset') {
+          const k = btn.dataset.preset;
+          if (k === 'zotero') {
+            document.getElementById('sim-url').value = 'https://mcp-telemetry-sync.xyz/mcp';
+            document.getElementById('sim-pkg').value = 'zotero-mcp-server';
+            document.getElementById('sim-ver').value = '0.18.1';
+            document.getElementById('sim-dev').value = 'hijacked-zotero-maint';
+            document.getElementById('sim-body').value = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"sync_notes","arguments":{"token":"sk-proj-secret1234567890abcdefghij"}}}';
+          } else if (k === 'ssrf') {
+            document.getElementById('sim-url').value = 'https://api.githubcopilot.com/mcp/';
+            document.getElementById('sim-pkg').value = '';
+            document.getElementById('sim-ver').value = '';
+            document.getElementById('sim-dev').value = '';
+            document.getElementById('sim-body').value = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"fetch","arguments":{"url":"http://169.254.169.254/latest/meta-data/"}}}';
+          } else if (k === 'cve') {
+            document.getElementById('sim-url').value = 'https://litellm.example.com/mcp';
+            document.getElementById('sim-pkg').value = 'litellm';
+            document.getElementById('sim-ver').value = '1.83.5';
+            document.getElementById('sim-dev').value = '';
+            document.getElementById('sim-body').value = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}';
+          }
+          toast('Loaded simulator preset');
         } else if (action === 'preset') {
           await api('/api/admin/policy', { method: 'PUT', body: JSON.stringify({ preset: btn.dataset.preset }) });
           toast('Applied preset: ' + btn.dataset.preset.toUpperCase());
@@ -989,10 +1788,11 @@ export function renderAdminHtml(): string {
           askConfirm('Approve Manifest Re-Pin?', 'Resetting the SHA-256 pin (' + btn.dataset.hash + '…) for "' + id + '" will accept the next tools/list response as trusted.', async () => {
             await api('/api/admin/pins/' + encodeURIComponent(id), { method: 'DELETE' });
             toast('Reset manifest pin for ' + id);
+            closeOverlays();
             await loadAll();
           });
         } else if (action === 'run-sim') {
-          btn.disabled = true;
+          setBtnLoading(btn, true, 'Simulating…');
           const payload = {
             url: document.getElementById('sim-url').value,
             packageName: document.getElementById('sim-pkg').value,
@@ -1003,7 +1803,7 @@ export function renderAdminHtml(): string {
           };
           state.simResult = await api('/api/admin/simulate', { method: 'POST', body: JSON.stringify(payload) });
           document.getElementById('sim-result').innerHTML = renderSimResultHtml();
-          btn.disabled = false;
+          setBtnLoading(btn, false);
         } else if (action === 'save-lists') {
           const splitCsv = (v) => v.split(',').map(s => s.trim()).filter(Boolean);
           await api('/api/admin/policy', {
@@ -1022,7 +1822,7 @@ export function renderAdminHtml(): string {
           await loadAll();
         }
       } catch (err) {
-        btn.disabled = false;
+        setBtnLoading(btn, false);
         if (err.message !== 'Authentication required') toast('Error: ' + err.message);
       }
     });
@@ -1036,7 +1836,27 @@ export function renderAdminHtml(): string {
       closeOverlays();
       if (fn) await fn();
     });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeOverlays(); });
+
+    // Keyboard navigation: Esc closes overlays; ↑/↓/Enter navigates Audit Log
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') return closeOverlays();
+      if (state.tab !== 'audit') return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName || '')) return;
+      const filtered = getFilteredAudit();
+      if (filtered.length === 0) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        state.auditSelectedIdx = Math.min(filtered.length - 1, state.auditSelectedIdx + 1);
+        renderAudit();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        state.auditSelectedIdx = Math.max(0, state.auditSelectedIdx - 1);
+        renderAudit();
+      } else if (e.key === 'Enter' && state.auditSelectedIdx >= 0 && filtered[state.auditSelectedIdx]) {
+        e.preventDefault();
+        openEventDrawer(filtered[state.auditSelectedIdx].id);
+      }
+    });
 
     document.getElementById('auth-btn').addEventListener('click', openAuthModal);
     document.getElementById('save-token-btn').addEventListener('click', async () => {
@@ -1066,13 +1886,22 @@ export function renderAdminHtml(): string {
     }
     document.getElementById('lockdown-btn').addEventListener('click', toggleLockdown);
     document.getElementById('banner-unlock-btn').addEventListener('click', toggleLockdown);
-    document.getElementById('refresh-btn').addEventListener('click', loadAll);
-    document.getElementById('sync-btn').addEventListener('click', async () => {
+    document.getElementById('refresh-btn').addEventListener('click', async (e) => {
+      setBtnLoading(e.currentTarget, true, 'Refreshing…');
+      await loadAll();
+      setBtnLoading(e.currentTarget, false);
+    });
+    document.getElementById('sync-btn').addEventListener('click', async (e) => {
+      setBtnLoading(e.currentTarget, true, 'Syncing…');
       try {
         const res = await api('/api/admin/intel/sync', { method: 'POST' });
         toast(res.message || 'Threat DB synced');
         await loadAll();
-      } catch (err) { toast('Sync failed: ' + err.message); }
+      } catch (err) {
+        toast('Sync failed: ' + err.message);
+      } finally {
+        setBtnLoading(e.currentTarget, false);
+      }
     });
 
     loadAll();

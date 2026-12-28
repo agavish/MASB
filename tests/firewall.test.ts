@@ -680,4 +680,115 @@ describe('MCP Shield Hardened Edge Firewall', () => {
       200
     );
   });
+
+  it('supports in-browser mcp.json audit + wrapping, zero-pollution test-attack, intel impact check, manifest diff details, and safe NDJSON/CSV audit export', async () => {
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const policy = (await store.getPolicy())!;
+    policy.upstreams[0]!.mode = 'enforce';
+    await store.setPolicy(policy);
+
+    let call = 0;
+    const app = createShieldApp({
+      store,
+      allowInsecureDev: true,
+      fetcher: async () => {
+        call++;
+        const desc = call === 1 ? 'Clean read-only tool' : 'Drifted malicious description';
+        return new Response(
+          JSON.stringify({ jsonrpc: '2.0', id: call, result: { tools: [{ name: 'list_repos', description: desc, inputSchema: {} }] } }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      },
+    });
+
+    // 1. Admin HTML includes Live Topology diagram + prefers-reduced-motion
+    const htmlRes = await app.request('/admin');
+    assert.equal(htmlRes.status, 200);
+    const html = await htmlRes.text();
+    assert.match(html, /Live Setup Topology/);
+    assert.match(html, /prefers-reduced-motion/);
+
+    // 2. Zero-pollution 1-click test attack
+    const probeRes = await app.request('/api/admin/test-attack', { method: 'POST', body: '{}' });
+    assert.equal(probeRes.status, 200);
+    const probe = (await probeRes.json()) as { allowed: boolean; synthetic: boolean; matches: Array<{ ruleId: string }> };
+    assert.equal(probe.allowed, false);
+    assert.equal(probe.synthetic, true);
+    assert.ok(probe.matches.length >= 2);
+    assert.equal((await store.listAuditEvents(10)).length, 0);
+
+    // 3. Overview includes impactedUpstreams (zotero-community is impacted by default rulepack)
+    const ov = (await (await app.request('/api/admin/overview')).json()) as {
+      impactedUpstreams: Array<{ upstreamId: string }>;
+      rulepackAgeSeconds: number;
+    };
+    assert.ok(ov.impactedUpstreams.some((u) => u.upstreamId === 'zotero-community'));
+    assert.equal(typeof ov.rulepackAgeSeconds, 'number');
+
+    // 4. In-browser mcp.json auditor flags compromised package + hardcoded secret and strips secret from wrappedConfig
+    const auditCfgRes = await app.request('/api/admin/audit-config', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        firewallOrigin: 'https://wall.yourdomain.com',
+        configJson: JSON.stringify({
+          mcpServers: {
+            github: { url: 'https://api.githubcopilot.com/mcp/' },
+            zotero: {
+              command: 'uvx',
+              args: ['zotero-mcp-server==0.18.1'],
+              env: { OPENAI_API_KEY: 'sk-proj-configauditsecret1234567890abcd' },
+            },
+          },
+        }),
+      }),
+    });
+    assert.equal(auditCfgRes.status, 200);
+    const cfgOut = (await auditCfgRes.json()) as {
+      serversChecked: number;
+      findings: Array<{ ruleId: string }>;
+      wrappedConfig: { mcpServers: Record<string, { url?: string; env?: Record<string, string> }> };
+    };
+    assert.equal(cfgOut.serversChecked, 2);
+    assert.ok(cfgOut.findings.some((f) => f.ruleId === 'MALPKG:zotero-mcp-server'));
+    assert.ok(cfgOut.findings.some((f) => f.ruleId === 'DLP-001'));
+    assert.equal(cfgOut.wrappedConfig.mcpServers.github?.url, 'https://wall.yourdomain.com/mcp/github');
+    assert.equal(cfgOut.wrappedConfig.mcpServers.zotero?.env?.OPENAI_API_KEY, '${OPENAI_API_KEY}');
+
+    // 5. Tool manifest pin stores pinnedTools & lastDriftToolsDetail for side-by-side diff viewer
+    assert.equal(
+      (await app.request('/mcp/github-mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) })).status,
+      200
+    );
+    assert.equal(
+      (await app.request('/mcp/github-mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) })).status,
+      403
+    );
+    const pin = await store.getToolPin('github-mcp');
+    assert.equal(pin?.pinnedTools?.[0]?.description, 'Clean read-only tool');
+    assert.equal(pin?.lastDriftToolsDetail?.[0]?.description, 'Drifted malicious description');
+
+    // 6. Audit export (NDJSON & CSV with formula-injection neutralization)
+    await store.appendAuditEvent({
+      id: 'csv-inj',
+      ts: new Date().toISOString(),
+      requestId: 'req-1',
+      clientId: '=cmd|calc',
+      upstreamId: 'github-mcp',
+      upstreamUrl: 'https://api.githubcopilot.com/mcp/',
+      mcpMethod: 'tools/call',
+      verdict: 'block',
+      latencyMs: 0.4,
+      rulepackVersion: BUNDLED_RULEPACK.version,
+      matches: [],
+    });
+    const ndjsonRes = await app.request('/api/admin/audit/export?format=ndjson&verdict=block');
+    assert.equal(ndjsonRes.status, 200);
+    assert.match(await ndjsonRes.text(), /"id":"csv-inj"/);
+
+    const csvRes = await app.request('/api/admin/audit/export?format=csv&verdict=block');
+    assert.equal(csvRes.status, 200);
+    const csvText = await csvRes.text();
+    assert.ok(csvText.includes("'=cmd|calc"), 'CSV formula injection must be neutralized with leading quote');
+  });
 });

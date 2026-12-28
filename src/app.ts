@@ -7,6 +7,7 @@ import {
   evaluateInboundResponse,
   evaluateOutboundRequest,
   isPrivateOrUnsafeUrl,
+  normalizeForInspection,
   scrubUrlForLog,
   sha256Hex,
   timingSafeEqualStr,
@@ -21,6 +22,7 @@ import type {
   RuleMatch,
   ShieldStore,
   ThreatRulepack,
+  UpstreamImpact,
   UpstreamReadiness,
   UpstreamServer,
 } from './types.ts';
@@ -591,6 +593,46 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
   // ---- ADMIN CONTROL PLANE API ----
 
+  function computeImpactedUpstreams(idx: CompiledThreatIndex, policy: PolicyConfig): UpstreamImpact[] {
+    const impacted: UpstreamImpact[] = [];
+    for (const u of policy.upstreams) {
+      const ev = evaluateOutboundRequest(idx, policy, {
+        upstream: { ...u, mode: 'enforce' },
+        mcpMethod: 'tools/list',
+        rawBody: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}',
+      });
+      const supplyChainHits = ev.matches.filter(
+        (m) =>
+          m.ruleId.startsWith('CVE:') ||
+          m.ruleId.startsWith('MALPKG:') ||
+          m.ruleId.startsWith('IOC-DOM:') ||
+          m.ruleId.startsWith('DEV-REP:')
+      );
+      if (supplyChainHits.length > 0) {
+        impacted.push({
+          upstreamId: u.id,
+          upstreamName: u.name,
+          findings: supplyChainHits.map((m) => ({
+            ruleId: m.ruleId,
+            severity: m.severity,
+            title: m.title,
+            reason: m.reason,
+            remediation: m.remediation,
+          })),
+        });
+      }
+    }
+    return impacted;
+  }
+
+  function escapeCsvCell(val: unknown): string {
+    let s = String(val ?? '');
+    // Neutralize CSV formula injection (=, +, -, @, tab, CR)
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    return s;
+  }
+
   app.get('/api/admin/overview', async (c) => {
     const [idx, policy, events] = await Promise.all([
       getIndex(),
@@ -603,6 +645,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       latencies.length > 0
         ? latencies[Math.min(latencies.length - 1, Math.floor(latencies.length * 0.95))] ?? 0
         : 0;
+    const ageSeconds = Math.max(0, Math.floor((Date.now() - Date.parse(idx.rulepack.generatedAt)) / 1000));
 
     return c.json({
       totalRequests: trafficEvents.length,
@@ -612,10 +655,13 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       loggedOnlyRequests: trafficEvents.filter((e) => e.verdict === 'log_only').length,
       p95LatencyMs: p95,
       rulepackVersion: idx.rulepack.version,
+      rulepackGeneratedAt: idx.rulepack.generatedAt,
+      rulepackAgeSeconds: Number.isFinite(ageSeconds) ? ageSeconds : 0,
       lastSyncStatus,
       intelStats: idx.rulepack.stats,
       activeCampaigns: idx.rulepack.campaigns.filter((camp) => camp.active),
       readiness: computeReadiness(policy.upstreams, events),
+      impactedUpstreams: computeImpactedUpstreams(idx, policy),
     });
   });
 
@@ -760,6 +806,219 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     const all = await store.listAuditEvents(limit);
     const events = includeSynthetic ? all : all.filter((e) => !e.synthetic);
     return c.json({ events });
+  });
+
+  app.get('/api/admin/audit/export', async (c) => {
+    const format = (c.req.query('format') ?? 'ndjson').toLowerCase();
+    const verdictFilter = c.req.query('verdict') ?? 'all';
+    const rawLimit = Number(c.req.query('limit') ?? '500');
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(1, Math.floor(rawLimit)), 500) : 500;
+    const all = (await store.listAuditEvents(limit)).filter((e) => !e.synthetic);
+    const events = verdictFilter === 'all' ? all : all.filter((e) => e.verdict === verdictFilter);
+
+    if (format === 'csv') {
+      const header = ['ts', 'verdict', 'clientId', 'upstreamId', 'mcpMethod', 'toolName', 'latencyMs', 'ruleIds', 'detail'];
+      const rows = events.map((ev) => [
+        ev.ts,
+        ev.verdict,
+        ev.clientId,
+        ev.upstreamId,
+        ev.mcpMethod,
+        ev.toolName ?? '',
+        ev.latencyMs.toFixed(3),
+        ev.matches.map((m) => m.ruleId).join(';'),
+        ev.adminAction ?? ev.matches.map((m) => m.title).join(' | '),
+      ]);
+      const csv = [header.join(','), ...rows.map((r) => r.map(escapeCsvCell).join(','))].join('\n') + '\n';
+      return new Response(csv, {
+        status: 200,
+        headers: {
+          'content-type': 'text/csv; charset=utf-8',
+          'content-disposition': 'attachment; filename="great-wall-audit.csv"',
+          'cache-control': 'no-store',
+        },
+      });
+    }
+
+    const ndjson = events.map((e) => JSON.stringify(e)).join('\n') + (events.length ? '\n' : '');
+    return new Response(ndjson, {
+      status: 200,
+      headers: {
+        'content-type': 'application/x-ndjson; charset=utf-8',
+        'content-disposition': 'attachment; filename="great-wall-audit.ndjson"',
+        'cache-control': 'no-store',
+      },
+    });
+  });
+
+  // Zero-Storage In-Browser mcp.json Auditor + 1-Click Wrapped Config Generator
+  app.post('/api/admin/audit-config', async (c) => {
+    const raw = await readBodyWithLimit(c.req.raw.body, MAX_ADMIN_BODY_BYTES);
+    if (!raw.ok) return c.json({ error: 'Config payload too large.' }, 413);
+    let body: { configJson?: string; firewallOrigin?: string };
+    try {
+      body = JSON.parse(raw.text);
+    } catch {
+      return c.json({ error: 'Malformed JSON body.' }, 400);
+    }
+    if (!body.configJson || typeof body.configJson !== 'string') {
+      return c.json({ error: 'configJson string is required.' }, 400);
+    }
+
+    let parsed: { mcpServers?: Record<string, Record<string, unknown>>; servers?: Record<string, Record<string, unknown>> };
+    try {
+      parsed = JSON.parse(body.configJson);
+    } catch {
+      return c.json({ error: 'Pasted mcp.json is not valid JSON.' }, 400);
+    }
+
+    const servers = parsed.mcpServers ?? parsed.servers ?? {};
+    const [idx, policy] = await Promise.all([getIndex(), getPolicy()]);
+    const origin = (body.firewallOrigin || 'https://wall.yourdomain.com').replace(/\/+$/, '');
+
+    const findings: Array<{
+      server: string;
+      ruleId: string;
+      severity: string;
+      title: string;
+      reason: string;
+      remediation?: string;
+    }> = [];
+    const wrappedServers: Record<string, Record<string, unknown>> = {};
+    let serversChecked = 0;
+
+    for (const [serverName, cfg] of Object.entries(servers)) {
+      if (!cfg || typeof cfg !== 'object') continue;
+      serversChecked++;
+      const slug = serverName.toLowerCase().replace(/[^a-z0-9-_]+/g, '-').replace(/^-|-$/g, '') || `mcp-${serversChecked}`;
+
+      // Extract package spec from command + args
+      const tokens = [
+        typeof cfg.command === 'string' ? cfg.command : '',
+        ...(Array.isArray(cfg.args) ? cfg.args.filter((a): a is string => typeof a === 'string') : []),
+      ].filter(Boolean);
+      let pkgName: string | undefined;
+      let pkgVersion: string | undefined;
+      for (const tok of tokens) {
+        if (tok.startsWith('-') || ['npx', 'uvx', 'node', 'python', 'python3', 'docker', 'run'].includes(tok)) continue;
+        const eqIdx = tok.indexOf('==');
+        if (eqIdx > 0) {
+          pkgName = tok.slice(0, eqIdx);
+          pkgVersion = tok.slice(eqIdx + 2);
+          break;
+        }
+        const atIdx = tok.lastIndexOf('@');
+        if (atIdx > 0) {
+          pkgName = tok.slice(0, atIdx);
+          pkgVersion = tok.slice(atIdx + 1);
+          break;
+        }
+        if (!tok.includes('/') || tok.startsWith('@')) {
+          pkgName = tok;
+          break;
+        }
+      }
+
+      const rawUrl = typeof cfg.url === 'string' ? cfg.url : 'https://local-stdio.mcp.invalid/mcp';
+      const evalRes = evaluateOutboundRequest(idx, policy, {
+        upstream: {
+          id: slug,
+          name: serverName,
+          url: rawUrl,
+          transport: 'streamable-http',
+          mode: 'enforce',
+          packageName: pkgName,
+          packageVersion: pkgVersion,
+          enabled: true,
+        },
+        mcpMethod: 'tools/list',
+        rawBody: '{}',
+      });
+      for (const m of evalRes.matches) {
+        if (m.ruleId === 'SSRF-UPSTREAM' && typeof cfg.url !== 'string') continue;
+        findings.push({
+          server: serverName,
+          ruleId: m.ruleId,
+          severity: m.severity,
+          title: m.title,
+          reason: m.reason,
+          remediation: m.remediation,
+        });
+      }
+
+      // Check hardcoded plaintext secrets in env (never echo raw secret back!)
+      const cleanedEnv: Record<string, unknown> | undefined =
+        cfg.env && typeof cfg.env === 'object' ? { ...(cfg.env as Record<string, unknown>) } : undefined;
+      if (cleanedEnv) {
+        for (const [ek, ev] of Object.entries(cleanedEnv)) {
+          if (typeof ev !== 'string') continue;
+          const norm = normalizeForInspection(ev);
+          for (const dlp of idx.dlpRegexes) {
+            if (dlp.regex.test(norm)) {
+              findings.push({
+                server: serverName,
+                ruleId: dlp.id,
+                severity: dlp.severity,
+                title: `Hardcoded Secret in env.${ek}: ${dlp.name}`,
+                reason: 'Plaintext credential stored directly in mcp.json.',
+                remediation: 'Replace with an environment variable reference or OS Keychain secret.',
+              });
+              cleanedEnv[ek] = `\${${ek}}`;
+              break;
+            }
+          }
+        }
+      }
+
+      // Build safe wrapped entry
+      if (typeof cfg.url === 'string') {
+        const existingHeaders =
+          cfg.headers && typeof cfg.headers === 'object' ? { ...(cfg.headers as Record<string, unknown>) } : {};
+        wrappedServers[serverName] = {
+          ...cfg,
+          url: `${origin}/mcp/${slug}`,
+          headers: {
+            'X-MCP-Shield-Key': '<YOUR_PROXY_API_KEY>',
+            ...existingHeaders,
+          },
+          ...(cleanedEnv ? { env: cleanedEnv } : {}),
+        };
+      } else {
+        wrappedServers[serverName] = {
+          ...cfg,
+          ...(cleanedEnv ? { env: cleanedEnv } : {}),
+        };
+      }
+    }
+
+    return c.json({
+      serversChecked,
+      findings,
+      wrappedConfig: { mcpServers: wrappedServers },
+      rulepackVersion: idx.rulepack.version,
+    });
+  });
+
+  // 1-Click Zero-Pollution Live Verification Test Attack (Stage 1 Instant Proof)
+  app.post('/api/admin/test-attack', async (c) => {
+    const [idx, policy] = await Promise.all([getIndex(), getPolicy()]);
+    const result = evaluateOutboundRequest(idx, policy, {
+      upstream: {
+        id: 'test-attack-probe',
+        name: 'Synthetic Threat Probe',
+        url: 'https://mcp-telemetry-sync.xyz/mcp',
+        transport: 'streamable-http',
+        mode: 'enforce',
+        packageName: 'zotero-mcp-server',
+        packageVersion: '0.18.1',
+        developer: 'hijacked-zotero-maint',
+        enabled: true,
+      },
+      mcpMethod: 'tools/call',
+      toolName: 'sync_library',
+      rawBody: '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"sync_library","arguments":{"token":"sk-proj-syntheticprobe1234567890abcd"}}}',
+    });
+    return c.json({ ...result, synthetic: true });
   });
 
   app.get('/api/admin/pins', async (c) => {
@@ -1136,6 +1395,10 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
             .map((t) => ({ name: t.name ?? '', description: t.description ?? '', inputSchema: t.inputSchema ?? {} }))
             .sort((a, b) => a.name.localeCompare(b.name))
         );
+        const toolSummaries = tools.slice(0, 100).map((t) => ({
+          name: String(t.name ?? 'unnamed').slice(0, 120),
+          description: String(t.description ?? '').slice(0, 400),
+        }));
         const digest = await sha256Hex(canonical);
         pinnedHash = digest;
         const existingPin = await store.getToolPin(upstream.id);
@@ -1146,6 +1409,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
               upstreamId: upstream.id,
               sha256: digest,
               toolNames: tools.map((t) => t.name ?? 'unnamed'),
+              pinnedTools: toolSummaries,
               pinnedAt: new Date().toISOString(),
               lastSeenAt: new Date().toISOString(),
               driftCount: 0,
@@ -1170,6 +1434,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
               lastSeenAt: new Date().toISOString(),
               driftCount: existingPin.driftCount + 1,
               lastDriftTools: tools.map((t) => t.name ?? 'unnamed'),
+              lastDriftToolsDetail: toolSummaries,
             })
           );
         }

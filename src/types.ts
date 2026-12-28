@@ -195,14 +195,33 @@ export interface AuditEvent {
   adminAction?: string;
 }
 
+export interface PinnedToolSummary {
+  name: string;
+  description: string;
+}
+
 export interface ToolPinRecord {
   upstreamId: string;
   sha256: string;
   toolNames: string[];
+  pinnedTools?: PinnedToolSummary[];
   pinnedAt: string;
   lastSeenAt: string;
   driftCount: number;
   lastDriftTools?: string[];
+  lastDriftToolsDetail?: PinnedToolSummary[];
+}
+
+export interface UpstreamImpact {
+  upstreamId: string;
+  upstreamName: string;
+  findings: Array<{
+    ruleId: string;
+    severity: Severity;
+    title: string;
+    reason: string;
+    remediation?: string;
+  }>;
 }
 
 export interface UpstreamReadiness {
