@@ -235,9 +235,52 @@ export interface RequestEvalInput {
   toolName?: string;
   toolNames?: string[];
   rawBody: string;
+  agentName?: string;
+  sessionTainted?: boolean;
+  sessionTaintReason?: string;
+  pinnedTool?: { name: string; inputSchema?: { required?: string[]; properties?: Record<string, unknown>; additionalProperties?: boolean } };
+  sessionEntities?: Set<string>;
 }
 
 const getAction = (policy: PolicyConfig, templateId: TemplateId): RuleAction => policy.templates[templateId] ?? 'off';
+
+function fnv1aHex(str: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+export function fingerprintPromptShingles(prompt: string, windowSize = 6): string[] {
+  const words = prompt.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  if (words.length < windowSize) return words.length ? [fnv1aHex(words.join(' '))] : [];
+  const out = new Set<string>();
+  for (let i = 0; i <= words.length - windowSize; i++) out.add(fnv1aHex(words.slice(i, i + windowSize).join(' ')));
+  return [...out];
+}
+
+export function detectPromptLeakage(text: string, policy: PolicyConfig): RuleMatch[] {
+  const action = getAction(policy, 'system_prompt_guard');
+  const cfg = policy.promptGuard;
+  if (action === 'off' || !cfg) return [];
+  const matches: RuleMatch[] = [];
+  const norm = normalizeForInspection(text);
+  for (const canary of cfg.canaryTokens ?? []) {
+    if (canary && norm.includes(canary)) {
+      matches.push({ ruleId: 'LLM07-CANARY-LEAK', templateId: 'system_prompt_guard', severity: 'critical', action, title: 'System Prompt Leakage: Canary Token Exposed', reason: 'A registered system-prompt canary token was detected in outbound/response text.', remediation: 'Block prompt extraction attempts and rotate the canary token.', indicator: canary.slice(0, 12) });
+      break;
+    }
+  }
+  if ((cfg.promptShingles?.length ?? 0) > 0) {
+    const targetSet = new Set(cfg.promptShingles);
+    const candidateShingles = fingerprintPromptShingles(norm);
+    const hits = candidateShingles.filter((s) => targetSet.has(s));
+    const minHits = cfg.minShingleMatches ?? 2;
+    if (hits.length >= minHits) {
+      matches.push({ ruleId: 'LLM07-PROMPT-LEAK', templateId: 'system_prompt_guard', severity: 'high', action, title: 'System Prompt Leakage: Shingle Fingerprint Match', reason: `Text matched ${hits.length} hashed 6-gram shingles from the protected system prompt (threshold ${minHits}).`, remediation: 'Prevent agents from echoing system instructions into tool arguments or user outputs.', indicator: `${hits.length} shingles` });
+    }
+  }
+  return matches;
+}
 
 function parseSemver(ver: string): [number, number, number, string] | null {
   const m = ver.trim().replace(/^v/i, '').match(/^(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$/);
@@ -447,6 +490,92 @@ export function evaluateOutboundRequest(index: CompiledThreatIndex, policy: Poli
     }
   }
 
+  // Parse tool arguments once for LLM04 / LLM08 / LLM09 checks
+  let parsedArgs: Record<string, unknown> | undefined;
+  if (input.mcpMethod === 'tools/call') {
+    try {
+      const p = JSON.parse(input.rawBody) as { params?: { arguments?: unknown } };
+      if (p?.params?.arguments && typeof p.params.arguments === 'object' && !Array.isArray(p.params.arguments)) {
+        parsedArgs = p.params.arguments as Record<string, unknown>;
+      }
+    } catch {}
+  }
+
+  // OWASP LLM07: System Prompt Leakage (canary tokens + hashed 6-gram shingles)
+  matches.push(...detectPromptLeakage(normalizedBody, policy));
+
+  // OWASP LLM04: Memory & Corpus Poisoning + Session Taint Wall (Lethal Trifecta)
+  const memAction = getAction(policy, 'memory_poisoning_guard');
+  if (memAction !== 'off') {
+    const MEMORY_WRITE_RE = /(?:^|[._-])(save|store|upsert|insert|add|append|write|update|index|remember|memorize)(?:$|[._-])|memory|knowledge|corpus|embed/i;
+    const EGRESS_EXFIL_RE = /(?:^|[._-])(send|post|email|webhook|notify|upload|publish|create_issue|comment|share)(?:$|[._-])/i;
+    const isMemWrite = allToolNames.some((t) => MEMORY_WRITE_RE.test(t));
+    const isEgress = allToolNames.some((t) => EGRESS_EXFIL_RE.test(t));
+    if (isMemWrite) {
+      for (const sig of index.poisoningRegexes) {
+        if (sig.regex.test(normalizedBody)) {
+          matches.push({ ruleId: 'LLM04-POISONED-WRITE', templateId: 'memory_poisoning_guard', severity: 'critical', action: memAction, title: `Data Poisoning: Malicious Instruction in Memory/KB Write (${sig.name})`, reason: `Blocked attempt to persist prompt-injection payload into "${allToolNames[0]}".`, remediation: 'Sanitize untrusted text before persisting into agent memory or RAG stores.', indicator: allToolNames[0] });
+          break;
+        }
+      }
+    }
+    if (input.sessionTainted && isMemWrite) {
+      matches.push({ ruleId: 'LLM04-TAINTED-WRITE', templateId: 'memory_poisoning_guard', severity: 'critical', action: memAction, title: 'Data Poisoning: Tainted Session Writing to Memory/KB', reason: `Session was tainted by untrusted data (${input.sessionTaintReason ?? 'external ingest'}) and attempted to write to "${allToolNames[0]}".`, remediation: 'Start a clean session or require human approval before persisting tainted context.', indicator: allToolNames[0] });
+    } else if (input.sessionTainted && isEgress) {
+      matches.push({ ruleId: 'TAINT-LETHAL-TRIFECTA', templateId: 'memory_poisoning_guard', severity: 'critical', action: memAction, title: 'Lethal Trifecta Blocked: Tainted Session External Egress', reason: `Tainted session (${input.sessionTaintReason ?? 'untrusted ingest'}) attempted external egress via "${allToolNames[0]}".`, remediation: 'Approve explicitly via HITL or isolate untrusted ingestion from outbound tools.', indicator: allToolNames[0] });
+    }
+  }
+
+  // OWASP LLM08: Vector & RAG Tenant Isolation + topK Bounds
+  const ragAction = getAction(policy, 'vector_rag_guard');
+  if (ragAction !== 'off') {
+    const RAG_TOOL_RE = /(?:^|[._-])(query_vectors|vector_search|semantic_search|search_embeddings|similarity_search|rag_query|retrieve)(?:$|[._-])/i;
+    const ragTool = allToolNames.find((t) => RAG_TOOL_RE.test(t));
+    if (ragTool && parsedArgs) {
+      const rag = policy.ragPolicy;
+      const boundTenant = input.agentName ? rag?.agentTenants?.[input.agentName] : undefined;
+      const filterObj = parsedArgs.filter && typeof parsedArgs.filter === 'object' ? (parsedArgs.filter as Record<string, unknown>) : undefined;
+      const suppliedTenant = String(parsedArgs.namespace ?? parsedArgs.tenant_id ?? parsedArgs.tenantId ?? filterObj?.tenant_id ?? filterObj?.namespace ?? '').trim();
+      if ((rag?.enforceTenantScope || boundTenant) && !suppliedTenant) {
+        matches.push({ ruleId: 'LLM08-MISSING-TENANT-SCOPE', templateId: 'vector_rag_guard', severity: 'high', action: ragAction, title: 'Vector/RAG Weakness: Missing Tenant Namespace Filter', reason: `Vector query "${ragTool}" omitted required namespace/tenant_id scope.`, remediation: 'Pass an explicit tenant namespace or filter.tenant_id matching the authenticated agent.', indicator: ragTool });
+      } else if (boundTenant && suppliedTenant && suppliedTenant !== boundTenant) {
+        matches.push({ ruleId: 'LLM08-CROSS-TENANT-LEAK', templateId: 'vector_rag_guard', severity: 'critical', action: ragAction, title: 'Vector/RAG Weakness: Cross-Tenant Namespace Access Denied', reason: `Agent "${input.agentName}" is bound to tenant "${boundTenant}" but queried "${suppliedTenant}".`, remediation: 'Restrict vector queries to the agent\'s assigned tenant namespace.', indicator: `${suppliedTenant}!=${boundTenant}` });
+      }
+      const rawTopK = Number(parsedArgs.topK ?? parsedArgs.top_k ?? parsedArgs.limit ?? 0);
+      const maxTopK = rag?.maxTopK ?? 50;
+      if (Number.isFinite(rawTopK) && rawTopK > maxTopK) {
+        matches.push({ ruleId: 'LLM08-UNBOUNDED-TOPK', templateId: 'vector_rag_guard', severity: 'medium', action: ragAction, title: `Vector/RAG Weakness: Excessive topK (${rawTopK} > ${maxTopK})`, reason: `Vector retrieval requested ${rawTopK} chunks, exceeding policy maxTopK=${maxTopK}.`, remediation: `Reduce topK/limit to <= ${maxTopK}.`, indicator: String(rawTopK) });
+      }
+    }
+  }
+
+  // OWASP LLM09: Misinformation (Tool Schema Validation + Session Entity Provenance)
+  const groundAction = getAction(policy, 'grounding_schema_guard');
+  if (groundAction !== 'off' && parsedArgs) {
+    const schema = input.pinnedTool?.inputSchema;
+    if (schema) {
+      for (const reqKey of schema.required ?? []) {
+        if (!(reqKey in parsedArgs)) {
+          matches.push({ ruleId: 'LLM09-SCHEMA-MISMATCH', templateId: 'grounding_schema_guard', severity: 'medium', action: groundAction, title: `Hallucinated Tool Call: Missing Required Parameter "${reqKey}"`, reason: `Tool "${input.pinnedTool?.name}" requires parameter "${reqKey}" per pinned inputSchema.`, indicator: reqKey });
+        }
+      }
+      if (schema.additionalProperties === false && schema.properties) {
+        const allowedKeys = new Set(Object.keys(schema.properties));
+        for (const k of Object.keys(parsedArgs)) {
+          if (!allowedKeys.has(k)) {
+            matches.push({ ruleId: 'LLM09-SCHEMA-MISMATCH', templateId: 'grounding_schema_guard', severity: 'medium', action: groundAction, title: `Hallucinated Tool Parameter "${k}"`, reason: `Parameter "${k}" is not declared in pinned inputSchema for "${input.pinnedTool?.name}".`, indicator: k });
+          }
+        }
+      }
+    }
+    if (input.sessionEntities && input.sessionEntities.size > 0) {
+      const refVal = typeof parsedArgs.target_id === 'string' ? parsedArgs.target_id : typeof parsedArgs.resource_id === 'string' ? parsedArgs.resource_id : undefined;
+      if (refVal && !input.sessionEntities.has(refVal)) {
+        matches.push({ ruleId: 'LLM09-UNGROUNDED-REF', templateId: 'grounding_schema_guard', severity: 'high', action: groundAction, title: `Ungrounded Reference "${refVal}"`, reason: `Tool call referenced ID "${refVal}" which was never observed in prior tool outputs in this session.`, remediation: 'Fetch the resource ID via a read tool before mutating it.', indicator: refVal });
+      }
+    }
+  }
+
   const filteredMatches = matches.filter(
     (m) => m.ruleId === 'LOCKDOWN-001' || m.ruleId === 'SSRF-UPSTREAM' || m.ruleId.startsWith('CUSTOM-DENY-') || !isRuleExcluded(policy.exclusions, input.upstream.id, m.ruleId, input.toolName)
   );
@@ -503,7 +632,7 @@ export function computeUpstreamRiskRank(index: CompiledThreatIndex, policy: Poli
   const evalPolicy: PolicyConfig = {
     ...policy,
     emergencyLockdown: false,
-    templates: { mcp_cve_shield: 'block', threat_campaigns: 'block', developer_domain_reputation: 'block', tool_integrity_rugpull: 'block', outbound_dlp_ssrf: 'block', response_injection_guard: 'block', excessive_agency_guard: 'block' },
+    templates: { mcp_cve_shield: 'block', threat_campaigns: 'block', developer_domain_reputation: 'block', tool_integrity_rugpull: 'block', outbound_dlp_ssrf: 'block', response_injection_guard: 'block', excessive_agency_guard: 'block', memory_poisoning_guard: 'block', system_prompt_guard: 'block', vector_rag_guard: 'block', grounding_schema_guard: 'block' },
   };
   const ev = evaluateOutboundRequest(index, evalPolicy, { upstream: { ...upstream, mode: 'enforce' }, mcpMethod: 'tools/list', rawBody: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' });
 

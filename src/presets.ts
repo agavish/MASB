@@ -16,12 +16,16 @@ export const RULE_TEMPLATES: TemplateMetadata[] = [
   { id: 'outbound_dlp_ssrf', name: 'Outbound DLP & SSRF Egress Guard', category: 'Runtime Wire Defense', description: 'Blocks API keys, cloud tokens, and JWTs leaking in tool arguments, and stops SSRF to loopback, RFC1918, IPv6, and cloud metadata IPs.', recommendedAction: 'block' },
   { id: 'response_injection_guard', name: 'Indirect Prompt Injection Filter', category: 'Runtime Wire Defense', description: 'Inspects upstream tool responses for prompt-injection payloads attempting to hijack agent instructions.', recommendedAction: 'block' },
   { id: 'excessive_agency_guard', name: 'Excessive Agency & Destructive Tool Guard (LLM06)', category: 'Runtime Wire Defense', description: 'Blocks destructive tool calls (delete, drop, rm, exec, transfer) and dangerous SQL/shell payloads unless explicitly allowlisted.', recommendedAction: 'block' },
+  { id: 'memory_poisoning_guard', name: 'Memory & Corpus Poisoning Guard (LLM04)', category: 'Runtime Wire Defense', description: 'Blocks prompt injections written into persistent memory/KB MCP tools and enforces session taint walls against lethal-trifecta exfiltration.', recommendedAction: 'block' },
+  { id: 'system_prompt_guard', name: 'System Prompt Leakage Guard (LLM07)', category: 'Runtime Wire Defense', description: 'Detects invisible canary tokens and hashed 6-gram prompt shingles leaking via tool arguments or LLM responses without storing raw prompts.', recommendedAction: 'block' },
+  { id: 'vector_rag_guard', name: 'Vector & RAG Tenant Isolation Guard (LLM08)', category: 'Runtime Wire Defense', description: 'Enforces per-agent tenant/namespace scoping and topK bounds on vector database MCP queries to prevent cross-tenant retrieval leakage.', recommendedAction: 'block' },
+  { id: 'grounding_schema_guard', name: 'Tool Schema & Provenance Grounding Guard (LLM09)', category: 'Runtime Wire Defense', description: 'Validates outbound tool arguments against pinned inputSchema definitions and flags ungrounded entity references.', recommendedAction: 'log' },
 ];
 
 export const PRESET_TEMPLATES: Record<PolicyPreset, Record<TemplateId, RuleAction>> = {
-  strict: { mcp_cve_shield: 'block', threat_campaigns: 'block', developer_domain_reputation: 'block', tool_integrity_rugpull: 'block', outbound_dlp_ssrf: 'block', response_injection_guard: 'block', excessive_agency_guard: 'block' },
-  balanced: { mcp_cve_shield: 'block', threat_campaigns: 'block', developer_domain_reputation: 'block', tool_integrity_rugpull: 'block', outbound_dlp_ssrf: 'block', response_injection_guard: 'log', excessive_agency_guard: 'block' },
-  monitor: { mcp_cve_shield: 'log', threat_campaigns: 'log', developer_domain_reputation: 'log', tool_integrity_rugpull: 'log', outbound_dlp_ssrf: 'log', response_injection_guard: 'log', excessive_agency_guard: 'log' },
+  strict: { mcp_cve_shield: 'block', threat_campaigns: 'block', developer_domain_reputation: 'block', tool_integrity_rugpull: 'block', outbound_dlp_ssrf: 'block', response_injection_guard: 'block', excessive_agency_guard: 'block', memory_poisoning_guard: 'block', system_prompt_guard: 'block', vector_rag_guard: 'block', grounding_schema_guard: 'block' },
+  balanced: { mcp_cve_shield: 'block', threat_campaigns: 'block', developer_domain_reputation: 'block', tool_integrity_rugpull: 'block', outbound_dlp_ssrf: 'block', response_injection_guard: 'log', excessive_agency_guard: 'block', memory_poisoning_guard: 'block', system_prompt_guard: 'block', vector_rag_guard: 'block', grounding_schema_guard: 'log' },
+  monitor: { mcp_cve_shield: 'log', threat_campaigns: 'log', developer_domain_reputation: 'log', tool_integrity_rugpull: 'log', outbound_dlp_ssrf: 'log', response_injection_guard: 'log', excessive_agency_guard: 'log', memory_poisoning_guard: 'log', system_prompt_guard: 'log', vector_rag_guard: 'log', grounding_schema_guard: 'log' },
 };
 
 export function createDefaultPolicy(preset: PolicyPreset = 'balanced'): PolicyConfig {
@@ -30,7 +34,7 @@ export function createDefaultPolicy(preset: PolicyPreset = 'balanced'): PolicyCo
     emergencyLockdown: false,
     reputationThreshold: preset === 'strict' ? 60 : 40,
     templates: { ...PRESET_TEMPLATES[preset] },
-    rateLimit: { maxCallsPerMinute: 120, loopThreshold: 12 },
+    rateLimit: { maxCallsPerMinute: 120, loopThreshold: 12, maxTokensPerMinute: 250_000 },
     allowlist: { domains: [], packages: [], developers: [], tools: [] },
     denylist: { domains: [], packages: [], developers: [], tools: [] },
     exclusions: [],

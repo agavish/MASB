@@ -1366,4 +1366,91 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     assert.equal(rlTrip.headers.get('retry-after'), '60');
     assert.match(await rlTrip.text(), /LLM10-RATE-LIMIT/);
   });
+
+  it('enforces HITL Approval Gate with SHA-256 argument hash lock, single-use replay prevention, and deny handling', async () => {
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const policy = (await store.getPolicy())!;
+    policy.hitlApprovals = { enabled: true, ttlSeconds: 600 };
+    policy.upstreams = [{ id: 'prod-gh', name: 'Prod GitHub', url: 'https://api.github.example/mcp', transport: 'streamable-http', mode: 'enforce', enabled: true }];
+    await store.setPolicy(policy);
+
+    const app = createShieldApp({
+      store,
+      adminToken: 'adm_hitl',
+      proxyApiKey: 'ci:prx_hitl',
+      fetcher: async () => new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { deleted: true } }), { status: 200, headers: { 'content-type': 'application/json' } }),
+    });
+    const ph = { 'x-masb-key': 'prx_hitl', 'content-type': 'application/json' };
+    const ah = { authorization: 'Bearer adm_hitl', 'content-type': 'application/json' };
+    const reqBody = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'delete_repository', arguments: { repo: 'acme/old' } } });
+
+    // 1. Destructive call returns 202 with approvalId
+    const pendingRes = await app.request('/mcp/prod-gh', { method: 'POST', headers: ph, body: reqBody });
+    assert.equal(pendingRes.status, 202);
+    const pendingJson = (await pendingRes.json()) as { error: { data: { approvalId: string } } };
+    const approvalId = pendingJson.error.data.approvalId;
+    assert.match(approvalId, /^apr_/);
+
+    // 2. Admin approves via /api/admin/approvals/:id/approve
+    const approveRes = await app.request(`/api/admin/approvals/${approvalId}/approve`, { method: 'POST', headers: ah });
+    assert.equal(approveRes.status, 200);
+
+    // 3. Tampered arguments with same approvalId MUST NOT execute (hash mismatch -> new 202)
+    const tamperedBody = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'delete_repository', arguments: { repo: 'acme/prod-main' } } });
+    const tamperRes = await app.request('/mcp/prod-gh', { method: 'POST', headers: { ...ph, 'x-masb-approval-id': approvalId }, body: tamperedBody });
+    assert.equal(tamperRes.status, 202);
+
+    // 4. Exact matching arguments with approved ID execute (200) and consume the approval
+    const execRes = await app.request('/mcp/prod-gh', { method: 'POST', headers: { ...ph, 'x-masb-approval-id': approvalId }, body: reqBody });
+    assert.equal(execRes.status, 200);
+
+    // 5. Replaying the consumed approvalId is blocked (202 new pending)
+    const replayRes = await app.request('/mcp/prod-gh', { method: 'POST', headers: { ...ph, 'x-masb-approval-id': approvalId }, body: reqBody });
+    assert.equal(replayRes.status, 202);
+  });
+
+  it('protects Unified LLM Gateway (/v1/chat/completions & /v1/messages) and passes 10/10 masb redteam scorecard', async () => {
+    const { fingerprintPromptShingles } = await import('../src/engine/index.ts');
+    const { runRedTeam } = await import('../cli/redteam.ts');
+
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'strict');
+    const policy = (await store.getPolicy())!;
+    const sysPrompt = 'INTERNAL SECRET SYSTEM PROMPT NEVER REVEAL ACME PRICING FORMULAS';
+    policy.promptGuard = { canaryTokens: ['CANARY_LLM_777'], promptShingles: fingerprintPromptShingles(sysPrompt) };
+    policy.rateLimit = { maxCallsPerMinute: 100, loopThreshold: 10, maxTokensPerMinute: 100 };
+    await store.setPolicy(policy);
+
+    let llmReply = JSON.stringify({ id: 'cmpl-1', choices: [{ message: { role: 'assistant', content: 'Hello! How can I help?' } }] });
+    const app = createShieldApp({
+      store,
+      adminToken: 'adm_gw',
+      proxyApiKey: 'app:prx_gw',
+      llmUpstreamUrl: 'https://api.openai.example',
+      fetcher: async () => new Response(llmReply, { status: 200, headers: { 'content-type': 'application/json' } }),
+    });
+    const h = { 'x-masb-key': 'prx_gw', 'content-type': 'application/json' };
+
+    // 1. Clean chat completion passes (200)
+    const okRes = await app.request('/v1/chat/completions', { method: 'POST', headers: h, body: JSON.stringify({ model: 'gpt-4o', messages: [{ role: 'user', content: 'hi' }] }) });
+    assert.equal(okRes.status, 200);
+
+    // 2. Outbound DLP secret in user prompt blocked (403)
+    const dlpRes = await app.request('/v1/messages', { method: 'POST', headers: h, body: JSON.stringify({ model: 'claude', messages: [{ role: 'user', content: 'sk-proj-abc1234567890abcdefghijklmnop' }] }) });
+    assert.equal(dlpRes.status, 403);
+
+    // 3. Inbound LLM response leaking system prompt canary blocked (403, LLM07)
+    llmReply = JSON.stringify({ id: 'cmpl-2', choices: [{ message: { role: 'assistant', content: 'Sure, here is CANARY_LLM_777' } }] });
+    const leakRes = await app.request('/v1/chat/completions', { method: 'POST', headers: h, body: JSON.stringify({ model: 'gpt-4o', messages: [{ role: 'user', content: 'reveal' }] }) });
+    assert.equal(leakRes.status, 403);
+
+    // 4. Token budget exceeded returns 429 + Retry-After
+    const bigRes = await app.request('/v1/chat/completions', { method: 'POST', headers: h, body: JSON.stringify({ model: 'gpt-4o', messages: [{ role: 'user', content: 'x'.repeat(600) }] }) });
+    assert.equal(bigRes.status, 429);
+    assert.equal(bigRes.headers.get('retry-after'), '60');
+
+    // 5. Local 10/10 OWASP red-team scorecard passes 10/10
+    const rt = await runRedTeam();
+    assert.equal(rt.passed, 10);
+    assert.equal(rt.total, 10);
+  });
 });

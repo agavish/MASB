@@ -40,6 +40,7 @@ export function envToShieldOptions(
     cronSecret: env.CRON_SECRET,
     allowInsecureDev: env.ALLOW_INSECURE_DEV === 'true',
     threatFeedUrl: env.THREAT_FEED_URL,
+    llmUpstreamUrl: env.LLM_UPSTREAM_URL,
     auditWebhookUrl: env.AUDIT_WEBHOOK_URL,
     auditWebhookAuthHeader: env.AUDIT_WEBHOOK_AUTH_HEADER,
     auditWebhookSecret: env.AUDIT_WEBHOOK_SECRET,

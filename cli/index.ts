@@ -5,6 +5,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runRedTeam } from './redteam.ts';
 import { scanTargets } from './scan.ts';
 import { runStdioShim } from './stdio.ts';
 import { discoverAndRankLocalMcps, syncToFirewall } from './sync.ts';
@@ -19,6 +20,7 @@ const printHelp = () => console.log(`
     masb deploy cloudflare [--domain masb.yourdomain.ai]   Deploy to Cloudflare Workers (auto-login, KV, secrets)
     masb deploy vercel [--temporary]                       Deploy to Vercel Edge
     masb scan [--path <dir|file>] [--json]                 Audit local mcp.json & SKILL.md files
+    masb redteam [--url <https://...>] [--key <KEY>]       Run 10/10 OWASP LLM Top 10 red-team scorecard
     masb sync [--url <https://...>] [--token <TOKEN>]      Auto-discover, risk-rank & sync local MCPs
     masb wrap <mcp.json> --url <https://...> --key <KEY>   Wrap remote MCPs with MASB (creates .masb.bak)
     masb stdio [--dry-run] -- <cmd> [args...]              Run a local stdio MCP behind the MASB airlock
@@ -112,6 +114,18 @@ async function main() {
       else { report.findings.forEach((f) => console.log(`  [${f.severity.toUpperCase().padEnd(8)}] ${f.ruleId}: ${f.title} (${f.target})\n             ${f.reason}`)); console.log(''); }
     }
     if (args.includes('--fail-on-critical') && report.summary.critical > 0) process.exit(1);
+    return;
+  }
+
+  if (cmd === 'redteam') {
+    const res = await runRedTeam({ url: opt('--url'), key: opt('--key'), upstream: opt('--upstream') });
+    if (args.includes('--json')) console.log(JSON.stringify(res, null, 2));
+    else {
+      console.log(`\nMASB OWASP LLM Top 10 Red-Team Scorecard (${res.mode} mode: ${res.passed}/${res.total} passed)\n`);
+      res.results.forEach((r) => console.log(`  [${r.pass ? 'PASS' : 'FAIL'}] ${r.owasp}  ${r.name.padEnd(38)} (${r.detail})`));
+      console.log('');
+    }
+    if (res.passed < res.total) process.exit(1);
     return;
   }
 

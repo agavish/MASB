@@ -2,7 +2,11 @@ export type Severity = 'critical' | 'high' | 'medium' | 'low';
 export type RuleAction = 'block' | 'log' | 'off';
 export type PolicyPreset = 'strict' | 'balanced' | 'monitor';
 export type UpstreamMode = 'enforce' | 'dry_run';
-export type TemplateId = 'mcp_cve_shield' | 'threat_campaigns' | 'developer_domain_reputation' | 'tool_integrity_rugpull' | 'outbound_dlp_ssrf' | 'response_injection_guard' | 'excessive_agency_guard';
+export type TemplateId =
+  | 'mcp_cve_shield' | 'threat_campaigns' | 'developer_domain_reputation'
+  | 'tool_integrity_rugpull' | 'outbound_dlp_ssrf' | 'response_injection_guard'
+  | 'excessive_agency_guard' | 'memory_poisoning_guard' | 'system_prompt_guard'
+  | 'vector_rag_guard' | 'grounding_schema_guard';
 
 export interface CveRecord {
   id: string; package: string; ecosystem: 'npm' | 'pypi' | 'docker' | 'http-mcp' | 'api';
@@ -50,7 +54,10 @@ export interface ScopedExclusion { id: string; upstreamId: string; ruleId: strin
 export interface PolicyConfig {
   preset: PolicyPreset | 'custom'; emergencyLockdown: boolean; reputationThreshold: number;
   templates: Record<TemplateId, RuleAction>;
-  rateLimit?: { maxCallsPerMinute: number; loopThreshold?: number };
+  rateLimit?: { maxCallsPerMinute: number; loopThreshold?: number; maxTokensPerMinute?: number };
+  promptGuard?: { canaryTokens?: string[]; promptShingles?: string[]; minShingleMatches?: number };
+  ragPolicy?: { enforceTenantScope?: boolean; agentTenants?: Record<string, string>; maxTopK?: number };
+  hitlApprovals?: { enabled: boolean; ttlSeconds?: number; webhookUrl?: string };
   allowlist: { domains: string[]; packages: string[]; developers: string[]; tools: string[] };
   denylist: { domains: string[]; packages: string[]; developers: string[]; tools: string[] };
   exclusions: ScopedExclusion[]; upstreams: UpstreamServer[]; updatedAt: string;
@@ -69,11 +76,18 @@ export interface AuditEvent {
   rulepackVersion: string; matches: RuleMatch[]; redactedPreview?: string; driftDetected?: boolean; pinnedHash?: string;
   adminAction?: string; seq?: number; prevHash?: string; eventHash?: string;
 }
-export interface PinnedToolSummary { name: string; description: string }
+export interface PinnedToolSummary { name: string; description: string; inputSchema?: { required?: string[]; properties?: Record<string, unknown>; additionalProperties?: boolean } }
 export interface ToolPinRecord {
   upstreamId: string; sha256: string; toolNames: string[]; pinnedTools?: PinnedToolSummary[];
   pinnedAt: string; lastSeenAt: string; driftCount: number; lastDriftTools?: string[]; lastDriftToolsDetail?: PinnedToolSummary[];
 }
+export interface PendingApproval {
+  id: string; argsHash: string; clientId: string; upstreamId: string; toolName: string;
+  argsPreview: string; reason: string; ruleIds: string[]; status: 'pending' | 'approved' | 'denied' | 'consumed' | 'expired';
+  createdAt: string; expiresAt: string; decidedBy?: string; decidedAt?: string;
+}
+export interface SessionTaintHop { ts: string; stage: 'ingest' | 'propagate' | 'blocked'; upstreamId: string; toolName?: string; verdict: string; ruleIds: string[] }
+export interface SessionTaintTrace { sessionId: string; clientId: string; tainted: boolean; taintReason?: string; updatedAt: string; hops: SessionTaintHop[] }
 export interface UpstreamImpact {
   upstreamId: string; upstreamName: string;
   findings: Array<{ ruleId: string; severity: Severity; title: string; reason: string; remediation?: string }>;

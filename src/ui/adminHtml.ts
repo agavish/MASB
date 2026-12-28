@@ -428,13 +428,15 @@ document.getElementById('view-overview').innerHTML = \`
 async function loadAll() {
 if (state.loading && !state.overview) renderSkeleton();
 try {
-const [overview, policyRes, intel, auditRes, pinsRes, meRes] = await Promise.all([
+const [overview, policyRes, intel, auditRes, pinsRes, meRes, approvalsRes, taintRes] = await Promise.all([
 api('/api/admin/overview'),
 api('/api/admin/policy'),
 api('/api/admin/intel'),
 api('/api/admin/audit?limit=150'),
 api('/api/admin/pins'),
 api('/api/admin/me'),
+api('/api/admin/approvals').catch(() => ({ approvals: [] })),
+api('/api/admin/taint').catch(() => ({ traces: [] })),
 ]);
 state.loading = false;
 state.overview = overview;
@@ -443,6 +445,8 @@ state.templates = policyRes.templates;
 state.intel = intel;
 state.audit = auditRes.events;
 state.pins = pinsRes.pins;
+state.approvals = approvalsRes.approvals || [];
+state.taintTraces = taintRes.traces || [];
 const ident = meRes.identity;
 document.getElementById('identity-meta').textContent =
 ident ? (ident.subject + ' (' + ident.provider + ')') : 'Authenticated';
@@ -726,6 +730,23 @@ return \`
 }).join('')}
 </tbody></table></div>
 \`}
+</div></div><div class="grid-2" style="margin-top:16px;"><div class="card"><div class="section-title">HITL Pending Approvals <span class="pill amber">\${esc((state.approvals || []).filter(a => a.status === 'pending').length)} pending</span></div>
+\${!(state.approvals || []).length ? '<div class="sub">No high-impact destructive tool calls awaiting human approval. Enable <code>hitlApprovals.enabled</code> in policy to gate LLM06 actions.</div>' : \`
+<div class="table-wrap"><table><thead><tr><th>Tool &amp; MCP</th><th>Status</th><th>Action</th></tr></thead><tbody>
+\${(state.approvals || []).slice(0, 6).map(a => \`
+<tr><td><strong>\${esc(a.toolName)}</strong> <span class="mono" style="color:var(--muted);">\${esc(a.upstreamId)}</span><div class="sub">\${esc(a.reason)}</div></td>
+<td>\${a.status === 'pending' ? '<span class="pill amber">PENDING</span>' : a.status === 'approved' ? '<span class="pill green">APPROVED</span>' : '<span class="pill red">' + esc(a.status.toUpperCase()) + '</span>'}</td>
+<td>\${a.status === 'pending' ? '<button class="btn primary sm" data-action="hitl-decide" data-id="' + esc(a.id) + '" data-decision="approve">Approve</button> <button class="btn sm" data-action="hitl-decide" data-id="' + esc(a.id) + '" data-decision="deny">Deny</button>' : '<span class="mono" style="color:var(--muted);">' + esc(a.decidedBy || a.status) + '</span>'}</td></tr>
+\`).join('')}
+</tbody></table></div>\`}
+</div><div class="card"><div class="section-title">Session Taint Graph <span class="pill red">\${esc((state.taintTraces || []).filter(t => t.tainted).length)} tainted</span></div>
+\${!(state.taintTraces || []).length ? '<div class="sub">No active tainted agent sessions. Multi-hop lethal-trifecta chains (untrusted ingest -> memory/egress) appear here in real time.</div>' : \`
+<div class="table-wrap"><table><thead><tr><th>Session</th><th>Taint Chain</th></tr></thead><tbody>
+\${(state.taintTraces || []).slice(0, 6).map(t => \`
+<tr><td><strong>\${esc(t.clientId)}</strong><div class="sub mono">\${esc(t.sessionId.slice(0, 18))}</div></td>
+<td>\${(t.hops || []).map(h => '<span class="pill ' + (h.stage === 'blocked' ? 'red' : h.stage === 'ingest' ? 'amber' : 'blue') + '" style="margin:2px;">' + esc(h.stage.toUpperCase() + ': ' + (h.toolName || h.upstreamId)) + '</span>').join(' &rarr; ')}</td></tr>
+\`).join('')}
+</tbody></table></div>\`}
 </div></div>
 \`;
 }
@@ -1256,6 +1277,10 @@ const action = btn.dataset.action;
 try {
 if (action === 'goto-tab') {
 switchTab(btn.dataset.tab);
+} else if (action === 'hitl-decide') {
+await api('/api/admin/approvals/' + encodeURIComponent(btn.dataset.id) + '/' + encodeURIComponent(btn.dataset.decision), { method: 'POST', body: '{}' });
+toast('Approval ' + btn.dataset.decision + 'd');
+await loadAll();
 } else if (action === 'audit-refresh') {
 setBtnLoading(btn, true, 'Refreshing…');
 await loadAll();
