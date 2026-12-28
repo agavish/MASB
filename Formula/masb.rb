@@ -1,7 +1,7 @@
 class Masb < Formula
   desc "MASB: MCP Access Security Broker (<1ms edge firewall, scanner & stdio airlock for AI agents)"
   homepage "https://github.com/agavish/MASB"
-  url "https://registry.npmjs.org/masb-cli/-/masb-cli-0.2.0.tgz"
+  url "https://registry.npmjs.org/masb-cli/-/masb-cli-0.2.1.tgz"
   license "MIT"
 
   depends_on "node"

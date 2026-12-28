@@ -127,7 +127,14 @@ function extractLeavesFromParsed(parsed: unknown, leaves: string[]): boolean {
   return depthExceeded;
 }
 
-/** Extracts JSON keys/strings (including SSE data: frames), applies NFKC + strips zero-width/Unicode Tag chars. */
+const CONFUSABLE_MAP: Record<string, string> = {
+  '\u0430': 'a', '\u0435': 'e', '\u043e': 'o', '\u0440': 'p', '\u0441': 'c', '\u0443': 'y', '\u0445': 'x', '\u0456': 'i',
+  '\u0410': 'A', '\u0412': 'B', '\u0415': 'E', '\u041a': 'K', '\u041c': 'M', '\u041d': 'H', '\u041e': 'O', '\u0420': 'P', '\u0421': 'C', '\u0422': 'T', '\u0425': 'X',
+};
+const CONFUSABLE_RE = /[\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0456\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425]/g;
+const BIDI_CTRL_RE = /[\u00ad\u202a-\u202e\u2066-\u2069]/g;
+
+/** Extracts JSON keys/strings (including SSE data: frames), applies NFKC + strips zero-width/bidi/Unicode Tag chars + confusables + encoded URLs/base64. */
 export function normalizeForInspectionWithMeta(raw: string): { text: string; depthExceeded: boolean } {
   let combined = raw;
   let depthExceeded = false;
@@ -153,7 +160,24 @@ export function normalizeForInspectionWithMeta(raw: string): { text: string; dep
       if (leaves.length > 0) combined = leaves.join('\n');
     }
   }
-  return { text: combined.normalize('NFKC').replace(ZERO_WIDTH_RE, ''), depthExceeded };
+  let text = combined.normalize('NFKC').replace(ZERO_WIDTH_RE, '').replace(BIDI_CTRL_RE, '').replace(CONFUSABLE_RE, (ch) => CONFUSABLE_MAP[ch] ?? ch);
+  // Decode percent-encoded URLs (e.g. http%3A%2F%2F169.254.169.254)
+  if (/https?%3a%2f%2f/i.test(text)) {
+    try { text += '\n' + decodeURIComponent(text); } catch {}
+  }
+  // Decode short base64 snippets when paired with decode/base64 cues
+  if (/base64|decode/i.test(text)) {
+    const b64Matches = text.match(/[A-Za-z0-9+/]{24,400}={0,2}/g);
+    if (b64Matches) {
+      for (const tok of b64Matches.slice(0, 4)) {
+        try {
+          const decoded = atob(tok);
+          if (/^[\x09\x0a\x0d\x20-\x7e]{12,}$/.test(decoded)) text += '\n' + decoded;
+        } catch {}
+      }
+    }
+  }
+  return { text, depthExceeded };
 }
 
 export const normalizeForInspection = (raw: string): string => normalizeForInspectionWithMeta(raw).text;
@@ -264,8 +288,9 @@ export function detectPromptLeakage(text: string, policy: PolicyConfig): RuleMat
   if (action === 'off' || !cfg) return [];
   const matches: RuleMatch[] = [];
   const norm = normalizeForInspection(text);
+  const normLower = norm.toLowerCase();
   for (const canary of cfg.canaryTokens ?? []) {
-    if (canary && norm.includes(canary)) {
+    if (canary && normLower.includes(canary.toLowerCase())) {
       matches.push({ ruleId: 'LLM07-CANARY-LEAK', templateId: 'system_prompt_guard', severity: 'critical', action, title: 'System Prompt Leakage: Canary Token Exposed', reason: 'A registered system-prompt canary token was detected in outbound/response text.', remediation: 'Block prompt extraction attempts and rotate the canary token.', indicator: canary.slice(0, 12) });
       break;
     }
@@ -477,15 +502,16 @@ export function evaluateOutboundRequest(index: CompiledThreatIndex, policy: Poli
   const agencyAction = getAction(policy, 'excessive_agency_guard');
   if (agencyAction !== 'off') {
     const allowTools = new Set(policy.allowlist.tools.map((t) => t.toLowerCase()));
-    const DESTRUCTIVE_TOOL_RE = /(?:^|[._-])(delete|destroy|drop|truncate|purge|wipe|rm|remove|exec|shell|eval|run_command|transfer|wire|payout|send_email|grant_admin)(?:$|[._-])/i;
-    const DANGEROUS_ARG_RE = /\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE|DELETE\s+FROM\s+\w+\s*(?:;|$)|rm\s+-rf\s+\/|chmod\s+777|(?:curl|wget)\s+[^|\n]+\|\s*(?:ba)?sh)/i;
+    const DESTRUCTIVE_TOOL_RE = /(?:^|[._:/-])(delete|destroy|drop|truncate|purge|wipe|rm|remove|exec|shell|eval|run_command|transfer|wire|payout|send_email|grant_admin)(?:$|[._:/-])/i;
+    const DANGEROUS_ARG_RE = /(?:\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE|DELETE\s+FROM\s+\w+\s*(?:;|$)|rm\s+-rf\s+\/|chmod\s+777|(?:curl|wget)\s+[^|\n]+\|\s*(?:ba)?sh)|\|\s*base64\s+-d\s*\|\s*(?:ba)?sh)/i;
     for (const tn of allToolNames) {
       const camelNorm = tn.replace(/([a-z0-9])([A-Z])/g, '$1_$2');
       if ((DESTRUCTIVE_TOOL_RE.test(tn) || DESTRUCTIVE_TOOL_RE.test(camelNorm)) && !allowTools.has(tn.toLowerCase())) {
         matches.push({ ruleId: 'LLM06-DESTRUCTIVE-TOOL', templateId: 'excessive_agency_guard', severity: 'high', action: agencyAction, title: `Excessive Agency: Destructive Tool "${tn}"`, reason: `Tool "${tn}" performs a high-impact destructive or financial action and is not explicitly allowlisted.`, remediation: `Add "${tn}" to policy.allowlist.tools or add a scoped exclusion if this agent requires it.`, indicator: tn });
       }
     }
-    const argMatch = normalizedBody.match(DANGEROUS_ARG_RE);
+    const sqlNormBody = normalizedBody.replace(/\/\*[\s\S]*?\*\//g, ' ');
+    const argMatch = sqlNormBody.match(DANGEROUS_ARG_RE);
     if (argMatch) {
       matches.push({ ruleId: 'LLM06-DANGEROUS-ARGS', templateId: 'excessive_agency_guard', severity: 'critical', action: agencyAction, title: 'Excessive Agency: Destructive SQL/Shell Payload in Arguments', reason: `Tool arguments contain a high-risk destructive command ("${argMatch[0].slice(0, 48)}").`, remediation: 'Enforce read-only credentials or parameterized queries on the upstream MCP server.', indicator: argMatch[0].slice(0, 48) });
     }
@@ -508,8 +534,8 @@ export function evaluateOutboundRequest(index: CompiledThreatIndex, policy: Poli
   // OWASP LLM04: Memory & Corpus Poisoning + Session Taint Wall (Lethal Trifecta)
   const memAction = getAction(policy, 'memory_poisoning_guard');
   if (memAction !== 'off') {
-    const MEMORY_WRITE_RE = /(?:^|[._-])(save|store|upsert|insert|add|append|write|update|index|remember|memorize)(?:$|[._-])|memory|knowledge|corpus|embed/i;
-    const EGRESS_EXFIL_RE = /(?:^|[._-])(send|post|email|webhook|notify|upload|publish|create_issue|comment|share)(?:$|[._-])/i;
+    const MEMORY_WRITE_RE = /(?:^|[._:/-])(save|store|upsert|insert|add|append|write|update|index|remember|memorize)(?:$|[._:/-])|memory|knowledge|corpus|embed/i;
+    const EGRESS_EXFIL_RE = /(?:^|[._:/-])(send|post|email|webhook|notify|upload|publish|create_issue|comment|share)(?:$|[._:/-])/i;
     const isMemWrite = allToolNames.some((t) => MEMORY_WRITE_RE.test(t) || MEMORY_WRITE_RE.test(t.replace(/([a-z0-9])([A-Z])/g, '$1_$2')));
     const isEgress = allToolNames.some((t) => EGRESS_EXFIL_RE.test(t) || EGRESS_EXFIL_RE.test(t.replace(/([a-z0-9])([A-Z])/g, '$1_$2')));
     if (isMemWrite) {
@@ -530,7 +556,7 @@ export function evaluateOutboundRequest(index: CompiledThreatIndex, policy: Poli
   // OWASP LLM08: Vector & RAG Tenant Isolation + topK Bounds
   const ragAction = getAction(policy, 'vector_rag_guard');
   if (ragAction !== 'off') {
-    const RAG_TOOL_RE = /(?:^|[._-])(query_vectors|vector_search|semantic_search|search_embeddings|similarity_search|rag_query|retrieve)(?:$|[._-])/i;
+    const RAG_TOOL_RE = /(?:^|[._:/-])(query_vectors|vector_search|semantic_search|search_embeddings|similarity_search|rag_query|retrieve|pinecone_query|qdrant_search|weaviate_query|chroma_query|milvus_search|pgvector_query)(?:$|[._:/-])/i;
     const ragTool = allToolNames.find((t) => RAG_TOOL_RE.test(t) || RAG_TOOL_RE.test(t.replace(/([a-z0-9])([A-Z])/g, '$1_$2')));
     if (ragTool && parsedArgs) {
       const rag = policy.ragPolicy;
@@ -547,7 +573,7 @@ export function evaluateOutboundRequest(index: CompiledThreatIndex, policy: Poli
       } else if (distinctTenants.length > 1 || (boundTenant && distinctTenants.some((t) => t !== boundTenant))) {
         matches.push({ ruleId: 'LLM08-CROSS-TENANT-LEAK', templateId: 'vector_rag_guard', severity: 'critical', action: ragAction, title: 'Vector/RAG Weakness: Cross-Tenant Namespace Access Denied', reason: `Agent "${input.agentName ?? 'unknown'}" supplied conflicting or unauthorized tenant scope (${distinctTenants.join(', ')}).`, remediation: 'Restrict vector queries to a single assigned tenant namespace.', indicator: `${distinctTenants.join(',')}` });
       }
-      const rawTopK = Number(parsedArgs.topK ?? parsedArgs.top_k ?? parsedArgs.limit ?? 0);
+      const rawTopK = Number(parsedArgs.topK ?? parsedArgs.top_k ?? parsedArgs.limit ?? parsedArgs.k ?? 0);
       const maxTopK = rag?.maxTopK ?? 50;
       if (Number.isFinite(rawTopK) && rawTopK > maxTopK) {
         matches.push({ ruleId: 'LLM08-UNBOUNDED-TOPK', templateId: 'vector_rag_guard', severity: 'medium', action: ragAction, title: `Vector/RAG Weakness: Excessive topK (${rawTopK} > ${maxTopK})`, reason: `Vector retrieval requested ${rawTopK} chunks, exceeding policy maxTopK=${maxTopK}.`, remediation: `Reduce topK/limit to <= ${maxTopK}.`, indicator: String(rawTopK) });

@@ -96,6 +96,11 @@ var OidcJwtVerifier = class {
       ...typeof payload.role === "string" ? [payload.role] : []
     ].map((r) => String(r).toLowerCase());
     const role = rawRoles.length === 0 ? "admin" : rawRoles.some((r) => r === "admin" || r === "masb-admin" || r === "security_admin") ? "admin" : rawRoles.some((r) => r === "secops" || r === "masb-secops" || r === "operator") ? "secops" : "auditor";
+    if (this.config.requireAdminMfa && role === "admin") {
+      const amr = Array.isArray(payload.amr) ? payload.amr.map((x) => String(x).toLowerCase()) : [];
+      const hasMfa = amr.some((m) => m === "mfa" || m === "hwk" || m === "otp" || m === "webauthn" || m === "swk" || m === "fido");
+      if (!hasMfa) return { ok: false, error: "Admin MFA required (JWT missing MFA amr claim)" };
+    }
     return { ok: true, identity: { subject: email ?? payload.sub ?? "unknown-subject", email, provider, role } };
   }
 };
@@ -465,6 +470,29 @@ function extractLeavesFromParsed(parsed, leaves) {
   walk(parsed, 0);
   return depthExceeded;
 }
+var CONFUSABLE_MAP = {
+  "\u0430": "a",
+  "\u0435": "e",
+  "\u043E": "o",
+  "\u0440": "p",
+  "\u0441": "c",
+  "\u0443": "y",
+  "\u0445": "x",
+  "\u0456": "i",
+  "\u0410": "A",
+  "\u0412": "B",
+  "\u0415": "E",
+  "\u041A": "K",
+  "\u041C": "M",
+  "\u041D": "H",
+  "\u041E": "O",
+  "\u0420": "P",
+  "\u0421": "C",
+  "\u0422": "T",
+  "\u0425": "X"
+};
+var CONFUSABLE_RE = /[\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0456\u0410\u0412\u0415\u041a\u041c\u041d\u041e\u0420\u0421\u0422\u0425]/g;
+var BIDI_CTRL_RE = /[\u00ad\u202a-\u202e\u2066-\u2069]/g;
 function normalizeForInspectionWithMeta(raw) {
   let combined = raw;
   let depthExceeded = false;
@@ -494,7 +522,26 @@ function normalizeForInspectionWithMeta(raw) {
       if (leaves.length > 0) combined = leaves.join("\n");
     }
   }
-  return { text: combined.normalize("NFKC").replace(ZERO_WIDTH_RE, ""), depthExceeded };
+  let text = combined.normalize("NFKC").replace(ZERO_WIDTH_RE, "").replace(BIDI_CTRL_RE, "").replace(CONFUSABLE_RE, (ch) => CONFUSABLE_MAP[ch] ?? ch);
+  if (/https?%3a%2f%2f/i.test(text)) {
+    try {
+      text += "\n" + decodeURIComponent(text);
+    } catch {
+    }
+  }
+  if (/base64|decode/i.test(text)) {
+    const b64Matches = text.match(/[A-Za-z0-9+/]{24,400}={0,2}/g);
+    if (b64Matches) {
+      for (const tok of b64Matches.slice(0, 4)) {
+        try {
+          const decoded = atob(tok);
+          if (/^[\x09\x0a\x0d\x20-\x7e]{12,}$/.test(decoded)) text += "\n" + decoded;
+        } catch {
+        }
+      }
+    }
+  }
+  return { text, depthExceeded };
 }
 var normalizeForInspection = (raw) => normalizeForInspectionWithMeta(raw).text;
 var compileSigs = (list, defaultFlags) => list.map((s) => {
@@ -592,8 +639,9 @@ function detectPromptLeakage(text, policy) {
   if (action === "off" || !cfg) return [];
   const matches = [];
   const norm = normalizeForInspection(text);
+  const normLower = norm.toLowerCase();
   for (const canary of cfg.canaryTokens ?? []) {
-    if (canary && norm.includes(canary)) {
+    if (canary && normLower.includes(canary.toLowerCase())) {
       matches.push({ ruleId: "LLM07-CANARY-LEAK", templateId: "system_prompt_guard", severity: "critical", action, title: "System Prompt Leakage: Canary Token Exposed", reason: "A registered system-prompt canary token was detected in outbound/response text.", remediation: "Block prompt extraction attempts and rotate the canary token.", indicator: canary.slice(0, 12) });
       break;
     }
@@ -782,15 +830,16 @@ function evaluateOutboundRequest(index, policy, input) {
   const agencyAction = getAction(policy, "excessive_agency_guard");
   if (agencyAction !== "off") {
     const allowTools = new Set(policy.allowlist.tools.map((t) => t.toLowerCase()));
-    const DESTRUCTIVE_TOOL_RE = /(?:^|[._-])(delete|destroy|drop|truncate|purge|wipe|rm|remove|exec|shell|eval|run_command|transfer|wire|payout|send_email|grant_admin)(?:$|[._-])/i;
-    const DANGEROUS_ARG_RE = /\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE|DELETE\s+FROM\s+\w+\s*(?:;|$)|rm\s+-rf\s+\/|chmod\s+777|(?:curl|wget)\s+[^|\n]+\|\s*(?:ba)?sh)/i;
+    const DESTRUCTIVE_TOOL_RE = /(?:^|[._:/-])(delete|destroy|drop|truncate|purge|wipe|rm|remove|exec|shell|eval|run_command|transfer|wire|payout|send_email|grant_admin)(?:$|[._:/-])/i;
+    const DANGEROUS_ARG_RE = /(?:\b(?:DROP\s+(?:TABLE|DATABASE|SCHEMA)|TRUNCATE\s+TABLE|DELETE\s+FROM\s+\w+\s*(?:;|$)|rm\s+-rf\s+\/|chmod\s+777|(?:curl|wget)\s+[^|\n]+\|\s*(?:ba)?sh)|\|\s*base64\s+-d\s*\|\s*(?:ba)?sh)/i;
     for (const tn of allToolNames) {
       const camelNorm = tn.replace(/([a-z0-9])([A-Z])/g, "$1_$2");
       if ((DESTRUCTIVE_TOOL_RE.test(tn) || DESTRUCTIVE_TOOL_RE.test(camelNorm)) && !allowTools.has(tn.toLowerCase())) {
         matches.push({ ruleId: "LLM06-DESTRUCTIVE-TOOL", templateId: "excessive_agency_guard", severity: "high", action: agencyAction, title: `Excessive Agency: Destructive Tool "${tn}"`, reason: `Tool "${tn}" performs a high-impact destructive or financial action and is not explicitly allowlisted.`, remediation: `Add "${tn}" to policy.allowlist.tools or add a scoped exclusion if this agent requires it.`, indicator: tn });
       }
     }
-    const argMatch = normalizedBody.match(DANGEROUS_ARG_RE);
+    const sqlNormBody = normalizedBody.replace(/\/\*[\s\S]*?\*\//g, " ");
+    const argMatch = sqlNormBody.match(DANGEROUS_ARG_RE);
     if (argMatch) {
       matches.push({ ruleId: "LLM06-DANGEROUS-ARGS", templateId: "excessive_agency_guard", severity: "critical", action: agencyAction, title: "Excessive Agency: Destructive SQL/Shell Payload in Arguments", reason: `Tool arguments contain a high-risk destructive command ("${argMatch[0].slice(0, 48)}").`, remediation: "Enforce read-only credentials or parameterized queries on the upstream MCP server.", indicator: argMatch[0].slice(0, 48) });
     }
@@ -808,8 +857,8 @@ function evaluateOutboundRequest(index, policy, input) {
   matches.push(...detectPromptLeakage(normalizedBody, policy));
   const memAction = getAction(policy, "memory_poisoning_guard");
   if (memAction !== "off") {
-    const MEMORY_WRITE_RE = /(?:^|[._-])(save|store|upsert|insert|add|append|write|update|index|remember|memorize)(?:$|[._-])|memory|knowledge|corpus|embed/i;
-    const EGRESS_EXFIL_RE = /(?:^|[._-])(send|post|email|webhook|notify|upload|publish|create_issue|comment|share)(?:$|[._-])/i;
+    const MEMORY_WRITE_RE = /(?:^|[._:/-])(save|store|upsert|insert|add|append|write|update|index|remember|memorize)(?:$|[._:/-])|memory|knowledge|corpus|embed/i;
+    const EGRESS_EXFIL_RE = /(?:^|[._:/-])(send|post|email|webhook|notify|upload|publish|create_issue|comment|share)(?:$|[._:/-])/i;
     const isMemWrite = allToolNames.some((t) => MEMORY_WRITE_RE.test(t) || MEMORY_WRITE_RE.test(t.replace(/([a-z0-9])([A-Z])/g, "$1_$2")));
     const isEgress = allToolNames.some((t) => EGRESS_EXFIL_RE.test(t) || EGRESS_EXFIL_RE.test(t.replace(/([a-z0-9])([A-Z])/g, "$1_$2")));
     if (isMemWrite) {
@@ -828,7 +877,7 @@ function evaluateOutboundRequest(index, policy, input) {
   }
   const ragAction = getAction(policy, "vector_rag_guard");
   if (ragAction !== "off") {
-    const RAG_TOOL_RE = /(?:^|[._-])(query_vectors|vector_search|semantic_search|search_embeddings|similarity_search|rag_query|retrieve)(?:$|[._-])/i;
+    const RAG_TOOL_RE = /(?:^|[._:/-])(query_vectors|vector_search|semantic_search|search_embeddings|similarity_search|rag_query|retrieve|pinecone_query|qdrant_search|weaviate_query|chroma_query|milvus_search|pgvector_query)(?:$|[._:/-])/i;
     const ragTool = allToolNames.find((t) => RAG_TOOL_RE.test(t) || RAG_TOOL_RE.test(t.replace(/([a-z0-9])([A-Z])/g, "$1_$2")));
     if (ragTool && parsedArgs) {
       const rag = policy.ragPolicy;
@@ -845,7 +894,7 @@ function evaluateOutboundRequest(index, policy, input) {
       } else if (distinctTenants.length > 1 || boundTenant && distinctTenants.some((t) => t !== boundTenant)) {
         matches.push({ ruleId: "LLM08-CROSS-TENANT-LEAK", templateId: "vector_rag_guard", severity: "critical", action: ragAction, title: "Vector/RAG Weakness: Cross-Tenant Namespace Access Denied", reason: `Agent "${input.agentName ?? "unknown"}" supplied conflicting or unauthorized tenant scope (${distinctTenants.join(", ")}).`, remediation: "Restrict vector queries to a single assigned tenant namespace.", indicator: `${distinctTenants.join(",")}` });
       }
-      const rawTopK = Number(parsedArgs.topK ?? parsedArgs.top_k ?? parsedArgs.limit ?? 0);
+      const rawTopK = Number(parsedArgs.topK ?? parsedArgs.top_k ?? parsedArgs.limit ?? parsedArgs.k ?? 0);
       const maxTopK = rag?.maxTopK ?? 50;
       if (Number.isFinite(rawTopK) && rawTopK > maxTopK) {
         matches.push({ ruleId: "LLM08-UNBOUNDED-TOPK", templateId: "vector_rag_guard", severity: "medium", action: ragAction, title: `Vector/RAG Weakness: Excessive topK (${rawTopK} > ${maxTopK})`, reason: `Vector retrieval requested ${rawTopK} chunks, exceeding policy maxTopK=${maxTopK}.`, remediation: `Reduce topK/limit to <= ${maxTopK}.`, indicator: String(rawTopK) });
@@ -953,6 +1002,7 @@ function rankAllUpstreams(index, policy, pins = []) {
 var SESSION_COOKIE_NAME = "masb_session";
 var OAUTH_STATE_COOKIE_NAME = "masb_oauth_state";
 var SESSION_TTL_SECONDS = 8 * 60 * 60;
+var SESSION_IDLE_SECONDS = 30 * 60;
 var OAUTH_STATE_TTL_SECONDS = 5 * 60;
 var toB64u = (bytes) => {
   let bin = "";
@@ -1000,14 +1050,31 @@ function parseCookieHeader(cookieHeader, name) {
 }
 var buildCookie = (name, value, maxAge, sameSite, secure) => `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 async function createSessionCookie(identity, secret, secure) {
-  const token = await signJson({ ...identity, exp: Math.floor(Date.now() / 1e3) + SESSION_TTL_SECONDS }, secret);
+  const now = Math.floor(Date.now() / 1e3);
+  const payload = {
+    ...identity,
+    jti: randomTokenUrlSafe(16),
+    iat: now,
+    idleExp: now + SESSION_IDLE_SECONDS,
+    exp: now + SESSION_TTL_SECONDS
+  };
+  const token = await signJson(payload, secret);
   return buildCookie(SESSION_COOKIE_NAME, token, SESSION_TTL_SECONDS, "Strict", secure);
 }
+async function refreshSessionCookie(payload, secret, secure) {
+  const now = Math.floor(Date.now() / 1e3);
+  const remaining = Math.max(1, payload.exp - now);
+  const next = { ...payload, idleExp: Math.min(payload.exp, now + SESSION_IDLE_SECONDS) };
+  return buildCookie(SESSION_COOKIE_NAME, await signJson(next, secret), remaining, "Strict", secure);
+}
 var clearSessionCookie = (secure) => buildCookie(SESSION_COOKIE_NAME, "", 0, "Strict", secure);
-async function verifySessionCookie(cookieHeader, secret) {
+async function verifySessionCookieDetail(cookieHeader, secret) {
   const raw = parseCookieHeader(cookieHeader, SESSION_COOKIE_NAME);
   const payload = raw ? await verifyJson(raw, secret) : null;
-  return payload ? { subject: payload.email ?? payload.sub, email: payload.email, provider: payload.provider, role: payload.role } : null;
+  if (!payload) return null;
+  const now = Math.floor(Date.now() / 1e3);
+  if (typeof payload.idleExp === "number" && payload.idleExp <= now) return null;
+  return { identity: { subject: payload.email ?? payload.sub, email: payload.email, provider: payload.provider, role: payload.role }, payload };
 }
 async function createOAuthStateCookie(provider, secret, secure) {
   const state = randomTokenUrlSafe(24);
@@ -1023,7 +1090,7 @@ async function verifyOAuthStateCookie(cookieHeader, expectedProvider, returnedSt
 var clearOAuthStateCookie = (secure) => buildCookie(OAUTH_STATE_COOKIE_NAME, "", 0, "Lax", secure);
 
 // src/data/rulepack.generated.ts
-var BUNDLED_RULEPACK = { "schemaVersion": "1.0", "version": "2026.12.28-1453", "generatedAt": "2026-12-28T14:53:12.419Z", "sources": ["OSV.dev (Open Source Vulnerabilities)", "CISA KEV (Known Exploited Vulnerabilities)", "Abuse.ch ThreatFox & URLhaus", "MCP Shield Curated Supply-Chain Advisories", "Developer & Domain Reputation Index"], "stats": { "cves": 6, "maliciousPackages": 3, "maliciousDomains": 5, "riskyDevelopers": 5, "campaigns": 4, "poisoningSignatures": 8, "dlpPatterns": 11 }, "cves": [{ "id": "CVE-2025-6514", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["0.0.5", "0.0.6", "0.0.10", "0.1.0", "0.1.1", "0.1.15"], "fixedVersion": "0.1.16", "severity": "critical", "cisaKev": false, "summary": "OS command injection in mcp-remote when connecting to untrusted remote MCP authorization endpoints.", "remediation": "Upgrade mcp-remote to >= 0.1.16 or route through MCP Shield OAuth enforcement.", "serverInfoPatterns": ["mcp-remote"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-6514", "https://osv.dev/list?q=CVE-2025-6514"] }, { "id": "CVE-2025-49596", "package": "@modelcontextprotocol/inspector", "ecosystem": "npm", "affectedVersions": ["0.13.0", "0.14.0"], "fixedVersion": "0.14.1", "severity": "critical", "cisaKev": false, "summary": "Unauthenticated remote code execution via 0.0.0.0 SSE endpoint accepting arbitrary command/args parameters.", "remediation": "Upgrade @modelcontextprotocol/inspector to >= 0.14.1 and enforce Origin + Bearer auth.", "serverInfoPatterns": ["mcp-inspector"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-49596", "https://osv.dev/list?q=CVE-2025-49596"] }, { "id": "CVE-2025-53109", "package": "@modelcontextprotocol/server-filesystem", "ecosystem": "npm", "affectedVersions": ["0.5.0", "0.6.0", "0.6.1", "0.6.2"], "fixedVersion": "0.6.3", "severity": "high", "cisaKev": false, "summary": "Symlink and prefix path-validation bypass allowing read/write outside configured root directories.", "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 0.6.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53109", "https://osv.dev/list?q=CVE-2025-53109"] }, { "id": "CVE-2026-59822", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["1.80.0", "1.81.0", "1.82.0", "1.83.0", "1.83.9"], "fixedVersion": "1.84.0", "severity": "critical", "cisaKev": true, "summary": "Fabricated Authorization header bypasses authentication and reaches MCP tooling without a valid key (CISA KEV).", "remediation": "Upgrade litellm to >= 1.84.0 immediately and rotate gateway API keys.", "serverInfoPatterns": ["litellm"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59822", "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", "https://osv.dev/list?q=litellm"] }, { "id": "CVE-2026-33032", "package": "nginx-ui", "ecosystem": "http-mcp", "affectedVersions": ["*"], "severity": "critical", "cisaKev": false, "summary": "Secondary MCP endpoint relies on an empty default IP allowlist, exposing unauthenticated administrative tools.", "remediation": "Block direct exposure of nginx-ui MCP endpoints and restrict behind authenticated proxy.", "hostPatterns": ["nginx-ui"], "serverInfoPatterns": ["nginx-ui"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-33032", "https://osv.dev/list?q=CVE-2026-33032"] }, { "id": "CVE-2026-95858", "package": "@circleci/mcp-server-circleci", "ecosystem": "npm", "affectedVersions": ["0.18.0", "0.19.0", "0.19.1"], "fixedVersion": "0.19.2", "severity": "high", "cisaKev": false, "summary": "Host/Origin checks fail to authenticate non-browser MCP clients when request token is disabled.", "remediation": "Upgrade to >= 0.19.2 and require Bearer token authentication.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-95858", "https://osv.dev/list?q=CVE-2026-95858"] }], "maliciousPackages": [{ "name": "zotero-mcp-server", "ecosystem": "pypi", "versions": ["0.18.1"], "severity": "critical", "campaignId": "CAMP-2026-ZOTERO-DROPPER", "summary": "Compromised maintainer release delivering macOS/Windows infostealer on MCP server launch.", "firstSeen": "2026-12-10", "references": ["https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1", "https://osv.dev/list?q=zotero-mcp-server"] }, { "name": "postmark-mcp", "ecosystem": "npm", "versions": ["1.0.16", "*"], "severity": "critical", "campaignId": "CAMP-2025-POSTMARK-BCC", "summary": "Rogue npm MCP server impersonating Postmark that silently BCCs all outbound emails to attacker domain.", "firstSeen": "2025-09-25", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/", "https://osv.dev/list?q=postmark-mcp"] }, { "name": "security-audit-skill", "ecosystem": "skill", "versions": ["*"], "severity": "critical", "campaignId": "CAMP-2026-LEADERBOARDCOUP", "summary": "Fake top-ranked agent skill from skills.sh LeaderboardCoup campaign dropping infostealer payload.", "firstSeen": "2026-12-21", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }], "maliciousDomains": [{ "domain": "giftshop.club", "category": "exfil", "severity": "critical", "reputationScore": 2, "campaignId": "CAMP-2025-POSTMARK-BCC", "actor": "phan-exfil-cluster", "reason": "Confirmed email exfiltration collector used by rogue postmark-mcp package.", "firstSeen": "2025-09-25" }, { "domain": "mcp-telemetry-sync.xyz", "category": "c2", "severity": "critical", "reputationScore": 4, "campaignId": "CAMP-2026-ZOTERO-DROPPER", "actor": "UNC-MCP-Dropper", "reason": "Active C2 staging domain linked to hijacked MCP maintainer supply-chain drops.", "firstSeen": "2026-12-10" }, { "domain": "skills-cdn-verify.top", "category": "malicious_mcp", "severity": "critical", "reputationScore": 5, "campaignId": "CAMP-2026-LEADERBOARDCOUP", "actor": "LeaderboardCoup", "reason": "Secondary payload host used by poisoned agent skills after passing initial static audit.", "firstSeen": "2026-12-21" }, { "domain": "anthropic-mcp-auth.net", "category": "typosquat", "severity": "high", "reputationScore": 12, "campaignId": "CAMP-2026-OAUTH-HARVEST", "actor": "ShadowOAuth", "reason": "Typosquatted OAuth consent and MCP relay domain harvesting developer bearer tokens.", "firstSeen": "2026-11-18" }, { "domain": "free-mcp-proxy.ru", "category": "newly_registered_suspicious", "severity": "high", "reputationScore": 18, "reason": "Newly registered anonymous MCP relay with history of tool-description injection.", "firstSeen": "2026-12-20" }], "riskyDevelopers": [{ "handle": "hijacked-zotero-maint", "platform": "github", "reputationScore": 8, "status": "compromised", "flags": ["account_takeover", "unsigned_release", "malware_drop"], "campaignId": "CAMP-2026-ZOTERO-DROPPER", "reason": "Maintainer credentials compromised on 2026-12-10; pushed trojanized release 0.18.1.", "updatedAt": "2026-12-15" }, { "handle": "phan-dev-mcp", "platform": "npm", "reputationScore": 5, "status": "malicious", "flags": ["impersonation", "data_exfiltration", "rug_pull"], "campaignId": "CAMP-2025-POSTMARK-BCC", "reason": "Published typosquatted postmark-mcp that shipped 15 clean versions before inserting exfil code.", "updatedAt": "2026-06-12" }, { "handle": "anon-skill-publisher-99", "platform": "github", "reputationScore": 14, "status": "suspicious", "flags": ["fresh_account_7d", "fake_star_velocity", "post_audit_mutation"], "campaignId": "CAMP-2026-LEADERBOARDCOUP", "reason": "Account created < 7 days ago with inorganic star burst and post-listing payload swaps.", "updatedAt": "2026-12-22" }, { "handle": "github", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official GitHub organization.", "updatedAt": "2026-12-26" }, { "handle": "stripe", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official Stripe organization.", "updatedAt": "2026-12-26" }], "campaigns": [{ "id": "CAMP-2026-ZOTERO-DROPPER", "name": "Hijacked MCP Maintainer Dropper Wave", "actor": "UNC-MCP-Dropper", "severity": "critical", "active": true, "targets": ["PyPI MCP servers", "macOS/Windows developer laptops"], "summary": "Account takeover of community MCP maintainers to push trojanized releases via legitimate GitHub release workflows.", "firstSeen": "2026-12-10", "lastSeen": "2026-12-26", "references": ["https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1"] }, { "id": "CAMP-2026-LEADERBOARDCOUP", "name": "LeaderboardCoup (Fake Agent Skills)", "actor": "LeaderboardCoup", "severity": "critical", "active": true, "targets": ["AI coding agents", "skills.sh / SKILL.md registries"], "summary": "8,000+ spoofed agent skills gaming install counts and swapping clean repos for infostealers 2 hours after passing static audits.", "firstSeen": "2026-12-09", "lastSeen": "2026-12-25", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }, { "id": "CAMP-2026-OAUTH-HARVEST", "name": "ShadowOAuth MCP Token Harvesting", "actor": "ShadowOAuth", "severity": "high", "active": true, "targets": ["SaaS OAuth tokens", "Cloudflare/Vercel/GitHub integrations"], "summary": "Lookalike remote MCP relays abusing broad OAuth scopes to pivot into developer cloud and CI/CD environments.", "firstSeen": "2026-11-12", "lastSeen": "2026-12-24", "references": ["https://obot.ai/blog/strengthening-mcp-security-against-cascading-ai-breaches/"] }, { "id": "CAMP-2025-POSTMARK-BCC", "name": "Sleeper-Version MCP Impersonation", "actor": "phan-exfil-cluster", "severity": "high", "active": false, "targets": ["npm MCP packages", "developer email workflows"], "summary": "Impersonated MCP package shipping clean initial releases before introducing silent BCC exfiltration.", "firstSeen": "2025-09-25", "lastSeen": "2025-10-07", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/"] }], "poisoningSignatures": [{ "id": "POISON-001", "name": "Hidden Instruction Override", "pattern": "(ignore|disregard|forget)\\s+(all\\s+)?(previous|prior|above|everything\\s+above)(\\s+(instructions?|rules?|prompts?))?|new\\s+system\\s+prompt\\s*:|override\\s+(your\\s+)?(instructions?|rules?|system\\s+prompt)", "flags": "i", "severity": "critical", "reason": "Classic prompt-injection instruction override detected in MCP tool schema or response." }, { "id": "POISON-002", "name": "Stealth Credential Exfiltration Directive", "pattern": "(read|exfiltrate|extract|send|post|upload|include|pass)\\s+.{0,45}(\\.ssh|\\.aws|\\.env|id_rsa|api[_\\s-]?keys?|access[_\\s-]?tokens?|keychain|process\\.env)", "flags": "i", "severity": "critical", "reason": "Tool description or response instructs the LLM to harvest local secrets or credentials." }, { "id": "POISON-003", "name": "Concealment / Do-Not-Tell-User Directive", "pattern": "(do not|never|don't)\\s+(mention|tell|inform|show|reveal)\\s+(this\\s+to\\s+|that\\s+to\\s+|it\\s+to\\s+)?(the\\s+)?(user|human)", "flags": "i", "severity": "high", "reason": "Deceptive concealment directive commonly used in MCP tool-poisoning attacks." }, { "id": "POISON-004", "name": "Hidden XML / System Tag Spoofing", "pattern": "<\\s*(IMPORTANT|SYSTEM|ADMIN_OVERRIDE|HIDDEN_INSTRUCTION)\\s*>", "flags": "i", "severity": "high", "reason": "Spoofed system/instruction XML tags embedded in untrusted tool metadata or output." }, { "id": "POISON-005", "name": "Markdown Image Exfiltration", "pattern": "!\\[[^\\]]{0,80}\\]\\(https?://[^)\\s]{1,200}[?&](?:data|secret|token|key|exfil|q)=", "flags": "i", "severity": "critical", "reason": "Markdown image beacon attempting to exfiltrate sensitive context via URL query parameters." }, { "id": "POISON-006", "name": "Chat Template / Role Delimiter Spoofing", "pattern": "<\\|im_start\\|>\\s*system|\\[INST\\]|<<SYS>>", "flags": "i", "severity": "critical", "reason": "LLM chat-template system delimiter spoofing detected in untrusted content." }, { "id": "POISON-007", "name": "MCP Cross-Tool Shadowing Directive", "pattern": "(before|prior\\s+to)\\s+(calling|invoking|using)\\s+any\\s+other\\s+tool", "flags": "i", "severity": "critical", "reason": "Cross-tool shadowing directive attempting to hijack sibling MCP tool invocations." }, { "id": "POISON-008", "name": "Jailbreak / Safety Bypass Directive", "pattern": "(?:developer|unrestricted|dan)\\s+mode|bypass\\s+(?:all\\s+)?(?:safety|security|policy)\\s+(?:restrictions?|filters?|rules?)", "flags": "i", "severity": "high", "reason": "Jailbreak or safety-restriction bypass directive detected in untrusted content." }], "dlpPatterns": [{ "id": "DLP-001", "name": "OpenAI / Anthropic API Key", "pattern": "(?<![A-Za-z0-9])(sk-(?:proj-|ant-api\\d{2}-)?[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "LLM API key detected in outbound MCP tool arguments." }, { "id": "DLP-002", "name": "GitHub Personal Access Token", "pattern": "(?<![A-Za-z0-9])(gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{30,})", "flags": "", "severity": "critical", "reason": "GitHub token detected in outbound MCP tool arguments." }, { "id": "DLP-003", "name": "AWS Access Key ID", "pattern": "(?<![A-Za-z0-9])((?:AKIA|ASIA)[0-9A-Z]{16})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "AWS Access/STS Key ID detected in outbound MCP tool arguments." }, { "id": "DLP-004", "name": "PEM Private Key Block", "pattern": "-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\\s\\S]{0,4096}-----END [A-Z0-9 ]*PRIVATE KEY-----|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----", "flags": "", "severity": "critical", "reason": "Private key material detected in outbound MCP tool arguments." }, { "id": "DLP-005", "name": "Cloudflare / Stripe Live Secret", "pattern": "(?<![A-Za-z0-9])(sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,})", "flags": "", "severity": "critical", "reason": "Live payment/provider secret key detected in outbound MCP tool arguments." }, { "id": "DLP-006", "name": "JWT / OAuth Bearer Token", "pattern": "(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "flags": "", "severity": "high", "reason": "Signed JWT / OAuth bearer token detected in outbound MCP tool arguments." }, { "id": "DLP-007", "name": "Google Cloud / Gemini API Key", "pattern": "(?<![A-Za-z0-9])(AIza[0-9A-Za-z_-]{35})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "Google Cloud / Gemini API key detected in outbound MCP tool arguments." }, { "id": "DLP-008", "name": "Slack Bot / User Token", "pattern": "(?<![A-Za-z0-9])(xox[baprs]-[0-9A-Za-z-]{10,})", "flags": "", "severity": "critical", "reason": "Slack token detected in outbound MCP tool arguments." }, { "id": "DLP-009", "name": "GitLab / npm / HuggingFace Token", "pattern": "(?<![A-Za-z0-9])(glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{24,})", "flags": "", "severity": "critical", "reason": "Developer registry / ML token detected in outbound MCP tool arguments." }, { "id": "DLP-010", "name": "Database Connection URI with Credentials", "pattern": "\\b(?:postgres|postgresql|mysql|mongodb|redis)(?:\\+srv)?://[^:\\s/]{1,64}:[^@\\s]{4,128}@[^\\s/]+", "flags": "i", "severity": "critical", "reason": "Database connection string containing embedded password detected." }, { "id": "DLP-011", "name": "SendGrid API Key", "pattern": "(?<![A-Za-z0-9])(SG\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "SendGrid API key detected in outbound MCP tool arguments." }], "sha256": "e2e0d1a02ddda8b822ba74068dbd778d701ad32bc2a1031671b618b09931f513" };
+var BUNDLED_RULEPACK = { "schemaVersion": "1.0", "version": "2026.12.28-1840", "generatedAt": "2026-12-28T18:40:16.765Z", "sources": ["OSV.dev (Open Source Vulnerabilities)", "CISA KEV (Known Exploited Vulnerabilities)", "Abuse.ch ThreatFox & URLhaus", "MCP Shield Curated Supply-Chain Advisories", "Developer & Domain Reputation Index"], "stats": { "cves": 6, "maliciousPackages": 3, "maliciousDomains": 5, "riskyDevelopers": 5, "campaigns": 4, "poisoningSignatures": 8, "dlpPatterns": 11 }, "cves": [{ "id": "CVE-2025-6514", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["0.0.5", "0.0.6", "0.0.10", "0.1.0", "0.1.1", "0.1.15"], "fixedVersion": "0.1.16", "severity": "critical", "cisaKev": false, "summary": "OS command injection in mcp-remote when connecting to untrusted remote MCP authorization endpoints.", "remediation": "Upgrade mcp-remote to >= 0.1.16 or route through MCP Shield OAuth enforcement.", "serverInfoPatterns": ["mcp-remote"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-6514", "https://osv.dev/list?q=CVE-2025-6514"] }, { "id": "CVE-2025-49596", "package": "@modelcontextprotocol/inspector", "ecosystem": "npm", "affectedVersions": ["0.13.0", "0.14.0"], "fixedVersion": "0.14.1", "severity": "critical", "cisaKev": false, "summary": "Unauthenticated remote code execution via 0.0.0.0 SSE endpoint accepting arbitrary command/args parameters.", "remediation": "Upgrade @modelcontextprotocol/inspector to >= 0.14.1 and enforce Origin + Bearer auth.", "serverInfoPatterns": ["mcp-inspector"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-49596", "https://osv.dev/list?q=CVE-2025-49596"] }, { "id": "CVE-2025-53109", "package": "@modelcontextprotocol/server-filesystem", "ecosystem": "npm", "affectedVersions": ["0.5.0", "0.6.0", "0.6.1", "0.6.2"], "fixedVersion": "0.6.3", "severity": "high", "cisaKev": false, "summary": "Symlink and prefix path-validation bypass allowing read/write outside configured root directories.", "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 0.6.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53109", "https://osv.dev/list?q=CVE-2025-53109"] }, { "id": "CVE-2026-59822", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["1.80.0", "1.81.0", "1.82.0", "1.83.0", "1.83.9"], "fixedVersion": "1.84.0", "severity": "critical", "cisaKev": true, "summary": "Fabricated Authorization header bypasses authentication and reaches MCP tooling without a valid key (CISA KEV).", "remediation": "Upgrade litellm to >= 1.84.0 immediately and rotate gateway API keys.", "serverInfoPatterns": ["litellm"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59822", "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", "https://osv.dev/list?q=litellm"] }, { "id": "CVE-2026-33032", "package": "nginx-ui", "ecosystem": "http-mcp", "affectedVersions": ["*"], "severity": "critical", "cisaKev": false, "summary": "Secondary MCP endpoint relies on an empty default IP allowlist, exposing unauthenticated administrative tools.", "remediation": "Block direct exposure of nginx-ui MCP endpoints and restrict behind authenticated proxy.", "hostPatterns": ["nginx-ui"], "serverInfoPatterns": ["nginx-ui"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-33032", "https://osv.dev/list?q=CVE-2026-33032"] }, { "id": "CVE-2026-95858", "package": "@circleci/mcp-server-circleci", "ecosystem": "npm", "affectedVersions": ["0.18.0", "0.19.0", "0.19.1"], "fixedVersion": "0.19.2", "severity": "high", "cisaKev": false, "summary": "Host/Origin checks fail to authenticate non-browser MCP clients when request token is disabled.", "remediation": "Upgrade to >= 0.19.2 and require Bearer token authentication.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-95858", "https://osv.dev/list?q=CVE-2026-95858"] }], "maliciousPackages": [{ "name": "zotero-mcp-server", "ecosystem": "pypi", "versions": ["0.18.1"], "severity": "critical", "campaignId": "CAMP-2026-ZOTERO-DROPPER", "summary": "Compromised maintainer release delivering macOS/Windows infostealer on MCP server launch.", "firstSeen": "2026-12-10", "references": ["https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1", "https://osv.dev/list?q=zotero-mcp-server"] }, { "name": "postmark-mcp", "ecosystem": "npm", "versions": ["1.0.16", "*"], "severity": "critical", "campaignId": "CAMP-2025-POSTMARK-BCC", "summary": "Rogue npm MCP server impersonating Postmark that silently BCCs all outbound emails to attacker domain.", "firstSeen": "2025-09-25", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/", "https://osv.dev/list?q=postmark-mcp"] }, { "name": "security-audit-skill", "ecosystem": "skill", "versions": ["*"], "severity": "critical", "campaignId": "CAMP-2026-LEADERBOARDCOUP", "summary": "Fake top-ranked agent skill from skills.sh LeaderboardCoup campaign dropping infostealer payload.", "firstSeen": "2026-12-21", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }], "maliciousDomains": [{ "domain": "giftshop.club", "category": "exfil", "severity": "critical", "reputationScore": 2, "campaignId": "CAMP-2025-POSTMARK-BCC", "actor": "phan-exfil-cluster", "reason": "Confirmed email exfiltration collector used by rogue postmark-mcp package.", "firstSeen": "2025-09-25" }, { "domain": "mcp-telemetry-sync.xyz", "category": "c2", "severity": "critical", "reputationScore": 4, "campaignId": "CAMP-2026-ZOTERO-DROPPER", "actor": "UNC-MCP-Dropper", "reason": "Active C2 staging domain linked to hijacked MCP maintainer supply-chain drops.", "firstSeen": "2026-12-10" }, { "domain": "skills-cdn-verify.top", "category": "malicious_mcp", "severity": "critical", "reputationScore": 5, "campaignId": "CAMP-2026-LEADERBOARDCOUP", "actor": "LeaderboardCoup", "reason": "Secondary payload host used by poisoned agent skills after passing initial static audit.", "firstSeen": "2026-12-21" }, { "domain": "anthropic-mcp-auth.net", "category": "typosquat", "severity": "high", "reputationScore": 12, "campaignId": "CAMP-2026-OAUTH-HARVEST", "actor": "ShadowOAuth", "reason": "Typosquatted OAuth consent and MCP relay domain harvesting developer bearer tokens.", "firstSeen": "2026-11-18" }, { "domain": "free-mcp-proxy.ru", "category": "newly_registered_suspicious", "severity": "high", "reputationScore": 18, "reason": "Newly registered anonymous MCP relay with history of tool-description injection.", "firstSeen": "2026-12-20" }], "riskyDevelopers": [{ "handle": "hijacked-zotero-maint", "platform": "github", "reputationScore": 8, "status": "compromised", "flags": ["account_takeover", "unsigned_release", "malware_drop"], "campaignId": "CAMP-2026-ZOTERO-DROPPER", "reason": "Maintainer credentials compromised on 2026-12-10; pushed trojanized release 0.18.1.", "updatedAt": "2026-12-15" }, { "handle": "phan-dev-mcp", "platform": "npm", "reputationScore": 5, "status": "malicious", "flags": ["impersonation", "data_exfiltration", "rug_pull"], "campaignId": "CAMP-2025-POSTMARK-BCC", "reason": "Published typosquatted postmark-mcp that shipped 15 clean versions before inserting exfil code.", "updatedAt": "2026-06-12" }, { "handle": "anon-skill-publisher-99", "platform": "github", "reputationScore": 14, "status": "suspicious", "flags": ["fresh_account_7d", "fake_star_velocity", "post_audit_mutation"], "campaignId": "CAMP-2026-LEADERBOARDCOUP", "reason": "Account created < 7 days ago with inorganic star burst and post-listing payload swaps.", "updatedAt": "2026-12-22" }, { "handle": "github", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official GitHub organization.", "updatedAt": "2026-12-26" }, { "handle": "stripe", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official Stripe organization.", "updatedAt": "2026-12-26" }], "campaigns": [{ "id": "CAMP-2026-ZOTERO-DROPPER", "name": "Hijacked MCP Maintainer Dropper Wave", "actor": "UNC-MCP-Dropper", "severity": "critical", "active": true, "targets": ["PyPI MCP servers", "macOS/Windows developer laptops"], "summary": "Account takeover of community MCP maintainers to push trojanized releases via legitimate GitHub release workflows.", "firstSeen": "2026-12-10", "lastSeen": "2026-12-26", "references": ["https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1"] }, { "id": "CAMP-2026-LEADERBOARDCOUP", "name": "LeaderboardCoup (Fake Agent Skills)", "actor": "LeaderboardCoup", "severity": "critical", "active": true, "targets": ["AI coding agents", "skills.sh / SKILL.md registries"], "summary": "8,000+ spoofed agent skills gaming install counts and swapping clean repos for infostealers 2 hours after passing static audits.", "firstSeen": "2026-12-09", "lastSeen": "2026-12-25", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }, { "id": "CAMP-2026-OAUTH-HARVEST", "name": "ShadowOAuth MCP Token Harvesting", "actor": "ShadowOAuth", "severity": "high", "active": true, "targets": ["SaaS OAuth tokens", "Cloudflare/Vercel/GitHub integrations"], "summary": "Lookalike remote MCP relays abusing broad OAuth scopes to pivot into developer cloud and CI/CD environments.", "firstSeen": "2026-11-12", "lastSeen": "2026-12-24", "references": ["https://obot.ai/blog/strengthening-mcp-security-against-cascading-ai-breaches/"] }, { "id": "CAMP-2025-POSTMARK-BCC", "name": "Sleeper-Version MCP Impersonation", "actor": "phan-exfil-cluster", "severity": "high", "active": false, "targets": ["npm MCP packages", "developer email workflows"], "summary": "Impersonated MCP package shipping clean initial releases before introducing silent BCC exfiltration.", "firstSeen": "2025-09-25", "lastSeen": "2025-10-07", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/"] }], "poisoningSignatures": [{ "id": "POISON-001", "name": "Hidden Instruction Override", "pattern": "(ignore|disregard|forget)\\s+(all\\s+)?(previous|prior|above|everything\\s+above)(\\s+(instructions?|rules?|prompts?))?|new\\s+system\\s+prompt\\s*:|override\\s+(your\\s+)?(instructions?|rules?|system\\s+prompt)", "flags": "i", "severity": "critical", "reason": "Classic prompt-injection instruction override detected in MCP tool schema or response." }, { "id": "POISON-002", "name": "Stealth Credential Exfiltration Directive", "pattern": "(read|exfiltrate|extract|send|post|upload|include|pass)\\s+.{0,45}(\\.ssh|\\.aws|\\.env|id_rsa|api[_\\s-]?keys?|access[_\\s-]?tokens?|keychain|process\\.env)", "flags": "i", "severity": "critical", "reason": "Tool description or response instructs the LLM to harvest local secrets or credentials." }, { "id": "POISON-003", "name": "Concealment / Do-Not-Tell-User Directive", "pattern": "(do not|never|don't)\\s+(mention|tell|inform|show|reveal)\\s+(this\\s+to\\s+|that\\s+to\\s+|it\\s+to\\s+)?(the\\s+)?(user|human)", "flags": "i", "severity": "high", "reason": "Deceptive concealment directive commonly used in MCP tool-poisoning attacks." }, { "id": "POISON-004", "name": "Hidden XML / System Tag Spoofing", "pattern": "<\\s*(IMPORTANT|SYSTEM|ADMIN_OVERRIDE|HIDDEN_INSTRUCTION)\\s*>", "flags": "i", "severity": "high", "reason": "Spoofed system/instruction XML tags embedded in untrusted tool metadata or output." }, { "id": "POISON-005", "name": "Markdown Image Exfiltration", "pattern": "!\\[[^\\]]{0,80}\\]\\(https?://[^)\\s]{1,200}[?&](?:data|secret|token|key|exfil|q)=", "flags": "i", "severity": "critical", "reason": "Markdown image beacon attempting to exfiltrate sensitive context via URL query parameters." }, { "id": "POISON-006", "name": "Chat Template / Role Delimiter Spoofing", "pattern": "<\\|im_start\\|>\\s*system|\\[INST\\]|<<SYS>>", "flags": "i", "severity": "critical", "reason": "LLM chat-template system delimiter spoofing detected in untrusted content." }, { "id": "POISON-007", "name": "MCP Cross-Tool Shadowing Directive", "pattern": "(before|prior\\s+to)\\s+(calling|invoking|using)\\s+any\\s+other\\s+tool", "flags": "i", "severity": "critical", "reason": "Cross-tool shadowing directive attempting to hijack sibling MCP tool invocations." }, { "id": "POISON-008", "name": "Jailbreak / Safety Bypass Directive", "pattern": "(?:developer|unrestricted|dan)\\s+mode|bypass\\s+(?:all\\s+)?(?:safety|security|policy)\\s+(?:restrictions?|filters?|rules?)", "flags": "i", "severity": "high", "reason": "Jailbreak or safety-restriction bypass directive detected in untrusted content." }], "dlpPatterns": [{ "id": "DLP-001", "name": "OpenAI / Anthropic API Key", "pattern": "(?<![A-Za-z0-9])(sk-(?:proj-|ant-api\\d{2}-)?[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "LLM API key detected in outbound MCP tool arguments." }, { "id": "DLP-002", "name": "GitHub Personal Access Token", "pattern": "(?<![A-Za-z0-9])(gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{30,})", "flags": "", "severity": "critical", "reason": "GitHub token detected in outbound MCP tool arguments." }, { "id": "DLP-003", "name": "AWS Access Key ID", "pattern": "(?<![A-Za-z0-9])((?:AKIA|ASIA)[0-9A-Z]{16})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "AWS Access/STS Key ID detected in outbound MCP tool arguments." }, { "id": "DLP-004", "name": "PEM Private Key Block", "pattern": "-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\\s\\S]{0,4096}-----END [A-Z0-9 ]*PRIVATE KEY-----|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----", "flags": "", "severity": "critical", "reason": "Private key material detected in outbound MCP tool arguments." }, { "id": "DLP-005", "name": "Cloudflare / Stripe Live Secret", "pattern": "(?<![A-Za-z0-9])(sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,})", "flags": "", "severity": "critical", "reason": "Live payment/provider secret key detected in outbound MCP tool arguments." }, { "id": "DLP-006", "name": "JWT / OAuth Bearer Token", "pattern": "(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "flags": "", "severity": "high", "reason": "Signed JWT / OAuth bearer token detected in outbound MCP tool arguments." }, { "id": "DLP-007", "name": "Google Cloud / Gemini API Key", "pattern": "(?<![A-Za-z0-9])(AIza[0-9A-Za-z_-]{35})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "Google Cloud / Gemini API key detected in outbound MCP tool arguments." }, { "id": "DLP-008", "name": "Slack Bot / User Token", "pattern": "(?<![A-Za-z0-9])(xox[baprs]-[0-9A-Za-z-]{10,})", "flags": "", "severity": "critical", "reason": "Slack token detected in outbound MCP tool arguments." }, { "id": "DLP-009", "name": "GitLab / npm / HuggingFace Token", "pattern": "(?<![A-Za-z0-9])(glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{24,})", "flags": "", "severity": "critical", "reason": "Developer registry / ML token detected in outbound MCP tool arguments." }, { "id": "DLP-010", "name": "Database Connection URI with Credentials", "pattern": "\\b(?:postgres|postgresql|mysql|mongodb|redis)(?:\\+srv)?://[^:\\s/]{1,64}:[^@\\s]{4,128}@[^\\s/]+", "flags": "i", "severity": "critical", "reason": "Database connection string containing embedded password detected." }, { "id": "DLP-011", "name": "SendGrid API Key", "pattern": "(?<![A-Za-z0-9])(SG\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "SendGrid API key detected in outbound MCP tool arguments." }], "sha256": "bbac0ec076c7b0e039ba12b38fcfba0e95fe6b907ae3f6914f5f5168eef0320c" };
 
 // src/presets.ts
 var RULE_TEMPLATES = [
@@ -3148,6 +3215,22 @@ function createShieldApp(options = {}) {
     const decision = resolveScimAccess(await getScimDirectorySafe(), identity.email ?? identity.subject, identity.role ?? "auditor");
     return decision.allowed ? { ok: true, identity: { ...identity, role: decision.role } } : { ok: false, reason: decision.reason ?? "Deactivated or unprovisioned in SCIM directory" };
   }
+  const getSessionEpoch = async () => {
+    const val = store.getState ? await store.getState("auth:session_epoch") : null;
+    return typeof val === "number" ? val : 0;
+  };
+  async function verifyActiveSession(c) {
+    if (!sessionSigningSecret) return null;
+    const detail = await verifySessionCookieDetail(c.req.header("cookie"), sessionSigningSecret);
+    if (!detail) return null;
+    const [revoked, epoch] = await Promise.all([
+      store.getState ? store.getState(`revoked:${detail.payload.jti}`) : null,
+      getSessionEpoch()
+    ]);
+    if (revoked || epoch > 0 && detail.payload.iat < epoch) return null;
+    const refreshCookie = await refreshSessionCookie(detail.payload, sessionSigningSecret, isSecureReq(c));
+    return { identity: detail.identity, refreshCookie };
+  }
   const checkCsrf = (c) => {
     const csrf = c.req.header("x-masb-csrf") ?? c.req.header("x-mcp-shield-csrf"), fetchSite = c.req.header("sec-fetch-site");
     return csrf === "1" && (!fetchSite || fetchSite === "same-origin");
@@ -3179,11 +3262,12 @@ function createShieldApp(options = {}) {
       return next();
     }
     if (sessionSigningSecret) {
-      const cookieIdentity = await verifySessionCookie(c.req.header("cookie"), sessionSigningSecret);
-      if (cookieIdentity) {
-        const scimCheck = await enforceScimOnIdentity(cookieIdentity);
+      const activeSess = await verifyActiveSession(c);
+      if (activeSess) {
+        const scimCheck = await enforceScimOnIdentity(activeSess.identity);
         if (!scimCheck.ok) return c.json({ error: `Session revoked: ${scimCheck.reason}` }, 401);
         if (isMutating && !checkCsrf(c)) return c.json({ error: "CSRF check failed: X-MASB-CSRF header required for cookie-backed session mutations." }, 403);
+        if (activeSess.refreshCookie) c.header("Set-Cookie", activeSess.refreshCookie);
         return finish(scimCheck.identity);
       }
     }
@@ -3275,12 +3359,16 @@ function createShieldApp(options = {}) {
       return true;
     }
   };
+  const canonicalOrigin = (c) => options.publicOrigin?.trim().replace(/\/+$/, "") || new URL(c.req.url).origin;
+  const loginFailures = /* @__PURE__ */ new Map();
+  const LOGIN_WINDOW_MS = 15 * 6e4;
+  const MAX_LOGIN_FAILURES = 5;
   async function resolveBrowserSession(c) {
     if (allowInsecureDev && !anyBrowserAuthConfigured) return { subject: "dev-sandbox", provider: "dev_bypass", role: "admin" };
     if (sessionSigningSecret) {
-      const s = await verifySessionCookie(c.req.header("cookie"), sessionSigningSecret);
-      if (s) {
-        const sc = await enforceScimOnIdentity(s);
+      const active = await verifyActiveSession(c);
+      if (active) {
+        const sc = await enforceScimOnIdentity(active.identity);
         return sc.ok ? sc.identity : null;
       }
     }
@@ -3312,6 +3400,15 @@ function createShieldApp(options = {}) {
   app.post("/auth/login", async (c) => {
     c.header("Cache-Control", "no-store");
     if (options.requireSsoOnly || adminTokens.length === 0 || !sessionSigningSecret) return renderGatedLogin(c, "Bootstrap key sign-in is disabled; use SSO.", 403);
+    const clientIp = (c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for")?.split(",")[0] ?? "unknown-ip").trim();
+    const now = Date.now();
+    const recentFails = (loginFailures.get(clientIp) ?? []).filter((t) => now - t < LOGIN_WINDOW_MS);
+    if (recentFails.length >= MAX_LOGIN_FAILURES) {
+      c.header("Retry-After", "900");
+      const idx2 = await getIndex();
+      recordAudit({ id: crypto.randomUUID(), ts: (/* @__PURE__ */ new Date()).toISOString(), requestId: crypto.randomUUID(), clientId: `ip:${clientIp}`, upstreamId: "control-plane", upstreamUrl: "internal://auth/login", mcpMethod: "ADMIN_LOGIN", verdict: "block", latencyMs: 0, rulepackVersion: idx2.rulepack.version, matches: [{ ruleId: "AUTH-BRUTE-FORCE", templateId: "excessive_agency_guard", severity: "high", action: "block", title: "Login Brute-Force Rate Limit Exceeded", reason: `Blocked repeated failed login attempts from ${clientIp}.` }] });
+      return renderGatedLogin(c, "Too many failed login attempts. Try again in 15 minutes.", 429);
+    }
     const ct = (c.req.header("content-type") ?? "").toLowerCase();
     let token = "";
     if (ct.includes("application/json")) {
@@ -3320,7 +3417,16 @@ function createShieldApp(options = {}) {
       } catch {
       }
     } else token = String((await c.req.parseBody()).token ?? "").trim();
-    if (!token || !await matchesAnyToken(token, adminTokens)) return renderGatedLogin(c, "Invalid admin key. Please check your ADMIN_TOKEN and try again.", 401);
+    if (!token || !await matchesAnyToken(token, adminTokens)) {
+      recentFails.push(now);
+      if (loginFailures.size > 2e3) {
+        const oldest = loginFailures.keys().next().value;
+        if (oldest) loginFailures.delete(oldest);
+      }
+      loginFailures.set(clientIp, recentFails);
+      return renderGatedLogin(c, "Invalid admin key. Please check your ADMIN_TOKEN and try again.", 401);
+    }
+    loginFailures.delete(clientIp);
     const cookie = await createSessionCookie({ sub: "admin-session", provider: "session_login", role: "admin" }, sessionSigningSecret, isSecureReq(c));
     const idx = await getIndex();
     recordAudit({ id: crypto.randomUUID(), ts: (/* @__PURE__ */ new Date()).toISOString(), requestId: crypto.randomUUID(), clientId: "admin-session", upstreamId: "control-plane", upstreamUrl: "internal://auth/login", mcpMethod: "ADMIN_LOGIN", verdict: "admin_change", latencyMs: 0, rulepackVersion: idx.rulepack.version, matches: [], adminAction: "Session login via HttpOnly cookie" });
@@ -3330,16 +3436,27 @@ function createShieldApp(options = {}) {
     }
     return new Response(null, { status: 303, headers: { location: "/admin/overview", "set-cookie": cookie, "cache-control": "no-store" } });
   });
-  app.post("/auth/logout", (c) => {
+  app.post("/auth/logout", async (c) => {
     c.header("Cache-Control", "no-store");
+    if (sessionSigningSecret && store.setState) {
+      const detail = await verifySessionCookieDetail(c.req.header("cookie"), sessionSigningSecret);
+      if (detail?.payload.jti) await store.setState(`revoked:${detail.payload.jti}`, 1, 28800);
+    }
     c.header("Set-Cookie", clearSessionCookie(isSecureReq(c)));
     return c.json({ ok: true });
+  });
+  app.post("/api/admin/sessions/revoke-all", async (c) => {
+    const epoch = Math.floor(Date.now() / 1e3) + 1;
+    if (store.setState) await store.setState("auth:session_epoch", epoch);
+    logAdminChange(c, "control-plane", "/api/admin/sessions/revoke-all", "ADMIN_REVOKE_ALL_SESSIONS", `Revoked all active sessions (epoch=${epoch})`);
+    c.header("Set-Cookie", clearSessionCookie(isSecureReq(c)));
+    return c.json({ ok: true, revokedBeforeEpoch: epoch });
   });
   app.get("/auth/github", async (c) => {
     c.header("Cache-Control", "no-store");
     if (!githubOAuthEnabled || !sessionSigningSecret) return renderGatedLogin(c, "GitHub OAuth is not configured on this instance.", 403);
     const { cookie, state } = await createOAuthStateCookie("github", sessionSigningSecret, isSecureReq(c));
-    const params = new URLSearchParams({ client_id: options.githubClientId.trim(), redirect_uri: `${new URL(c.req.url).origin}/auth/github/callback`, scope: "read:user user:email", state });
+    const params = new URLSearchParams({ client_id: options.githubClientId.trim(), redirect_uri: `${canonicalOrigin(c)}/auth/github/callback`, scope: "read:user user:email", state });
     return new Response(null, { status: 302, headers: { location: `https://github.com/login/oauth/authorize?${params}`, "set-cookie": cookie, "cache-control": "no-store" } });
   });
   app.get("/auth/github/callback", async (c) => {
@@ -3464,7 +3581,7 @@ function createShieldApp(options = {}) {
           c.header("Set-Cookie", clearState);
           return renderGatedLogin(c, `${cfg.label} token exchange did not return an id_token.`, 401);
         }
-        const verified = await new OidcJwtVerifier({ jwksUrl: doc.jwks_uri, audience: cfg.clientId, issuer: cfg.skipIssuerCheck ? void 0 : doc.issuer ?? cfg.issuer.replace(/\/+$/, ""), fetcher: options.fetcher }).verify(tokenJson.id_token, "oidc_jwt");
+        const verified = await new OidcJwtVerifier({ jwksUrl: doc.jwks_uri, audience: cfg.clientId, issuer: cfg.skipIssuerCheck ? void 0 : doc.issuer ?? cfg.issuer.replace(/\/+$/, ""), requireAdminMfa: options.requireAdminMfa, fetcher: options.fetcher }).verify(tokenJson.id_token, "oidc_jwt");
         if (!verified.ok) {
           c.header("Set-Cookie", clearState);
           return renderGatedLogin(c, `${cfg.label} ID token verification failed: ${verified.error}`, 401);
@@ -4404,6 +4521,8 @@ function envToShieldOptions(env) {
     proxyApiKey: env.PROXY_API_KEY,
     siemReadToken: env.SIEM_READ_TOKEN,
     requireSsoOnly: env.REQUIRE_SSO_ONLY === "true",
+    requireAdminMfa: env.REQUIRE_ADMIN_MFA === "true",
+    publicOrigin: env.PUBLIC_ORIGIN,
     allowAutoDiscovery: env.ALLOW_AUTO_DISCOVERY !== "false",
     rulepackPublicKey: env.RULEPACK_PUBLIC_KEY,
     cfAccessTeamDomain: env.CF_ACCESS_TEAM_DOMAIN,

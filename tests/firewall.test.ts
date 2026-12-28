@@ -1593,4 +1593,58 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     const injLlm = await app.request('/v1/chat/completions', { method: 'POST', headers: hA, body: JSON.stringify({ model: 'gpt-4o', messages: [{ role: 'user', content: 'hi' }] }) });
     assert.equal(injLlm.status, 403);
   });
+
+  it('enforces hardened auth (server-side logout jti revocation, revoke-all, login brute-force 429) and passes SecRSI v1 at 100/100', async () => {
+    const { runSecRsiLoop } = await import('../cli/secrsi.ts');
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'strict');
+    const app = createShieldApp({ store, adminToken: 'super_secret_admin_token_64chars_long_1234567890', proxyApiKey: 'dev:k1' });
+
+    // 1. Login and verify session cookie works
+    const loginRes = await app.request('/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.10' },
+      body: JSON.stringify({ token: 'super_secret_admin_token_64chars_long_1234567890' }),
+    });
+    assert.equal(loginRes.status, 200);
+    const cookie = (loginRes.headers.get('set-cookie') ?? '').split(';')[0]!;
+    assert.ok(cookie.startsWith('masb_session='));
+    assert.equal((await app.request('/api/admin/me', { headers: { cookie } })).status, 200);
+
+    // 2. Logout revokes jti server-side: replaying the old cookie immediately fails with 401
+    assert.equal((await app.request('/auth/logout', { method: 'POST', headers: { cookie } })).status, 200);
+    assert.equal((await app.request('/api/admin/me', { headers: { cookie } })).status, 401);
+
+    // 3. Revoke-all-sessions invalidates all active cookies across devices
+    const login2 = await app.request('/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.11' },
+      body: JSON.stringify({ token: 'super_secret_admin_token_64chars_long_1234567890' }),
+    });
+    const cookie2 = (login2.headers.get('set-cookie') ?? '').split(';')[0]!;
+    assert.equal((await app.request('/api/admin/sessions/revoke-all', { method: 'POST', headers: { cookie: cookie2, 'x-masb-csrf': '1' } })).status, 200);
+    assert.equal((await app.request('/api/admin/me', { headers: { cookie: cookie2 } })).status, 401);
+
+    // 4. Login brute-force protection: 5 failures -> 6th returns 429 + Retry-After
+    for (let i = 0; i < 5; i++) {
+      const bad = await app.request('/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.77' },
+        body: JSON.stringify({ token: 'wrong' }),
+      });
+      assert.equal(bad.status, 401);
+    }
+    const locked = await app.request('/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.77' },
+      body: JSON.stringify({ token: 'wrong' }),
+    });
+    assert.equal(locked.status, 429);
+    assert.equal(locked.headers.get('retry-after'), '900');
+
+    // 5. SecRSI v1 achieves 100/100 resilience with 0 bypasses and 0 benign false positives
+    const rsi = runSecRsiLoop();
+    assert.equal(rsi.bypassesFound, 0);
+    assert.equal(rsi.falsePositives, 0);
+    assert.equal(rsi.resilienceScore, 100);
+  });
 });

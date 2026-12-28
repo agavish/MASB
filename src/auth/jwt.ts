@@ -3,6 +3,7 @@ export interface OidcVerifierConfig {
   audience: string;
   issuer?: string;
   allowedEmails?: string[];
+  requireAdminMfa?: boolean;
   fetcher?: typeof fetch;
 }
 
@@ -125,6 +126,12 @@ export class OidcJwtVerifier {
       : rawRoles.some((r) => r === 'admin' || r === 'masb-admin' || r === 'security_admin') ? 'admin'
       : rawRoles.some((r) => r === 'secops' || r === 'masb-secops' || r === 'operator') ? 'secops'
       : 'auditor';
+
+    if (this.config.requireAdminMfa && role === 'admin') {
+      const amr = Array.isArray(payload.amr) ? payload.amr.map((x) => String(x).toLowerCase()) : [];
+      const hasMfa = amr.some((m) => m === 'mfa' || m === 'hwk' || m === 'otp' || m === 'webauthn' || m === 'swk' || m === 'fido');
+      if (!hasMfa) return { ok: false, error: 'Admin MFA required (JWT missing MFA amr claim)' };
+    }
 
     return { ok: true, identity: { subject: email ?? payload.sub ?? 'unknown-subject', email, provider, role } };
   }

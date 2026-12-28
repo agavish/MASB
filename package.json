@@ -1,6 +1,6 @@
 {
   "name": "masb-cli",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -55,6 +55,7 @@
     "test": "node --experimental-strip-types --test tests/firewall.test.ts",
     "eval:owasp": "node --experimental-strip-types evals/owasp-llm.eval.ts",
     "eval:200": "node --experimental-strip-types evals/owasp-200-attacks.eval.ts",
+    "secrsi": "node --experimental-strip-types cli/secrsi.ts",
     "typecheck": "tsc --noEmit",
     "verify": "npm run typecheck && npm run intel:compile && npm run build:cli && npm test && npm run eval:owasp && npm run eval:200"
   },

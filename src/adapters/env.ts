@@ -12,6 +12,8 @@ export function envToShieldOptions(
     proxyApiKey: env.PROXY_API_KEY,
     siemReadToken: env.SIEM_READ_TOKEN,
     requireSsoOnly: env.REQUIRE_SSO_ONLY === 'true',
+    requireAdminMfa: env.REQUIRE_ADMIN_MFA === 'true',
+    publicOrigin: env.PUBLIC_ORIGIN,
     allowAutoDiscovery: env.ALLOW_AUTO_DISCOVERY !== 'false',
     rulepackPublicKey: env.RULEPACK_PUBLIC_KEY,
     cfAccessTeamDomain: env.CF_ACCESS_TEAM_DOMAIN,

@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { OidcJwtVerifier, type VerifiedAdminIdentity } from './auth/jwt.ts';
 import { mountScimRoutes, resolveScimAccess } from './auth/scim.ts';
-import { clearOAuthStateCookie, clearSessionCookie, createOAuthStateCookie, createSessionCookie, pkceChallengeS256, verifyOAuthStateCookie, verifySessionCookie, type OAuthProviderKey } from './auth/session.ts';
+import { clearOAuthStateCookie, clearSessionCookie, createOAuthStateCookie, createSessionCookie, pkceChallengeS256, refreshSessionCookie, verifyOAuthStateCookie, verifySessionCookieDetail, type OAuthProviderKey } from './auth/session.ts';
 import { BUNDLED_RULEPACK } from './data/rulepack.generated.ts';
 import { canonicalizeJson, CompiledThreatIndex, detectPromptLeakage, evaluateInboundResponse, evaluateOutboundRequest, isPrivateOrUnsafeUrl, normalizeForInspection, rankAllUpstreams, scrubUrlForLog, sha256Hex, timingSafeEqualStr, verifyRulepackIntegrity } from './engine/index.ts';
 import { createDefaultPolicy, PRESET_TEMPLATES, RULE_TEMPLATES } from './presets.ts';
@@ -41,6 +41,8 @@ export interface ShieldAppOptions {
   allowInsecureDev?: boolean;
   allowAutoDiscovery?: boolean;
   requireSsoOnly?: boolean;
+  requireAdminMfa?: boolean;
+  publicOrigin?: string;
   siemReadToken?: string;
   rulepackPublicKey?: string;
   threatFeedUrl?: string;
@@ -292,6 +294,23 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     return decision.allowed ? { ok: true, identity: { ...identity, role: decision.role } } : { ok: false, reason: decision.reason ?? 'Deactivated or unprovisioned in SCIM directory' };
   }
 
+  const getSessionEpoch = async (): Promise<number> => {
+    const val = store.getState ? await store.getState<number>('auth:session_epoch') : null;
+    return typeof val === 'number' ? val : 0;
+  };
+  async function verifyActiveSession(c: Context): Promise<{ identity: VerifiedAdminIdentity; refreshCookie?: string } | null> {
+    if (!sessionSigningSecret) return null;
+    const detail = await verifySessionCookieDetail(c.req.header('cookie'), sessionSigningSecret);
+    if (!detail) return null;
+    const [revoked, epoch] = await Promise.all([
+      store.getState ? store.getState<number>(`revoked:${detail.payload.jti}`) : null,
+      getSessionEpoch(),
+    ]);
+    if (revoked || (epoch > 0 && detail.payload.iat < epoch)) return null;
+    const refreshCookie = await refreshSessionCookie(detail.payload, sessionSigningSecret, isSecureReq(c));
+    return { identity: detail.identity, refreshCookie };
+  }
+
   const checkCsrf = (c: Context) => {
     const csrf = c.req.header('x-masb-csrf') ?? c.req.header('x-mcp-shield-csrf'), fetchSite = c.req.header('sec-fetch-site');
     return csrf === '1' && (!fetchSite || fetchSite === 'same-origin');
@@ -327,11 +346,12 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     }
 
     if (sessionSigningSecret) {
-      const cookieIdentity = await verifySessionCookie(c.req.header('cookie'), sessionSigningSecret);
-      if (cookieIdentity) {
-        const scimCheck = await enforceScimOnIdentity(cookieIdentity);
+      const activeSess = await verifyActiveSession(c);
+      if (activeSess) {
+        const scimCheck = await enforceScimOnIdentity(activeSess.identity);
         if (!scimCheck.ok) return c.json({ error: `Session revoked: ${scimCheck.reason}` }, 401);
         if (isMutating && !checkCsrf(c)) return c.json({ error: 'CSRF check failed: X-MASB-CSRF header required for cookie-backed session mutations.' }, 403);
+        if (activeSess.refreshCookie) c.header('Set-Cookie', activeSess.refreshCookie);
         return finish(scimCheck.identity);
       }
     }
@@ -421,12 +441,18 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   });
 
   const isSecureReq = (c: Context) => { try { return new URL(c.req.url).protocol === 'https:' || c.req.header('x-forwarded-proto') === 'https'; } catch { return true; } };
+  const canonicalOrigin = (c: Context) => (options.publicOrigin?.trim().replace(/\/+$/, '')) || new URL(c.req.url).origin;
+
+  // Brute-force login protection (5 failed attempts / 15 min per client IP)
+  const loginFailures = new Map<string, number[]>();
+  const LOGIN_WINDOW_MS = 15 * 60_000;
+  const MAX_LOGIN_FAILURES = 5;
 
   async function resolveBrowserSession(c: Context): Promise<VerifiedAdminIdentity | null> {
     if (allowInsecureDev && !anyBrowserAuthConfigured) return { subject: 'dev-sandbox', provider: 'dev_bypass', role: 'admin' };
     if (sessionSigningSecret) {
-      const s = await verifySessionCookie(c.req.header('cookie'), sessionSigningSecret);
-      if (s) { const sc = await enforceScimOnIdentity(s); return sc.ok ? sc.identity : null; }
+      const active = await verifyActiveSession(c);
+      if (active) { const sc = await enforceScimOnIdentity(active.identity); return sc.ok ? sc.identity : null; }
     }
     const cfJwt = c.req.header('cf-access-jwt-assertion')?.trim();
     if (cfJwt && cfAccessVerifier) {
@@ -436,7 +462,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     return null;
   }
 
-  const renderGatedLogin = (c: Context, error?: string, status: 200 | 401 | 403 = 200) => {
+  const renderGatedLogin = (c: Context, error?: string, status: 200 | 401 | 403 | 429 = 200) => {
     c.header('Cache-Control', 'no-store');
     return c.html(renderLoginHtml({ oktaEnabled, microsoftEnabled, oidcEnabled: enterpriseOidcEnabled, oidcProviderName: options.oidcProviderName?.trim() || 'Enterprise SSO (OIDC)', githubEnabled: githubOAuthEnabled, googleEnabled: googleOAuthEnabled, tokenLoginEnabled: adminTokens.length > 0, ssoOnly: Boolean(options.requireSsoOnly), error }), status);
   };
@@ -456,11 +482,26 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   app.post('/auth/login', async (c) => {
     c.header('Cache-Control', 'no-store');
     if (options.requireSsoOnly || adminTokens.length === 0 || !sessionSigningSecret) return renderGatedLogin(c, 'Bootstrap key sign-in is disabled; use SSO.', 403);
+    const clientIp = (c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for')?.split(',')[0] ?? 'unknown-ip').trim();
+    const now = Date.now();
+    const recentFails = (loginFailures.get(clientIp) ?? []).filter((t) => now - t < LOGIN_WINDOW_MS);
+    if (recentFails.length >= MAX_LOGIN_FAILURES) {
+      c.header('Retry-After', '900');
+      const idx = await getIndex();
+      recordAudit({ id: crypto.randomUUID(), ts: new Date().toISOString(), requestId: crypto.randomUUID(), clientId: `ip:${clientIp}`, upstreamId: 'control-plane', upstreamUrl: 'internal://auth/login', mcpMethod: 'ADMIN_LOGIN', verdict: 'block', latencyMs: 0, rulepackVersion: idx.rulepack.version, matches: [{ ruleId: 'AUTH-BRUTE-FORCE', templateId: 'excessive_agency_guard', severity: 'high', action: 'block', title: 'Login Brute-Force Rate Limit Exceeded', reason: `Blocked repeated failed login attempts from ${clientIp}.` }] });
+      return renderGatedLogin(c, 'Too many failed login attempts. Try again in 15 minutes.', 429);
+    }
     const ct = (c.req.header('content-type') ?? '').toLowerCase();
     let token = '';
     if (ct.includes('application/json')) { try { token = String(((await c.req.json()) as { token?: string }).token ?? '').trim(); } catch {} }
     else token = String((await c.req.parseBody()).token ?? '').trim();
-    if (!token || !(await matchesAnyToken(token, adminTokens))) return renderGatedLogin(c, 'Invalid admin key. Please check your ADMIN_TOKEN and try again.', 401);
+    if (!token || !(await matchesAnyToken(token, adminTokens))) {
+      recentFails.push(now);
+      if (loginFailures.size > 2000) { const oldest = loginFailures.keys().next().value; if (oldest) loginFailures.delete(oldest); }
+      loginFailures.set(clientIp, recentFails);
+      return renderGatedLogin(c, 'Invalid admin key. Please check your ADMIN_TOKEN and try again.', 401);
+    }
+    loginFailures.delete(clientIp);
     const cookie = await createSessionCookie({ sub: 'admin-session', provider: 'session_login', role: 'admin' }, sessionSigningSecret, isSecureReq(c));
     const idx = await getIndex();
     recordAudit({ id: crypto.randomUUID(), ts: new Date().toISOString(), requestId: crypto.randomUUID(), clientId: 'admin-session', upstreamId: 'control-plane', upstreamUrl: 'internal://auth/login', mcpMethod: 'ADMIN_LOGIN', verdict: 'admin_change', latencyMs: 0, rulepackVersion: idx.rulepack.version, matches: [], adminAction: 'Session login via HttpOnly cookie' });
@@ -468,17 +509,29 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     return new Response(null, { status: 303, headers: { location: '/admin/overview', 'set-cookie': cookie, 'cache-control': 'no-store' } });
   });
 
-  app.post('/auth/logout', (c) => {
+  app.post('/auth/logout', async (c) => {
     c.header('Cache-Control', 'no-store');
+    if (sessionSigningSecret && store.setState) {
+      const detail = await verifySessionCookieDetail(c.req.header('cookie'), sessionSigningSecret);
+      if (detail?.payload.jti) await store.setState(`revoked:${detail.payload.jti}`, 1, 28800);
+    }
     c.header('Set-Cookie', clearSessionCookie(isSecureReq(c)));
     return c.json({ ok: true });
+  });
+
+  app.post('/api/admin/sessions/revoke-all', async (c) => {
+    const epoch = Math.floor(Date.now() / 1000) + 1;
+    if (store.setState) await store.setState('auth:session_epoch', epoch);
+    logAdminChange(c, 'control-plane', '/api/admin/sessions/revoke-all', 'ADMIN_REVOKE_ALL_SESSIONS', `Revoked all active sessions (epoch=${epoch})`);
+    c.header('Set-Cookie', clearSessionCookie(isSecureReq(c)));
+    return c.json({ ok: true, revokedBeforeEpoch: epoch });
   });
 
   app.get('/auth/github', async (c) => {
     c.header('Cache-Control', 'no-store');
     if (!githubOAuthEnabled || !sessionSigningSecret) return renderGatedLogin(c, 'GitHub OAuth is not configured on this instance.', 403);
     const { cookie, state } = await createOAuthStateCookie('github', sessionSigningSecret, isSecureReq(c));
-    const params = new URLSearchParams({ client_id: options.githubClientId!.trim(), redirect_uri: `${new URL(c.req.url).origin}/auth/github/callback`, scope: 'read:user user:email', state });
+    const params = new URLSearchParams({ client_id: options.githubClientId!.trim(), redirect_uri: `${canonicalOrigin(c)}/auth/github/callback`, scope: 'read:user user:email', state });
     return new Response(null, { status: 302, headers: { location: `https://github.com/login/oauth/authorize?${params}`, 'set-cookie': cookie, 'cache-control': 'no-store' } });
   });
 
@@ -575,7 +628,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         const tokenRes = await upstreamFetch(doc.token_endpoint, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body: new URLSearchParams({ grant_type: 'authorization_code', client_id: cfg.clientId, client_secret: cfg.clientSecret, code, redirect_uri: `${new URL(c.req.url).origin}/auth/${cfg.key}/callback`, code_verifier: verifiedState.codeVerifier }), signal: AbortSignal.timeout(8000) });
         const tokenJson = (await tokenRes.json()) as { id_token?: string; access_token?: string };
         if (!tokenJson.id_token) { c.header('Set-Cookie', clearState); return renderGatedLogin(c, `${cfg.label} token exchange did not return an id_token.`, 401); }
-        const verified = await new OidcJwtVerifier({ jwksUrl: doc.jwks_uri, audience: cfg.clientId, issuer: cfg.skipIssuerCheck ? undefined : (doc.issuer ?? cfg.issuer.replace(/\/+$/, '')), fetcher: options.fetcher }).verify(tokenJson.id_token, 'oidc_jwt');
+        const verified = await new OidcJwtVerifier({ jwksUrl: doc.jwks_uri, audience: cfg.clientId, issuer: cfg.skipIssuerCheck ? undefined : (doc.issuer ?? cfg.issuer.replace(/\/+$/, '')), requireAdminMfa: options.requireAdminMfa, fetcher: options.fetcher }).verify(tokenJson.id_token, 'oidc_jwt');
         if (!verified.ok) { c.header('Set-Cookie', clearState); return renderGatedLogin(c, `${cfg.label} ID token verification failed: ${verified.error}`, 401); }
         let email = (verified.identity.email ?? '').toLowerCase();
         if (!email && tokenJson.access_token && doc.userinfo_endpoint && !isPrivateOrUnsafeUrl(doc.userinfo_endpoint).unsafe) {

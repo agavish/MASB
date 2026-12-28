@@ -4,10 +4,14 @@ import type { VerifiedAdminIdentity } from './jwt.ts';
 export const SESSION_COOKIE_NAME = 'masb_session';
 export const OAUTH_STATE_COOKIE_NAME = 'masb_oauth_state';
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
+const SESSION_IDLE_SECONDS = 30 * 60;
 const OAUTH_STATE_TTL_SECONDS = 5 * 60;
 
 export type OAuthProviderKey = 'github' | 'google' | 'okta' | 'microsoft' | 'oidc';
 export interface SessionPayload {
+  jti: string;
+  iat: number;
+  idleExp: number;
   sub: string;
   email?: string;
   provider: 'github_oauth' | 'google_oauth' | 'okta_oidc' | 'microsoft_oidc' | 'enterprise_oidc' | 'session_login';
@@ -68,17 +72,40 @@ export function parseCookieHeader(cookieHeader: string | undefined, name: string
 const buildCookie = (name: string, value: string, maxAge: number, sameSite: 'Strict' | 'Lax', secure: boolean) =>
   `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 
-export async function createSessionCookie(identity: Omit<SessionPayload, 'exp'>, secret: string, secure: boolean): Promise<string> {
-  const token = await signJson({ ...identity, exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS }, secret);
+export async function createSessionCookie(identity: Omit<SessionPayload, 'exp' | 'jti' | 'iat' | 'idleExp'>, secret: string, secure: boolean): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  const payload: SessionPayload = {
+    ...identity,
+    jti: randomTokenUrlSafe(16),
+    iat: now,
+    idleExp: now + SESSION_IDLE_SECONDS,
+    exp: now + SESSION_TTL_SECONDS,
+  };
+  const token = await signJson(payload, secret);
   return buildCookie(SESSION_COOKIE_NAME, token, SESSION_TTL_SECONDS, 'Strict', secure);
+}
+
+export async function refreshSessionCookie(payload: SessionPayload, secret: string, secure: boolean): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  const remaining = Math.max(1, payload.exp - now);
+  const next: SessionPayload = { ...payload, idleExp: Math.min(payload.exp, now + SESSION_IDLE_SECONDS) };
+  return buildCookie(SESSION_COOKIE_NAME, await signJson(next, secret), remaining, 'Strict', secure);
 }
 
 export const clearSessionCookie = (secure: boolean): string => buildCookie(SESSION_COOKIE_NAME, '', 0, 'Strict', secure);
 
-export async function verifySessionCookie(cookieHeader: string | undefined, secret: string): Promise<VerifiedAdminIdentity | null> {
+export async function verifySessionCookieDetail(cookieHeader: string | undefined, secret: string): Promise<{ identity: VerifiedAdminIdentity; payload: SessionPayload } | null> {
   const raw = parseCookieHeader(cookieHeader, SESSION_COOKIE_NAME);
   const payload = raw ? await verifyJson<SessionPayload>(raw, secret) : null;
-  return payload ? { subject: payload.email ?? payload.sub, email: payload.email, provider: payload.provider, role: payload.role } : null;
+  if (!payload) return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (typeof payload.idleExp === 'number' && payload.idleExp <= now) return null;
+  return { identity: { subject: payload.email ?? payload.sub, email: payload.email, provider: payload.provider, role: payload.role }, payload };
+}
+
+export async function verifySessionCookie(cookieHeader: string | undefined, secret: string): Promise<VerifiedAdminIdentity | null> {
+  const res = await verifySessionCookieDetail(cookieHeader, secret);
+  return res ? res.identity : null;
 }
 
 export async function createOAuthStateCookie(provider: OAuthProviderKey, secret: string, secure: boolean) {

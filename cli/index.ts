@@ -10,14 +10,15 @@ import { homedir } from 'node:os';
 import { runAuthWizard } from './auth.ts';
 import { runRedTeam } from './redteam.ts';
 import { DEFAULT_MCP_CONFIG_PATHS, scanTargets } from './scan.ts';
+import { runSecRsiLoop } from './secrsi.ts';
 import { runStdioShim } from './stdio.ts';
 import { discoverAndRankLocalMcps, syncToFirewall } from './sync.ts';
 import { wrapMcpConfigFile } from './wrap.ts';
 
 const PKG_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI_VERSION = (() => {
-  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.1.3'; }
-  catch { return '0.1.3'; }
+  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.2.0'; }
+  catch { return '0.2.0'; }
 })();
 
 const printHelp = () => console.log(`
@@ -29,6 +30,7 @@ const printHelp = () => console.log(`
     masb auth [--cf|--vercel|--print] [--domain <host>]    Interactive SSO setup (GitHub, Google, CF Access, Okta, Entra, OIDC)
     masb scan [--path <dir|file>] [--json]                 Audit local mcp.json & SKILL.md files
     masb redteam [--url <https://...>] [--key <KEY>]       Run 10/10 OWASP LLM Top 10 red-team scorecard
+    masb secrsi [--json] [--fail-on-bypass]                Run SecRSI adversarial mutation fuzzer & bypass hunter
     masb sync [--url <https://...>] [--token <TOKEN>]      Auto-discover, risk-rank & sync local MCPs
     masb wrap [mcp.json] --proxy <URL> [--key <KEY>]       Wrap remote MCPs with MASB (creates .masb.bak)
     masb stdio [--dry-run] -- <cmd> [args...]              Run a local stdio MCP behind the MASB airlock
@@ -191,6 +193,19 @@ async function main() {
       console.log('');
     }
     if (res.passed < res.total) process.exit(1);
+    return;
+  }
+
+  if (cmd === 'secrsi') {
+    const report = runSecRsiLoop();
+    if (args.includes('--json')) console.log(JSON.stringify(report, null, 2));
+    else {
+      console.log(`\nMASB SecRSI v1 Adversarial Self-Improvement Audit (Rulepack v${report.rulepackVersion})\n`);
+      console.log(`  Resilience Score: ${report.resilienceScore}/100 | Blocked: ${report.mutationsBlocked}/${report.mutationsTested} | Bypasses: ${report.bypassesFound} | Benign FPR: ${report.falsePositives}/${report.benignTested} | p95: ${report.p95LatencyMs}ms\n`);
+      for (const b of report.bypasses) console.log(`  [BYPASS] ${b.id} (${b.owasp} · ${b.family}): ${b.description}\n           -> Fix: ${b.suggestedFix}`);
+      console.log('');
+    }
+    if (args.includes('--fail-on-bypass') && (report.bypassesFound > 0 || report.falsePositives > 0)) process.exit(1);
     return;
   }
 
