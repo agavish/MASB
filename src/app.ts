@@ -751,7 +751,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     return c.json({
       status: 'ok',
       service: 'masb',
-      product: 'MASB — MCP Access Security Broker',
+      product: 'MASB: MCP Access Security Broker',
       rulepackVersion: idx.rulepack.version,
       rulepackAgeSeconds: Number.isFinite(ageSeconds) ? ageSeconds : 0,
       lastSyncStatus,
@@ -796,7 +796,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     c.header('Cache-Control', 'public, max-age=300');
     return c.text(
       [
-        '# MASB — MCP Access Security Broker',
+        '# MASB: MCP Access Security Broker',
         '> Sub-millisecond, LLM-agnostic Edge MCP Access Security Broker (Claude, GPT, Gemini, Groq, Llama, Cursor, Codex, Antigravity).',
         '',
         `Active Rulepack: v${idx.rulepack.version} (${idx.rulepack.stats.cves} CVEs, ${idx.rulepack.stats.maliciousPackages} malicious packages, ${idx.rulepack.stats.maliciousDomains} malicious domains, ${idx.rulepack.stats.campaigns} campaigns)`,

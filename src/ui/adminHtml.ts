@@ -4,7 +4,15 @@ export function renderAdminHtml(): string {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MASB — MCP Access Security Broker</title>
+  <title>MASB: MCP Access Security Broker</title>
+  <meta name="description" content="MASB (MCP Access Security Broker): Trust no tool. Zero-config, <1ms edge airlock for AI agents and MCP servers." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="MASB: MCP Access Security Broker" />
+  <meta property="og:description" content="Trust no tool. Zero-config, <1ms edge airlock for AI agents and MCP on Cloudflare, Vercel, and Docker." />
+  <meta property="og:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="MASB: MCP Access Security Broker" />
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>
     :root {
@@ -696,7 +704,7 @@ export function renderAdminHtml(): string {
 
   <main>
     <div class="lockdown-banner" id="lockdown-banner" role="alert">
-      <div><strong>EMERGENCY LOCKDOWN ACTIVE</strong> — All production MCP traffic is currently blocked.</div>
+      <div><strong>EMERGENCY LOCKDOWN ACTIVE</strong>: All production MCP traffic is currently blocked.</div>
       <button class="btn sm" id="banner-unlock-btn">Disable Lockdown</button>
     </div>
 
@@ -1197,12 +1205,12 @@ export function renderAdminHtml(): string {
       const setupStrip = showSetup ? \`
         <div class="card highlight-amber">
           <div class="section-title">
-            <span>Quick Connect — Zero-Config Auto-Discovery</span>
+            <span>Quick Connect: Zero-Config Auto-Discovery</span>
             <button class="btn ghost sm" data-action="dismiss-setup">Dismiss</button>
           </div>
           <div class="grid-2">
             <div>
-              <div class="sub" style="margin-bottom:8px;">1. Point any agent to <code>/mcp?target=https://...</code> — MASB auto-discovers new MCPs in safe Dry-Run mode and ranks their risk live:</div>
+              <div class="sub" style="margin-bottom:8px;">1. Point any agent to <code>/mcp?target=https://...</code>: MASB auto-discovers new MCPs in safe Dry-Run mode and ranks their risk live:</div>
               <div class="chip-bar" style="margin-bottom:10px;">
                 \${[['claude','Claude Desktop'],['cursor','Cursor'],['codex','Codex'],['antigravity','Antigravity']].map(([k, lbl]) => \`
                   <button class="chip \${state.setupClient === k ? 'active' : ''}" data-action="pick-client" data-client="\${k}">\${lbl}</button>
@@ -1238,7 +1246,7 @@ export function renderAdminHtml(): string {
             <div style="padding:8px 10px;border-radius:7px;background:var(--bg);border:1px solid var(--border);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
               <div>
                 <strong>\${esc(imp.upstreamName)}</strong> <span class="mono" style="color:var(--muted);">(\${esc(imp.upstreamId)})</span>
-                <div class="sub">\${esc(imp.findings.map(f => f.ruleId + ' — ' + f.title).join(' · '))}</div>
+                <div class="sub">\${esc(imp.findings.map(f => f.ruleId + ': ' + f.title).join(' · '))}</div>
               </div>
               <button class="btn sm primary" data-action="set-mode" data-id="\${esc(imp.upstreamId)}" data-mode="enforce">Ensure Enforced</button>
             </div>
@@ -1509,7 +1517,7 @@ export function renderAdminHtml(): string {
             ? '<div class="pill green">✓ No known CVEs, malicious domains, or hardcoded secrets found</div>'
             : r.findings.map(f => \`
                 <div style="padding:8px 10px;border:1px solid var(--border);border-radius:7px;margin-bottom:6px;background:var(--bg);">
-                  \${pillForSev(f.severity)} <strong style="margin-left:6px;">\${esc(f.server)}</strong> · <span class="mono">\${esc(f.ruleId)}</span> — \${esc(f.title)}
+                  \${pillForSev(f.severity)} <strong style="margin-left:6px;">\${esc(f.server)}</strong> · <span class="mono">\${esc(f.ruleId)}</span>: \${esc(f.title)}
                   <div class="sub">\${esc(f.reason)} \${f.remediation ? '→ ' + esc(f.remediation) : ''}</div>
                   \${getMatchRefLinks(f) ? '<div class="ref-row">' + getMatchRefLinks(f) + '</div>' : ''}
                 </div>
@@ -1555,7 +1563,7 @@ export function renderAdminHtml(): string {
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
             <div>
               <strong>Zero-Config Auto-Discovery Active</strong>
-              <div class="sub">Route any HTTPS MCP server via <code>\${esc(location.origin)}/mcp?target=https://...</code> (with <code>X-MASB-Key</code>) or run <code>npm run setup:sync</code> — new MCP servers and LLM clients are auto-discovered in safe <strong>Dry-Run</strong> mode and ranked by risk automatically.</div>
+              <div class="sub">Route any HTTPS MCP server via <code>\${esc(location.origin)}/mcp?target=https://...</code> (with <code>X-MASB-Key</code>) or run <code>npm run setup:sync</code>: new MCP servers and LLM clients are auto-discovered in safe <strong>Dry-Run</strong> mode and ranked by risk automatically.</div>
             </div>
             <span class="pill blue">HTTP HANDSHAKE SNIFFING ON</span>
           </div>
@@ -1635,7 +1643,7 @@ export function renderAdminHtml(): string {
         <div class="card">
           <div class="section-title">Audit &amp; Auto-Wrap an Existing mcp.json <span class="pill blue">ZERO SERVER STORAGE</span></div>
           <div class="dropzone" id="mcp-dropzone">
-            <div class="sub" style="margin-bottom:8px;">Drop your <code>claude_desktop_config.json</code> / <code>.cursor/mcp.json</code> here or paste below to audit CVEs, malicious domains, and hardcoded secrets — then copy a firewall-wrapped config in 1 click.</div>
+            <div class="sub" style="margin-bottom:8px;">Drop your <code>claude_desktop_config.json</code> / <code>.cursor/mcp.json</code> here or paste below to audit CVEs, malicious domains, and hardcoded secrets: then copy a firewall-wrapped config in 1 click.</div>
             <textarea id="audit-config-input" placeholder='{"mcpServers":{"github":{"url":"https://api.githubcopilot.com/mcp/"}}}'>\${esc(state.configAuditInput)}</textarea>
             <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
               <button class="btn primary sm" data-action="run-config-audit">Audit &amp; Generate Wrapped Config</button>
@@ -1683,7 +1691,7 @@ export function renderAdminHtml(): string {
             const txt = await f.text();
             state.configAuditInput = txt;
             document.getElementById('audit-config-input').value = txt;
-            toast('Loaded ' + f.name + ' — click Audit to scan');
+            toast('Loaded ' + f.name + ': click Audit to scan');
           }
         });
       }
@@ -1813,7 +1821,7 @@ export function renderAdminHtml(): string {
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;">
             <div style="background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:10px 12px;">
               <div style="font-weight:650;font-size:12.5px;margin-bottom:4px;">Where Intel Comes From</div>
-              <div class="sub" style="font-size:12px;">Compiled out-of-band from <strong>CISA KEV</strong> (exploited CVEs), <strong>OSV.dev / GitHub Advisories</strong> (npm/PyPI/MCP), <strong>Abuse.ch ThreatFox</strong> (C2/IOCs), and verified MCP incident feeds — every entry links to its primary advisory.</div>
+              <div class="sub" style="font-size:12px;">Compiled out-of-band from <strong>OSV.dev</strong> (npm &amp; PyPI CVEs), <strong>GitHub Security Advisories (GHSA)</strong>, <strong>OpenSSF MAL-*</strong>, <strong>CISA KEV</strong>, <strong>FIRST.org EPSS</strong>, and <strong>Abuse.ch URLhaus</strong>. Every entry links directly to its primary advisory.</div>
             </div>
             <div style="background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:10px 12px;">
               <div style="font-weight:650;font-size:12.5px;margin-bottom:4px;">Why It's Reliable &amp; Fresh</div>
@@ -1945,7 +1953,7 @@ export function renderAdminHtml(): string {
         <div class="card" style="padding:14px 16px;">
           <div class="section-title" style="margin-bottom:8px;">
             <span>Stream to SOC / SIEM <span class="pill green" style="margin-left:6px;">ZERO-AGENT</span></span>
-            <span class="sub">No heavyweight collectors — pick any 1-line edge stream</span>
+            <span class="sub">No heavyweight collectors: pick any 1-line edge stream</span>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
             <div style="background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:10px 12px;">
@@ -1955,7 +1963,7 @@ export function renderAdminHtml(): string {
             </div>
             <div style="background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:10px 12px;">
               <div style="font-weight:650;font-size:12.5px;margin-bottom:4px;">2. Cursor NDJSON Pull <span class="pill" style="font-size:9.5px;">SIEM POLLER</span></div>
-              <div class="sub" style="font-size:12px;margin-bottom:6px;">Poll incremental NDJSON with <code>?since=&lt;ISO&gt;</code> from Panther, Tines, Sentinel, or cron — zero inbound firewall holes.</div>
+              <div class="sub" style="font-size:12px;margin-bottom:6px;">Poll incremental NDJSON with <code>?since=&lt;ISO&gt;</code> from Panther, Tines, Sentinel, or cron: zero inbound firewall holes.</div>
               <button class="btn sm" data-action="copy-text" data-text="\${esc(pullCmd)}">Copy Pull cURL</button>
             </div>
             <div style="background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:10px 12px;">

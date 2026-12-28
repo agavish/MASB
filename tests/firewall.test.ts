@@ -414,7 +414,7 @@ describe('MCP Shield Hardened Edge Firewall', () => {
 
       const llmsRes = await fetch(`http://127.0.0.1:${addr.port}/llms.txt`);
       assert.equal(llmsRes.status, 200);
-      assert.match(await llmsRes.text(), /MASB — MCP Access Security Broker/);
+      assert.match(await llmsRes.text(), /MASB: MCP Access Security Broker/);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
