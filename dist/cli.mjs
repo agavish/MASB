@@ -3,9 +3,9 @@
 // cli/index.ts
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync as readFileSync4, rmSync, writeFileSync as writeFileSync2 } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync as readFileSync3, rmSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join as join3, resolve as resolve4 } from "node:path";
+import { dirname, join as join2, resolve as resolve4 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // cli/scan.ts
@@ -389,16 +389,7 @@ function computeUpstreamRiskRank(index, policy, upstream, pin) {
 
 // cli/scan.ts
 var MAX_SCAN_FILE_BYTES = 2 * 1024 * 1024;
-function safeReadRegularFile(file) {
-  try {
-    const st = lstatSync(file);
-    if (st.isSymbolicLink() || !st.isFile() || st.size > MAX_SCAN_FILE_BYTES) return null;
-    return readFileSync(file, "utf8");
-  } catch {
-    return null;
-  }
-}
-var DEFAULT_CONFIG_CANDIDATES = (home, cwd) => [
+var DEFAULT_MCP_CONFIG_PATHS = (home, cwd) => [
   join(cwd, "mcp.json"),
   join(cwd, ".mcp.json"),
   join(cwd, ".cursor", "mcp.json"),
@@ -415,23 +406,21 @@ var DEFAULT_SKILL_DIRS = (home, cwd) => [
   join(home, ".claude", "skills"),
   join(home, ".cursor", "skills")
 ];
+function safeReadRegularFile(file) {
+  try {
+    const st = lstatSync(file);
+    return !st.isSymbolicLink() && st.isFile() && st.size <= MAX_SCAN_FILE_BYTES ? readFileSync(file, "utf8") : null;
+  } catch {
+    return null;
+  }
+}
 function extractPackageSpec(entry) {
-  const tokens = [entry.command ?? "", ...entry.args ?? []].filter(Boolean);
-  for (const tok of tokens) {
-    if (tok.startsWith("-") || ["npx", "uvx", "node", "python", "python3", "docker", "run"].includes(tok)) {
-      continue;
-    }
-    const eqIdx = tok.indexOf("==");
-    if (eqIdx > 0) {
-      return { name: tok.slice(0, eqIdx), version: tok.slice(eqIdx + 2) };
-    }
-    const atIdx = tok.lastIndexOf("@");
-    if (atIdx > 0) {
-      return { name: tok.slice(0, atIdx), version: tok.slice(atIdx + 1) };
-    }
-    if (!tok.includes("/") || tok.startsWith("@")) {
-      return { name: tok };
-    }
+  for (const tok of [entry.command ?? "", ...entry.args ?? []].filter(Boolean)) {
+    if (tok.startsWith("-") || ["npx", "uvx", "node", "python", "python3", "docker", "run"].includes(tok)) continue;
+    const eqIdx = tok.indexOf("=="), atIdx = tok.lastIndexOf("@");
+    if (eqIdx > 0) return { name: tok.slice(0, eqIdx), version: tok.slice(eqIdx + 2) };
+    if (atIdx > 0) return { name: tok.slice(0, atIdx), version: tok.slice(atIdx + 1) };
+    if (!tok.includes("/") || tok.startsWith("@")) return { name: tok };
   }
   return {};
 }
@@ -449,54 +438,42 @@ function walkSkillFiles(dir, out, depth = 0) {
     try {
       const st = lstatSync(full);
       if (st.isSymbolicLink()) continue;
-      if (st.isDirectory()) {
-        walkSkillFiles(full, out, depth + 1);
-      } else if (st.isFile() && name.toUpperCase() === "SKILL.MD") {
-        out.push(full);
-      }
+      if (st.isDirectory()) walkSkillFiles(full, out, depth + 1);
+      else if (st.isFile() && name.toUpperCase() === "SKILL.MD") out.push(full);
     } catch {
     }
   }
 }
 function scanTargets(explicitPaths = []) {
-  const index = new CompiledThreatIndex(BUNDLED_RULEPACK);
-  const home = homedir();
-  const cwd = process.cwd();
-  const mcpFiles = /* @__PURE__ */ new Set();
-  const skillFiles = /* @__PURE__ */ new Set();
-  if (explicitPaths.length > 0) {
+  const index = new CompiledThreatIndex(BUNDLED_RULEPACK), home = homedir(), cwd = process.cwd();
+  const mcpFiles = /* @__PURE__ */ new Set(), skillFiles = /* @__PURE__ */ new Set();
+  if (explicitPaths.length) {
     for (const raw of explicitPaths) {
       const full = resolve(cwd, raw);
       if (!existsSync(full)) continue;
       const st = lstatSync(full);
       if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) {
-        const foundSkills = [];
-        walkSkillFiles(full, foundSkills);
-        for (const s of foundSkills) skillFiles.add(s);
+        const found = [];
+        walkSkillFiles(full, found);
+        found.forEach((s) => skillFiles.add(s));
         for (const cand of ["mcp.json", ".mcp.json"]) {
           const p = join(full, cand);
           if (existsSync(p)) mcpFiles.add(p);
         }
-      } else if (st.isFile() && basename(full).toUpperCase() === "SKILL.MD") {
-        skillFiles.add(full);
-      } else if (st.isFile() && full.endsWith(".json")) {
-        mcpFiles.add(full);
-      }
+      } else if (st.isFile() && basename(full).toUpperCase() === "SKILL.MD") skillFiles.add(full);
+      else if (st.isFile() && full.endsWith(".json")) mcpFiles.add(full);
     }
   } else {
-    for (const cand of DEFAULT_CONFIG_CANDIDATES(home, cwd)) {
-      if (existsSync(cand)) mcpFiles.add(cand);
-    }
+    DEFAULT_MCP_CONFIG_PATHS(home, cwd).filter((p) => existsSync(p)).forEach((p) => mcpFiles.add(p));
     for (const dir of DEFAULT_SKILL_DIRS(home, cwd)) {
       const found = [];
       walkSkillFiles(dir, found);
-      for (const s of found) skillFiles.add(s);
+      found.forEach((s) => skillFiles.add(s));
     }
   }
   const findings = [];
-  let mcpServersChecked = 0;
-  let skillsChecked = 0;
+  let mcpServersChecked = 0, skillsChecked = 0;
   for (const file of mcpFiles) {
     const raw = safeReadRegularFile(file);
     if (raw === null) continue;
@@ -506,82 +483,36 @@ function scanTargets(explicitPaths = []) {
     } catch {
       continue;
     }
-    const servers = parsed.mcpServers ?? parsed.servers ?? {};
-    for (const [serverName, cfg] of Object.entries(servers)) {
+    for (const [serverName, cfg] of Object.entries(parsed.mcpServers ?? parsed.servers ?? {})) {
       if (!cfg || typeof cfg !== "object") continue;
       mcpServersChecked++;
       const spec = extractPackageSpec(cfg);
       if (spec.name) {
-        const pkgLower = spec.name.toLowerCase();
+        const pkgLower = spec.name.toLowerCase(), target = `${serverName} (${spec.name}${spec.version ? "@" + spec.version : ""})`;
         for (const cve of index.cvesByPackage.get(pkgLower) ?? []) {
           if (cve.affectedVersions.includes("*") || !spec.version || cve.affectedVersions.includes(spec.version)) {
-            findings.push({
-              file,
-              target: `${serverName} (${spec.name}${spec.version ? "@" + spec.version : ""})`,
-              ruleId: `CVE:${cve.id}`,
-              severity: cve.severity,
-              title: `${cve.id}${cve.cisaKev ? " [CISA KEV]" : ""} \u2014 ${cve.package}`,
-              reason: cve.summary,
-              remediation: cve.remediation
-            });
+            findings.push({ file, target, ruleId: `CVE:${cve.id}`, severity: cve.severity, title: `${cve.id}${cve.cisaKev ? " [CISA KEV]" : ""}: ${cve.package}`, reason: cve.summary, remediation: cve.remediation });
           }
         }
         for (const mp of index.maliciousByPackage.get(pkgLower) ?? []) {
           if (mp.versions.includes("*") || !spec.version || mp.versions.includes(spec.version)) {
-            findings.push({
-              file,
-              target: `${serverName} (${spec.name}${spec.version ? "@" + spec.version : ""})`,
-              ruleId: `MALPKG:${mp.name}`,
-              severity: mp.severity,
-              title: `Compromised Package: ${mp.name}`,
-              reason: mp.summary,
-              remediation: "Remove immediately and rotate any credentials accessible to this MCP server."
-            });
+            findings.push({ file, target, ruleId: `MALPKG:${mp.name}`, severity: mp.severity, title: `Compromised Package: ${mp.name}`, reason: mp.summary, remediation: "Remove immediately and rotate any credentials accessible to this MCP server." });
           }
         }
       }
       if (cfg.url) {
         try {
-          const host = new URL(cfg.url).hostname.toLowerCase();
-          const domThreat = index.lookupDomain(host);
-          if (domThreat) {
-            findings.push({
-              file,
-              target: `${serverName} (${scrubUrlForLog(cfg.url)})`,
-              ruleId: `IOC-DOM:${domThreat.domain}`,
-              severity: domThreat.severity,
-              title: `Malicious Domain (${domThreat.category.toUpperCase()})`,
-              reason: domThreat.reason
-            });
-          }
+          const domThreat = index.lookupDomain(new URL(cfg.url).hostname.toLowerCase());
+          if (domThreat) findings.push({ file, target: `${serverName} (${scrubUrlForLog(cfg.url)})`, ruleId: `IOC-DOM:${domThreat.domain}`, severity: domThreat.severity, title: `Malicious Domain (${domThreat.category.toUpperCase()})`, reason: domThreat.reason });
         } catch {
         }
         const ssrf = isPrivateOrUnsafeUrl(cfg.url);
-        if (ssrf.unsafe) {
-          findings.push({
-            file,
-            target: `${serverName} (${scrubUrlForLog(cfg.url)})`,
-            ruleId: "SSRF-UPSTREAM",
-            severity: "high",
-            title: "Unsafe / Non-HTTPS MCP URL",
-            reason: ssrf.reason ?? "Unsafe URL in MCP config."
-          });
-        }
+        if (ssrf.unsafe) findings.push({ file, target: `${serverName} (${scrubUrlForLog(cfg.url)})`, ruleId: "SSRF-UPSTREAM", severity: "high", title: "Unsafe / Non-HTTPS MCP URL", reason: ssrf.reason ?? "Unsafe URL in MCP config." });
       }
       if (cfg.env && typeof cfg.env === "object") {
         const envText = normalizeForInspection(JSON.stringify(cfg.env));
         for (const dlp of index.dlpRegexes) {
-          if (dlp.regex.test(envText)) {
-            findings.push({
-              file,
-              target: `${serverName} (env)`,
-              ruleId: dlp.id,
-              severity: dlp.severity,
-              title: `Hardcoded Secret in MCP Config: ${dlp.name}`,
-              reason: "Plaintext secret found in mcp.json env block.",
-              remediation: "Move secret to OS Keychain / Cloudflare Secrets / Vercel Env."
-            });
-          }
+          if (dlp.regex.test(envText)) findings.push({ file, target: `${serverName} (env)`, ruleId: dlp.id, severity: dlp.severity, title: `Hardcoded Secret in MCP Config: ${dlp.name}`, reason: "Plaintext secret found in mcp.json env block.", remediation: "Move secret to OS Keychain / Cloudflare Secrets / Vercel Env." });
         }
       }
     }
@@ -592,16 +523,7 @@ function scanTargets(explicitPaths = []) {
     skillsChecked++;
     const normalized = normalizeForInspection(content);
     for (const sig of index.poisoningRegexes) {
-      if (sig.regex.test(normalized)) {
-        findings.push({
-          file,
-          target: basename(file),
-          ruleId: sig.id,
-          severity: sig.severity,
-          title: `Suspicious Skill Instruction: ${sig.name}`,
-          reason: sig.reason
-        });
-      }
+      if (sig.regex.test(normalized)) findings.push({ file, target: basename(file), ruleId: sig.id, severity: sig.severity, title: `Suspicious Skill Instruction: ${sig.name}`, reason: sig.reason });
     }
   }
   const summary = {
@@ -611,63 +533,40 @@ function scanTargets(explicitPaths = []) {
     low: findings.filter((f) => f.severity === "low").length,
     total: findings.length
   };
-  return {
-    rulepackVersion: BUNDLED_RULEPACK.version,
-    scannedFiles: [...mcpFiles, ...skillFiles],
-    mcpServersChecked,
-    skillsChecked,
-    summary,
-    findings
-  };
+  return { rulepackVersion: BUNDLED_RULEPACK.version, scannedFiles: [...mcpFiles, ...skillFiles], mcpServersChecked, skillsChecked, summary, findings };
 }
 function runCli() {
-  const args = process.argv.slice(2);
-  const asJson = args.includes("--json");
-  const failOnCritical = args.includes("--fail-on-critical");
+  const args = process.argv.slice(2), asJson = args.includes("--json"), failOnCritical = args.includes("--fail-on-critical");
   const paths = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === "scan" || a === "--json" || a === "--fail-on-critical") continue;
-    if (a === "--path" && args[i + 1]) {
-      paths.push(args[++i]);
-    } else if (!a.startsWith("-")) {
-      paths.push(a);
-    }
+    if (a === "--path" && args[i + 1]) paths.push(args[++i]);
+    else if (!a.startsWith("-")) paths.push(a);
   }
   const report = scanTargets(paths);
-  if (asJson) {
-    console.log(JSON.stringify(report, null, 2));
-  } else {
+  if (asJson) console.log(JSON.stringify(report, null, 2));
+  else {
     console.log(`
-\u{1F3F0} MASB (MCP Access Security Broker) \u2014 Local Audit (Rulepack v${report.rulepackVersion})`);
-    console.log(
-      `   Scanned ${report.scannedFiles.length} file(s) \xB7 ${report.mcpServersChecked} MCP server(s) \xB7 ${report.skillsChecked} SKILL.md file(s)
-`
-    );
-    if (report.findings.length === 0) {
-      console.log("   \u2705 No known CVEs, compromised packages, hardcoded secrets, or poisoned skills found.\n");
-    } else {
+MASB (MCP Access Security Broker): Local Audit (Rulepack v${report.rulepackVersion})`);
+    console.log(`  Scanned ${report.scannedFiles.length} file(s) \xB7 ${report.mcpServersChecked} MCP server(s) \xB7 ${report.skillsChecked} SKILL.md file(s)
+`);
+    if (!report.findings.length) console.log("  OK: No known CVEs, compromised packages, hardcoded secrets, or poisoned skills found.\n");
+    else {
       for (const f of report.findings) {
-        const tag = f.severity.toUpperCase().padEnd(8);
-        console.log(`   [${tag}] ${f.ruleId} \u2014 ${f.title}`);
-        console.log(`              Target: ${f.target} (${f.file})`);
-        console.log(`              Reason: ${f.reason}`);
-        if (f.remediation) console.log(`              Fix:    ${f.remediation}`);
-        console.log("");
+        console.log(`  [${f.severity.toUpperCase().padEnd(8)}] ${f.ruleId}: ${f.title}
+             Target: ${f.target} (${f.file})
+             Reason: ${f.reason}${f.remediation ? `
+             Fix:    ${f.remediation}` : ""}
+`);
       }
-      console.log(
-        `   Summary: ${report.summary.critical} critical, ${report.summary.high} high, ${report.summary.medium} medium
-`
-      );
+      console.log(`  Summary: ${report.summary.critical} critical, ${report.summary.high} high, ${report.summary.medium} medium
+`);
     }
   }
-  if (failOnCritical && report.summary.critical > 0) {
-    process.exit(1);
-  }
+  if (failOnCritical && report.summary.critical > 0) process.exit(1);
 }
-if (import.meta.url === `file://${process.argv[1]}` && process.argv[1]?.endsWith("scan.ts")) {
-  runCli();
-}
+if (import.meta.url === `file://${process.argv[1]}` && process.argv[1]?.endsWith("scan.ts")) runCli();
 
 // cli/stdio.ts
 import { spawn } from "node:child_process";
@@ -675,30 +574,9 @@ import { createInterface } from "node:readline";
 
 // src/presets.ts
 var PRESET_TEMPLATES = {
-  strict: {
-    mcp_cve_shield: "block",
-    threat_campaigns: "block",
-    developer_domain_reputation: "block",
-    tool_integrity_rugpull: "block",
-    outbound_dlp_ssrf: "block",
-    response_injection_guard: "block"
-  },
-  balanced: {
-    mcp_cve_shield: "block",
-    threat_campaigns: "block",
-    developer_domain_reputation: "block",
-    tool_integrity_rugpull: "block",
-    outbound_dlp_ssrf: "block",
-    response_injection_guard: "log"
-  },
-  monitor: {
-    mcp_cve_shield: "log",
-    threat_campaigns: "log",
-    developer_domain_reputation: "log",
-    tool_integrity_rugpull: "log",
-    outbound_dlp_ssrf: "log",
-    response_injection_guard: "log"
-  }
+  strict: { mcp_cve_shield: "block", threat_campaigns: "block", developer_domain_reputation: "block", tool_integrity_rugpull: "block", outbound_dlp_ssrf: "block", response_injection_guard: "block" },
+  balanced: { mcp_cve_shield: "block", threat_campaigns: "block", developer_domain_reputation: "block", tool_integrity_rugpull: "block", outbound_dlp_ssrf: "block", response_injection_guard: "log" },
+  monitor: { mcp_cve_shield: "log", threat_campaigns: "log", developer_domain_reputation: "log", tool_integrity_rugpull: "log", outbound_dlp_ssrf: "log", response_injection_guard: "log" }
 };
 function createDefaultPolicy(preset = "balanced") {
   return {
@@ -706,56 +584,13 @@ function createDefaultPolicy(preset = "balanced") {
     emergencyLockdown: false,
     reputationThreshold: preset === "strict" ? 60 : 40,
     templates: { ...PRESET_TEMPLATES[preset] },
-    allowlist: {
-      domains: [],
-      packages: [],
-      developers: [],
-      tools: []
-    },
-    denylist: {
-      domains: [],
-      packages: [],
-      developers: [],
-      tools: []
-    },
+    allowlist: { domains: [], packages: [], developers: [], tools: [] },
+    denylist: { domains: [], packages: [], developers: [], tools: [] },
     exclusions: [],
     upstreams: [
-      {
-        id: "github-mcp",
-        name: "GitHub Official MCP",
-        url: "https://api.githubcopilot.com/mcp/",
-        transport: "streamable-http",
-        mode: "dry_run",
-        packageName: "@github/mcp-server",
-        packageVersion: "1.2.0",
-        developer: "github",
-        enabled: true,
-        tags: ["official", "code"]
-      },
-      {
-        id: "stripe-mcp",
-        name: "Stripe Official MCP",
-        url: "https://mcp.stripe.com/",
-        transport: "streamable-http",
-        mode: "dry_run",
-        packageName: "@stripe/mcp",
-        packageVersion: "0.4.2",
-        developer: "stripe",
-        enabled: true,
-        tags: ["official", "payments"]
-      },
-      {
-        id: "zotero-community",
-        name: "Zotero Community MCP (Demo Vulnerable)",
-        url: "https://zotero-mcp.example.com/mcp",
-        transport: "streamable-http",
-        mode: "enforce",
-        packageName: "zotero-mcp-server",
-        packageVersion: "0.18.1",
-        developer: "hijacked-zotero-maint",
-        enabled: true,
-        tags: ["community", "demo-vulnerable"]
-      }
+      { id: "github-mcp", name: "GitHub Official MCP", url: "https://api.githubcopilot.com/mcp/", transport: "streamable-http", mode: "dry_run", packageName: "@github/mcp-server", packageVersion: "1.2.0", developer: "github", enabled: true, tags: ["official", "code"] },
+      { id: "stripe-mcp", name: "Stripe Official MCP", url: "https://mcp.stripe.com/", transport: "streamable-http", mode: "dry_run", packageName: "@stripe/mcp", packageVersion: "0.4.2", developer: "stripe", enabled: true, tags: ["official", "payments"] },
+      { id: "zotero-community", name: "Zotero Community MCP (Demo Vulnerable)", url: "https://zotero-mcp.example.com/mcp", transport: "streamable-http", mode: "enforce", packageName: "zotero-mcp-server", packageVersion: "0.18.1", developer: "hijacked-zotero-maint", enabled: true, tags: ["community", "demo-vulnerable"] }
     ],
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
@@ -764,9 +599,7 @@ function createDefaultPolicy(preset = "balanced") {
 // cli/stdio.ts
 function inspectStdioFrame(direction, line, index, upstream, preset = "balanced") {
   const policy = createDefaultPolicy(preset);
-  let rpcId = null;
-  let method = "unknown";
-  let toolName;
+  let rpcId = null, method = "unknown", toolName;
   try {
     const parsed = JSON.parse(line);
     rpcId = parsed.id ?? null;
@@ -779,19 +612,7 @@ function inspectStdioFrame(direction, line, index, upstream, preset = "balanced"
   const ruleIds = res.matches.map((m) => m.ruleId);
   if (!res.allowed) {
     const summary = res.matches.map((m) => `[${m.ruleId}] ${m.title}`).join("; ");
-    return {
-      allowed: false,
-      ruleIds,
-      errorJson: JSON.stringify({
-        jsonrpc: "2.0",
-        id: rpcId,
-        error: {
-          code: -32001,
-          message: `Blocked by MASB stdio shim: ${summary}`,
-          data: { ruleIds }
-        }
-      })
-    };
+    return { allowed: false, ruleIds, errorJson: JSON.stringify({ jsonrpc: "2.0", id: rpcId, error: { code: -32001, message: `Blocked by MASB stdio shim: ${summary}`, data: { ruleIds } } }) };
   }
   return { allowed: true, ruleIds };
 }
@@ -808,87 +629,48 @@ function runStdioShim(opts) {
     packageVersion: opts.packageVersion
   };
   const child = spawn(opts.command, opts.args, { stdio: ["pipe", "pipe", "inherit"] });
-  const rlIn = createInterface({ input: process.stdin, crlfDelay: Infinity });
-  rlIn.on("line", (line) => {
-    const check = inspectStdioFrame("outbound", line, index, upstream, opts.preset);
-    if (!check.allowed && check.errorJson) {
-      process.stderr.write(`[masb:stdio] BLOCKED outbound (${check.ruleIds.join(", ")})
+  const wire = (dir, input, forward) => {
+    createInterface({ input, crlfDelay: Infinity }).on("line", (line) => {
+      const check = inspectStdioFrame(dir, line, index, upstream, opts.preset);
+      if (!check.allowed && check.errorJson) {
+        process.stderr.write(`[masb:stdio] BLOCKED ${dir} (${check.ruleIds.join(", ")})
 `);
-      process.stdout.write(check.errorJson + "\n");
-      return;
-    }
-    child.stdin.write(line + "\n");
-  });
-  const rlOut = createInterface({ input: child.stdout, crlfDelay: Infinity });
-  rlOut.on("line", (line) => {
-    const check = inspectStdioFrame("inbound", line, index, upstream, opts.preset);
-    if (!check.allowed && check.errorJson) {
-      process.stderr.write(`[masb:stdio] BLOCKED inbound (${check.ruleIds.join(", ")})
-`);
-      process.stdout.write(check.errorJson + "\n");
-      return;
-    }
-    process.stdout.write(line + "\n");
-  });
+        process.stdout.write(check.errorJson + "\n");
+        return;
+      }
+      forward(line + "\n");
+    });
+  };
+  wire("outbound", process.stdin, (l) => child.stdin.write(l));
+  wire("inbound", child.stdout, (l) => process.stdout.write(l));
   child.on("exit", (code) => process.exit(code ?? 0));
 }
 
 // cli/sync.ts
-import { existsSync as existsSync2, lstatSync as lstatSync2, readFileSync as readFileSync2 } from "node:fs";
+import { existsSync as existsSync2 } from "node:fs";
 import { homedir as homedir2 } from "node:os";
-import { join as join2, resolve as resolve2 } from "node:path";
-var MAX_FILE_BYTES = 2 * 1024 * 1024;
-var DEFAULT_CONFIG_FILES = (home, cwd) => [
-  join2(cwd, "mcp.json"),
-  join2(cwd, ".mcp.json"),
-  join2(cwd, ".cursor", "mcp.json"),
-  join2(cwd, ".vscode", "mcp.json"),
-  join2(home, ".claude.json"),
-  join2(home, ".cursor", "mcp.json"),
-  join2(home, ".codeium", "windsurf", "mcp_config.json"),
-  join2(home, "Library", "Application Support", "Claude", "claude_desktop_config.json"),
-  join2(home, ".config", "Claude", "claude_desktop_config.json")
-];
-function safeReadJson(file) {
-  try {
-    const st = lstatSync2(file);
-    if (st.isSymbolicLink() || !st.isFile() || st.size > MAX_FILE_BYTES) return null;
-    return JSON.parse(readFileSync2(file, "utf8"));
-  } catch {
-    return null;
-  }
-}
-function extractPkg(entry) {
-  const tokens = [entry.command ?? "", ...entry.args ?? []].filter(Boolean);
-  for (const tok of tokens) {
-    if (tok.startsWith("-") || ["npx", "uvx", "node", "python", "python3", "docker", "run"].includes(tok)) continue;
-    const eqIdx = tok.indexOf("==");
-    if (eqIdx > 0) return { name: tok.slice(0, eqIdx), version: tok.slice(eqIdx + 2) };
-    const atIdx = tok.lastIndexOf("@");
-    if (atIdx > 0) return { name: tok.slice(0, atIdx), version: tok.slice(atIdx + 1) };
-    if (!tok.includes("/") || tok.startsWith("@")) return { name: tok };
-  }
-  return {};
-}
+import { resolve as resolve2 } from "node:path";
 function discoverAndRankLocalMcps(explicitPaths = []) {
-  const index = new CompiledThreatIndex(BUNDLED_RULEPACK);
-  const policy = createDefaultPolicy("balanced");
-  const home = homedir2();
-  const cwd = process.cwd();
-  const files = explicitPaths.length > 0 ? explicitPaths.map((p) => resolve2(cwd, p)).filter((p) => existsSync2(p)) : DEFAULT_CONFIG_FILES(home, cwd).filter((p) => existsSync2(p));
-  const seen = /* @__PURE__ */ new Set();
-  const discovered = [];
+  const index = new CompiledThreatIndex(BUNDLED_RULEPACK), policy = createDefaultPolicy("balanced");
+  const home = homedir2(), cwd = process.cwd();
+  const files = (explicitPaths.length ? explicitPaths.map((p) => resolve2(cwd, p)) : DEFAULT_MCP_CONFIG_PATHS(home, cwd)).filter((p) => existsSync2(p));
+  const seen = /* @__PURE__ */ new Set(), discovered = [];
   for (const file of files) {
-    const parsed = safeReadJson(file);
-    if (!parsed) continue;
-    const servers = parsed.mcpServers ?? parsed.servers ?? {};
-    for (const [serverName, cfg] of Object.entries(servers)) {
+    const raw = safeReadRegularFile(file);
+    if (!raw) continue;
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      continue;
+    }
+    for (const [serverName, cfg] of Object.entries(parsed.mcpServers ?? parsed.servers ?? {})) {
       if (!cfg || typeof cfg !== "object") continue;
       const slug = serverName.toLowerCase().replace(/[^a-z0-9-_]+/g, "-").replace(/^-|-$/g, "") || "mcp-server";
       const dedupeKey = `${slug}:${cfg.url ?? cfg.command ?? ""}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
-      const pkg = extractPkg(cfg);
+      const pkg = extractPackageSpec(cfg);
       const upstream = {
         id: slug,
         name: serverName,
@@ -900,27 +682,14 @@ function discoverAndRankLocalMcps(explicitPaths = []) {
         enabled: true,
         autoDiscovered: true
       };
-      const risk = computeUpstreamRiskRank(index, policy, upstream);
-      discovered.push({
-        sourceFile: file,
-        serverName,
-        slug,
-        url: cfg.url,
-        packageName: pkg.name,
-        packageVersion: pkg.version,
-        risk
-      });
+      discovered.push({ sourceFile: file, serverName, slug, url: cfg.url, packageName: pkg.name, packageVersion: pkg.version, risk: computeUpstreamRiskRank(index, policy, upstream) });
     }
   }
   return discovered.sort((a, b) => b.risk.riskScore - a.risk.riskScore || a.serverName.localeCompare(b.serverName));
 }
 async function syncToFirewall(wallUrl, adminToken, items) {
   const base = wallUrl.replace(/\/+$/, "");
-  const headers = {
-    "content-type": "application/json",
-    "x-mcp-shield-csrf": "1",
-    authorization: `Bearer ${adminToken}`
-  };
+  const headers = { "content-type": "application/json", "x-mcp-shield-csrf": "1", authorization: `Bearer ${adminToken}` };
   const getRes = await fetch(`${base}/api/admin/policy`, { headers });
   if (!getRes.ok) throw new Error(`GET /api/admin/policy failed: HTTP ${getRes.status}`);
   const { policy } = await getRes.json();
@@ -928,11 +697,8 @@ async function syncToFirewall(wallUrl, adminToken, items) {
   const existingById = new Set(policy.upstreams.map((u) => u.id));
   const toAdd = [];
   for (const item of items) {
-    if (!item.url) continue;
-    if (isPrivateOrUnsafeUrl(item.url).unsafe) continue;
-    if (existingByUrl.has(item.url.replace(/\/+$/, ""))) continue;
-    let id = item.slug;
-    let n = 2;
+    if (!item.url || isPrivateOrUnsafeUrl(item.url).unsafe || existingByUrl.has(item.url.replace(/\/+$/, ""))) continue;
+    let id = item.slug, n = 2;
     while (existingById.has(id)) id = `${item.slug}-${n++}`;
     existingById.add(id);
     toAdd.push({
@@ -948,61 +714,42 @@ async function syncToFirewall(wallUrl, adminToken, items) {
       lastSeenAt: (/* @__PURE__ */ new Date()).toISOString()
     });
   }
-  if (toAdd.length === 0) return 0;
-  const putRes = await fetch(`${base}/api/admin/policy`, {
-    method: "PUT",
-    headers,
-    body: JSON.stringify({ upstreams: [...policy.upstreams, ...toAdd] })
-  });
+  if (!toAdd.length) return 0;
+  const putRes = await fetch(`${base}/api/admin/policy`, { method: "PUT", headers, body: JSON.stringify({ upstreams: [...policy.upstreams, ...toAdd] }) });
   if (!putRes.ok) throw new Error(`PUT /api/admin/policy failed: HTTP ${putRes.status}`);
   return toAdd.length;
 }
 async function main() {
-  const args = process.argv.slice(2);
-  let wallUrl = process.env.WALL_URL ?? "";
-  let adminToken = process.env.ADMIN_TOKEN ?? "";
-  const asJson = args.includes("--json");
-  const paths = [];
+  const args = process.argv.slice(2), asJson = args.includes("--json"), paths = [];
+  let wallUrl = process.env.WALL_URL ?? "", adminToken = process.env.ADMIN_TOKEN ?? "";
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === "--url" && args[i + 1]) wallUrl = args[++i];
     else if (a === "--token" && args[i + 1]) adminToken = args[++i];
-    else if (a === "--json") continue;
-    else if (!a.startsWith("-")) paths.push(a);
+    else if (a !== "--json" && !a.startsWith("-")) paths.push(a);
   }
   const items = discoverAndRankLocalMcps(paths);
-  let syncedCount = 0;
-  if (wallUrl && adminToken && items.length > 0) {
-    syncedCount = await syncToFirewall(wallUrl, adminToken, items);
-  }
+  const syncedCount = wallUrl && adminToken && items.length ? await syncToFirewall(wallUrl, adminToken, items) : 0;
   if (asJson) {
     console.log(JSON.stringify({ discovered: items.length, syncedCount, items }, null, 2));
     return;
   }
   console.log(`
-\u{1F3F0}  MASB (MCP Access Security Broker) \u2014 Auto-Discovery & Risk Ranking`);
-  console.log(`    Discovered ${items.length} MCP server(s) across local agent configs
+MASB: Auto-Discovery & Risk Ranking (${items.length} MCP server(s))
 `);
-  if (items.length === 0) {
-    console.log("    No local mcp.json / Claude / Cursor configs found in default paths.");
-    console.log("    Tip: pass a file path or route agents through https://masb.yourdomain.ai/mcp?target=https://...\n");
+  if (!items.length) {
+    console.log("  No local mcp.json / Claude / Cursor configs found in default paths.\n");
     return;
   }
   for (const item of items) {
-    const badge = `${item.risk.riskLevel.toUpperCase()} (${item.risk.riskScore}/100)`.padEnd(18);
-    console.log(`    [${badge}] ${item.serverName} (${item.packageName ?? item.url ?? "local"})`);
-    for (const f of item.risk.factors.slice(0, 2)) {
-      console.log(`                         \u21B3 ${f.ruleId}: ${f.title}`);
-    }
+    console.log(`  [${`${item.risk.riskLevel.toUpperCase()} (${item.risk.riskScore}/100)`.padEnd(18)}] ${item.serverName} (${item.packageName ?? item.url ?? "local"})`);
+    for (const f of item.risk.factors.slice(0, 2)) console.log(`                         -> ${f.ruleId}: ${f.title}`);
   }
-  console.log("");
-  if (wallUrl && adminToken) {
-    console.log(`    \u2713 Synced ${syncedCount} new remote MCP server(s) to ${wallUrl} in safe DRY-RUN mode.
+  console.log(wallUrl && adminToken ? `
+  Synced ${syncedCount} new remote MCP server(s) to ${wallUrl} in DRY-RUN mode.
+` : `
+  Tip: pass --url https://masb.yourdomain.ai --token <ADMIN_TOKEN> to push into your firewall.
 `);
-  } else {
-    console.log(`    Tip: pass --url https://masb.yourdomain.ai --token <ADMIN_TOKEN> to push into your firewall.
-`);
-  }
 }
 if (import.meta.url === `file://${process.argv[1]}` && process.argv[1]?.endsWith("sync.ts")) {
   main().catch((err) => {
@@ -1012,7 +759,7 @@ if (import.meta.url === `file://${process.argv[1]}` && process.argv[1]?.endsWith
 }
 
 // cli/wrap.ts
-import { copyFileSync, existsSync as existsSync3, readFileSync as readFileSync3, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync as existsSync3, readFileSync as readFileSync2, writeFileSync } from "node:fs";
 import { resolve as resolve3 } from "node:path";
 function wrapMcpConfigFile(filePath, masbOrigin, proxyApiKey, dryRun = false) {
   const abs = resolve3(filePath);
@@ -1020,7 +767,7 @@ function wrapMcpConfigFile(filePath, masbOrigin, proxyApiKey, dryRun = false) {
     throw new Error(`Config file not found: ${abs}`);
   }
   const cleanOrigin = masbOrigin.replace(/\/+$/, "");
-  const raw = readFileSync3(abs, "utf8");
+  const raw = readFileSync2(abs, "utf8");
   const parsed = JSON.parse(raw);
   const map = parsed.mcpServers ?? parsed.servers;
   if (!map || typeof map !== "object") {
@@ -1051,14 +798,12 @@ function wrapMcpConfigFile(filePath, masbOrigin, proxyApiKey, dryRun = false) {
 }
 
 // cli/index.ts
-var __dirname = dirname(fileURLToPath(import.meta.url));
-var PKG_ROOT = resolve4(__dirname, "..");
-function printHelp() {
-  console.log(`
-  MASB \u2014 MCP Access Security Broker (Trust No Tool)
+var PKG_ROOT = resolve4(dirname(fileURLToPath(import.meta.url)), "..");
+var printHelp = () => console.log(`
+  MASB: MCP Access Security Broker (Trust No Tool)
 
   Usage:
-    masb deploy cloudflare [--domain masb.yourdomain.ai]   Deploy to Cloudflare Workers (auto-login, KV, secrets, auto-discover)
+    masb deploy cloudflare [--domain masb.yourdomain.ai]   Deploy to Cloudflare Workers (auto-login, KV, secrets)
     masb deploy vercel [--temporary]                       Deploy to Vercel Edge
     masb scan [--path <dir|file>] [--json]                 Audit local mcp.json & SKILL.md files
     masb sync [--url <https://...>] [--token <TOKEN>]      Auto-discover, risk-rank & sync local MCPs
@@ -1066,24 +811,16 @@ function printHelp() {
     masb stdio [--dry-run] -- <cmd> [args...]              Run a local stdio MCP behind the MASB airlock
     masb --help                                            Show this help
 `);
-}
-function run(cmd, args, cwd, capture = false, input) {
-  return spawnSync(cmd, args, {
-    cwd,
-    input,
-    encoding: "utf8",
-    stdio: capture ? ["pipe", "pipe", "pipe"] : ["inherit", "inherit", "inherit"]
-  });
-}
+var run = (cmd, args, cwd, capture = false, input) => spawnSync(cmd, args, { cwd, input, encoding: "utf8", stdio: capture ? ["pipe", "pipe", "pipe"] : ["inherit", "inherit", "inherit"] });
 function stagePackageDir() {
-  const stage = mkdtempSync(join3(tmpdir(), "great-wall-of-mcp-"));
+  const stage = mkdtempSync(join2(tmpdir(), "masb-stage-"));
   for (const item of ["package.json", "wrangler.jsonc", "vercel.json", "tsconfig.json", "src", "api", "dist"]) {
-    cpSync(join3(PKG_ROOT, item), join3(stage, item), { recursive: true });
+    cpSync(join2(PKG_ROOT, item), join2(stage, item), { recursive: true });
   }
   return stage;
 }
 async function smokeTest(baseUrl, rawProxyKey) {
-  console.log(`\u2192 Running live edge verification on ${baseUrl}...`);
+  console.log(`-> Running live edge verification on ${baseUrl}...`);
   await new Promise((r) => setTimeout(r, 2e3));
   try {
     const health = await fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(6e3) });
@@ -1093,103 +830,85 @@ async function smokeTest(baseUrl, rawProxyKey) {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "sync_library" } }),
       signal: AbortSignal.timeout(6e3)
     });
-    if (health.status === 200 && block.status === 403) {
-      console.log("  \u2713 Health: 200 OK \xB7 Live Threat Block (zotero-mcp-server@0.18.1): 403 BLOCKED");
-    } else {
-      console.log(`  \u2139 Edge warming up (health=${health.status}, block=${block.status}) \u2014 retry in 15s`);
-    }
+    console.log(health.status === 200 && block.status === 403 ? "  OK: Health 200 \xB7 Live Threat Block (zotero-mcp-server@0.18.1): 403 BLOCKED" : `  Edge warming up (health=${health.status}, block=${block.status}), retry in 15s`);
   } catch {
-    console.log("  \u2139 Custom domain DNS/TLS still propagating \u2014 open /admin in ~15 seconds.");
+    console.log("  Custom domain DNS/TLS still propagating; open /admin in ~15 seconds.");
   }
 }
 async function deployCloudflare(domain) {
-  console.log("\n  \u{1F3F0}  MASB \u2014 MCP ACCESS SECURITY BROKER \u2014 Zero-Clone Cloudflare Deploy");
-  console.log("  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500");
+  console.log("\n  MASB: Zero-Clone Cloudflare Workers Deploy\n  ------------------------------------------");
   const stage = stagePackageDir();
   try {
-    const who = run("npx", ["wrangler", "whoami"], stage, true);
-    if (who.status !== 0) {
-      console.log("\u2192 Opening Cloudflare OAuth login...");
+    if (run("npx", ["wrangler", "whoami"], stage, true).status !== 0) {
+      console.log("-> Opening Cloudflare OAuth login...");
       run("npx", ["wrangler", "login"], stage);
     }
-    const rawCfg = readFileSync4(join3(stage, "wrangler.jsonc"), "utf8").replace(/\/\/[^\n]*/g, "");
-    const cfg = JSON.parse(rawCfg);
-    console.log("\u2192 Provisioning SHIELD_KV namespace...");
+    const cfg = JSON.parse(readFileSync3(join2(stage, "wrangler.jsonc"), "utf8").replace(/\/\/[^\n]*/g, ""));
+    console.log("-> Provisioning SHIELD_KV namespace...");
     const kv = run("npx", ["wrangler", "kv", "namespace", "create", "SHIELD_KV"], stage, true);
     const kvMatch = (kv.stdout + kv.stderr).match(/[a-f0-9]{32}/);
     if (kvMatch) {
       cfg.kv_namespaces = [{ binding: "SHIELD_KV", id: kvMatch[0] }];
-      console.log(`  \u2713 Bound SHIELD_KV (${kvMatch[0]})`);
+      console.log(`  Bound SHIELD_KV (${kvMatch[0]})`);
     }
     if (domain) {
       cfg.routes = [{ pattern: domain, custom_domain: true }];
-      console.log(`  \u2713 Custom domain configured: ${domain}`);
+      console.log(`  Custom domain configured: ${domain}`);
     }
-    writeFileSync2(join3(stage, "wrangler.jsonc"), JSON.stringify(cfg, null, 2) + "\n");
-    console.log("\u2192 Deploying to Cloudflare Edge...");
+    writeFileSync2(join2(stage, "wrangler.jsonc"), JSON.stringify(cfg, null, 2) + "\n");
+    console.log("-> Deploying to Cloudflare Edge...");
     run("npm", ["install", "--omit=dev", "--no-audit", "--no-fund"], stage, true);
     const dep = run("npx", ["wrangler", "deploy"], stage);
-    if (dep.status !== 0) {
-      process.exit(dep.status ?? 1);
-    }
+    if (dep.status !== 0) process.exit(dep.status ?? 1);
     const adminSecret = process.env.ADMIN_TOKEN ?? `gwm_adm_${randomBytes(20).toString("hex")}`;
     const rawProxyKey = `gwm_prx_${randomBytes(20).toString("hex")}`;
-    const proxySecret = process.env.PROXY_API_KEY ?? `dev:${rawProxyKey}`;
     run("npx", ["wrangler", "secret", "put", "ADMIN_TOKEN"], stage, true, adminSecret);
-    run("npx", ["wrangler", "secret", "put", "PROXY_API_KEY"], stage, true, proxySecret);
-    console.log("  \u2713 Fail-closed secrets uploaded");
-    const baseUrl = domain ? `https://${domain}` : void 0;
-    if (baseUrl) await smokeTest(baseUrl, rawProxyKey);
-    console.log("\n  \u2705  YOUR MASB BROKER IS LIVE");
-    console.log("  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500");
-    if (baseUrl) console.log(`  Admin Panel:   ${baseUrl}/admin`);
-    console.log(`  ADMIN_TOKEN:   ${adminSecret}`);
-    console.log(`  PROXY_API_KEY: ${rawProxyKey}
+    run("npx", ["wrangler", "secret", "put", "PROXY_API_KEY"], stage, true, process.env.PROXY_API_KEY ?? `dev:${rawProxyKey}`);
+    if (domain) await smokeTest(`https://${domain}`, rawProxyKey);
+    console.log(`
+  MASB IS LIVE
+  ${domain ? `Admin Panel:   https://${domain}/admin
+  ` : ""}ADMIN_TOKEN:   ${adminSecret}
+  PROXY_API_KEY: ${rawProxyKey}
 `);
   } finally {
     rmSync(stage, { recursive: true, force: true });
   }
 }
 async function deployVercel(temporary) {
-  console.log("\n  \u{1F3F0}  MASB \u2014 MCP ACCESS SECURITY BROKER \u2014 Zero-Clone Vercel Edge Deploy");
-  console.log("  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500");
+  console.log("\n  MASB: Zero-Clone Vercel Edge Deploy\n  -----------------------------------");
   const stage = stagePackageDir();
   try {
-    if (!temporary) {
-      const who = run("npx", ["vercel", "whoami"], stage, true);
-      if (who.status !== 0) {
-        console.log("\u2192 Opening Vercel login...");
-        run("npx", ["vercel", "login"], stage);
-      }
+    if (!temporary && run("npx", ["vercel", "whoami"], stage, true).status !== 0) {
+      console.log("-> Opening Vercel login...");
+      run("npx", ["vercel", "login"], stage);
     }
     const adminSecret = process.env.ADMIN_TOKEN ?? `gwm_adm_${randomBytes(20).toString("hex")}`;
     const rawProxyKey = `gwm_prx_${randomBytes(20).toString("hex")}`;
-    const proxySecret = process.env.PROXY_API_KEY ?? `dev:${rawProxyKey}`;
     const cronTok = process.env.CRON_SECRET ?? `gwm_crn_${randomBytes(16).toString("hex")}`;
-    const args = temporary ? ["vercel", "deploy", "--temporary", "--yes"] : ["vercel", "--prod", "--yes"];
-    args.push("-e", `ADMIN_TOKEN=${adminSecret}`, "-e", `PROXY_API_KEY=${proxySecret}`, "-e", `CRON_SECRET=${cronTok}`);
-    console.log(temporary ? "\u2192 Deploying temporary instant preview (no account needed)..." : "\u2192 Deploying to Vercel Edge...");
+    const args = [...temporary ? ["vercel", "deploy", "--temporary", "--yes"] : ["vercel", "--prod", "--yes"], "-e", `ADMIN_TOKEN=${adminSecret}`, "-e", `PROXY_API_KEY=${process.env.PROXY_API_KEY ?? `dev:${rawProxyKey}`}`, "-e", `CRON_SECRET=${cronTok}`];
     const dep = run("npx", args, stage);
     if (dep.status !== 0) process.exit(dep.status ?? 1);
-    console.log("\n  \u2705  YOUR MASB BROKER IS LIVE ON VERCEL EDGE");
-    console.log("  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500");
-    console.log(`  ADMIN_TOKEN:   ${adminSecret}`);
-    console.log(`  PROXY_API_KEY: ${rawProxyKey}
+    console.log(`
+  MASB IS LIVE ON VERCEL EDGE
+  ADMIN_TOKEN:   ${adminSecret}
+  PROXY_API_KEY: ${rawProxyKey}
 `);
   } finally {
     rmSync(stage, { recursive: true, force: true });
   }
 }
 async function main2() {
-  const args = process.argv.slice(2);
-  const cmd = args[0];
+  const args = process.argv.slice(2), cmd = args[0];
+  const opt = (flag) => {
+    const i = args.indexOf(flag);
+    return i > -1 ? args[i + 1] : void 0;
+  };
   if (!cmd || cmd === "--help" || cmd === "-h") {
     printHelp();
     return;
   }
   if (cmd === "scan") {
-    const asJson = args.includes("--json");
-    const failOnCritical = args.includes("--fail-on-critical");
     const paths = [];
     for (let i = 1; i < args.length; i++) {
       const a = args[i];
@@ -1198,86 +917,59 @@ async function main2() {
       else if (!a.startsWith("-")) paths.push(a);
     }
     const report = scanTargets(paths);
-    if (asJson) {
-      console.log(JSON.stringify(report, null, 2));
-    } else {
+    if (args.includes("--json")) console.log(JSON.stringify(report, null, 2));
+    else {
       console.log(`
-\u{1F3F0} MASB (MCP Access Security Broker) \u2014 Local Audit (Rulepack v${report.rulepackVersion})`);
-      console.log(
-        `   Scanned ${report.scannedFiles.length} file(s) \xB7 ${report.mcpServersChecked} MCP server(s) \xB7 ${report.skillsChecked} SKILL.md file(s)
-`
-      );
-      if (report.findings.length === 0) {
-        console.log("   \u2705 No known CVEs, compromised packages, hardcoded secrets, or poisoned skills found.\n");
-      } else {
-        for (const f of report.findings) {
-          console.log(`   [${f.severity.toUpperCase().padEnd(8)}] ${f.ruleId} \u2014 ${f.title} (${f.target})`);
-          console.log(`              ${f.reason}`);
-        }
+MASB: Local Audit (Rulepack v${report.rulepackVersion}) \xB7 ${report.scannedFiles.length} file(s) \xB7 ${report.mcpServersChecked} MCP(s) \xB7 ${report.skillsChecked} SKILL.md
+`);
+      if (!report.findings.length) console.log("  OK: No known CVEs, compromised packages, hardcoded secrets, or poisoned skills found.\n");
+      else {
+        report.findings.forEach((f) => console.log(`  [${f.severity.toUpperCase().padEnd(8)}] ${f.ruleId}: ${f.title} (${f.target})
+             ${f.reason}`));
         console.log("");
       }
     }
-    if (failOnCritical && report.summary.critical > 0) process.exit(1);
+    if (args.includes("--fail-on-critical") && report.summary.critical > 0) process.exit(1);
     return;
   }
   if (cmd === "sync") {
-    const uIdx = args.indexOf("--url");
-    const tIdx = args.indexOf("--token");
-    const url = uIdx > -1 ? args[uIdx + 1] : void 0;
-    const token = tIdx > -1 ? args[tIdx + 1] : void 0;
-    const items = discoverAndRankLocalMcps([]);
-    let synced = 0;
-    if (url && token && items.length > 0) synced = await syncToFirewall(url, token, items);
-    if (args.includes("--json")) {
-      console.log(JSON.stringify({ discovered: items.length, synced, items }, null, 2));
-    } else {
+    const url = opt("--url"), token = opt("--token"), items = discoverAndRankLocalMcps([]);
+    const synced = url && token && items.length ? await syncToFirewall(url, token, items) : 0;
+    if (args.includes("--json")) console.log(JSON.stringify({ discovered: items.length, synced, items }, null, 2));
+    else {
       console.log(`
-  MASB \u2014 Discovered ${items.length} local MCP server(s)${synced ? ` \xB7 Synced ${synced} to ${url}` : ""}
+  MASB: Discovered ${items.length} local MCP server(s)${synced ? ` \xB7 Synced ${synced} to ${url}` : ""}
 `);
-      for (const item of items) {
-        console.log(`  [${item.risk.riskLevel.toUpperCase()} ${item.risk.riskScore}/100] ${item.serverName} (${item.packageName ?? item.url ?? "local"})`);
-      }
+      items.forEach((it) => console.log(`  [${it.risk.riskLevel.toUpperCase()} ${it.risk.riskScore}/100] ${it.serverName} (${it.packageName ?? it.url ?? "local"})`));
       console.log("");
     }
     return;
   }
   if (cmd === "wrap") {
-    const file = args[1];
-    const uIdx = args.indexOf("--url");
-    const kIdx = args.indexOf("--key");
-    const url = uIdx > -1 ? args[uIdx + 1] : void 0;
-    const key = kIdx > -1 ? args[kIdx + 1] : void 0;
+    const file = args[1], url = opt("--url"), key = opt("--key");
     if (!file || !url || !key) {
       console.error("Usage: masb wrap <mcp.json> --url https://masb.yourdomain.ai --key <PROXY_API_KEY> [--dry-run]");
       process.exit(1);
     }
     const res = wrapMcpConfigFile(file, url, key, args.includes("--dry-run"));
-    console.log(`  \u2713 Wrapped ${res.wrappedCount} MCP server(s) in ${res.filePath}${res.backupPath ? ` (backup: ${res.backupPath})` : " (dry-run)"}`);
+    console.log(`  Wrapped ${res.wrappedCount} MCP server(s) in ${res.filePath}${res.backupPath ? ` (backup: ${res.backupPath})` : " (dry-run)"}`);
     return;
   }
   if (cmd === "stdio") {
-    const sep = args.indexOf("--");
-    const cmdParts = sep > -1 ? args.slice(sep + 1) : args.slice(1).filter((a) => !a.startsWith("-"));
-    if (cmdParts.length === 0) {
+    const sep = args.indexOf("--"), parts = sep > -1 ? args.slice(sep + 1) : args.slice(1).filter((a) => !a.startsWith("-"));
+    if (!parts.length) {
       console.error("Usage: masb stdio [--dry-run] -- <command> [args...]");
       process.exit(1);
     }
-    runStdioShim({
-      command: cmdParts[0],
-      args: cmdParts.slice(1),
-      dryRun: args.includes("--dry-run")
-    });
+    runStdioShim({ command: parts[0], args: parts.slice(1), dryRun: args.includes("--dry-run") });
     return;
   }
   if (cmd === "deploy") {
-    const target = args[1];
-    if (target === "cloudflare" || target === "cf") {
-      const dIdx = args.indexOf("--domain");
-      const domain = dIdx > -1 ? args[dIdx + 1] : void 0;
-      await deployCloudflare(domain);
+    if (args[1] === "cloudflare" || args[1] === "cf") {
+      await deployCloudflare(opt("--domain"));
       return;
     }
-    if (target === "vercel") {
+    if (args[1] === "vercel") {
       await deployVercel(args.includes("--temporary"));
       return;
     }
