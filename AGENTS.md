@@ -1,6 +1,6 @@
-# AGENTS.md — Instructions for AI Coding Agents Working on The Great Wall of MCP
+# AGENTS.md — Instructions for AI Coding Agents Working on MASB (MCP Access Security Broker)
 
-**The Great Wall of MCP** (`great-wall-of-mcp`) is a sub-millisecond, zero-server-maintenance **Edge MCP & API Firewall** built on pure Web Standards (TypeScript + Hono) for **Cloudflare Workers** and **Vercel Edge**.
+**MASB (MCP Access Security Broker)** (`great-wall-of-mcp`) is a sub-millisecond, zero-server-maintenance **Edge MCP & API Firewall** built on pure Web Standards (TypeScript + Hono) for **Cloudflare Workers** and **Vercel Edge**.
 
 Follow these invariants whenever modifying, extending, testing, or deploying this repository.
 

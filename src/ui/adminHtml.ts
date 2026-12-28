@@ -4,40 +4,74 @@ export function renderAdminHtml(): string {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The Great Wall of MCP — Edge Firewall Control Plane</title>
+  <title>MASB — MCP Access Security Broker</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>
     :root {
-      --bg: #09090b;
-      --surface: #111116;
-      --surface-2: #18181f;
-      --border: #272730;
-      --border-hi: #3a3a48;
-      --text: #f4f4f5;
-      --muted: #a1a1aa;
-      --accent: #d97706;
-      --accent-hover: #b45309;
+      --bg: #070709;
+      --surface: #0e0e13;
+      --surface-2: #15151d;
+      --border: #1f1f29;
+      --border-hi: #343444;
+      --text: #f4f4f6;
+      --muted: #8e8ea0;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
       --cyan: #06b6d4;
       --green: #10b981;
       --amber: #f59e0b;
       --red: #ef4444;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
       --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
       --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     }
     * { box-sizing: border-box; }
-    *:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+    *:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     body {
       margin: 0;
-      background: var(--bg);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 18% 0%, rgba(6,182,212,0.06), transparent 42%),
+        radial-gradient(circle at 82% 0%, rgba(245,158,11,0.05), transparent 38%),
+        radial-gradient(rgba(255,255,255,0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 24px 24px;
       color: var(--text);
       font-family: var(--sans);
       font-size: 14px;
       line-height: 1.5;
       display: flex;
       min-height: 100vh;
+      font-variant-numeric: tabular-nums;
       -webkit-font-smoothing: antialiased;
+    }
+    .kbd {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #14141c;
+      border: 1px solid var(--border-hi);
+      color: var(--muted);
+    }
+    .cmdk-item {
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      font-size: 13px;
+      text-align: left;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+    .cmdk-item:hover, .cmdk-item.active {
+      background: var(--surface-2);
+      border-color: var(--border-hi);
     }
 
     /* ---- 60FPS GPU-COMPOSITED MOTION SYSTEM ---- */
@@ -550,19 +584,33 @@ export function renderAdminHtml(): string {
 <body>
   <aside>
     <div class="brand">
-      <svg width="32" height="32" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="#111116" stroke="#272730" stroke-width="2"/>
-        <path d="M12 24V44L32 56L52 44V24" stroke="#F59E0B" stroke-width="3" stroke-linejoin="round"/>
-        <path d="M16 24V14H22V18H28V12H36V18H42V14H48V24H16Z" stroke="#F59E0B" stroke-width="2.6" stroke-linejoin="round"/>
-        <path d="M17 31V41L27 47" stroke="#06B6D4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M47 31V41L37 47" stroke="#06B6D4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="32" cy="35" r="3.5" fill="#06B6D4"/>
+      <svg width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <rect width="64" height="64" rx="14" fill="#0e0e13" stroke="#272730" stroke-width="2"/>
+        <path d="M32 9 L50 16 L48 37 L32 54 L16 37 L14 16 Z" stroke="#F59E0B" stroke-width="2.2" stroke-linejoin="round"/>
+        <g stroke="#06B6D4" stroke-width="1.35">
+          <line x1="32" y1="9" x2="32" y2="21"/><line x1="14" y1="16" x2="23" y2="26"/><line x1="50" y1="16" x2="41" y2="26"/>
+          <line x1="32" y1="21" x2="23" y2="26"/><line x1="32" y1="21" x2="41" y2="26"/><line x1="23" y1="26" x2="32" y2="33"/>
+          <line x1="41" y1="26" x2="32" y2="33"/><line x1="23" y1="26" x2="24" y2="38"/><line x1="41" y1="26" x2="40" y2="38"/>
+          <line x1="32" y1="33" x2="24" y2="38"/><line x1="32" y1="33" x2="40" y2="38"/><line x1="32" y1="33" x2="32" y2="44"/>
+          <line x1="24" y1="38" x2="32" y2="44"/><line x1="40" y1="38" x2="32" y2="44"/><line x1="32" y1="44" x2="32" y2="54"/>
+        </g>
+        <g fill="#F59E0B">
+          <circle cx="32" cy="9" r="2.6"/><circle cx="14" cy="16" r="2.3"/><circle cx="50" cy="16" r="2.3"/>
+          <circle cx="16" cy="37" r="2.3"/><circle cx="48" cy="37" r="2.3"/><circle cx="32" cy="54" r="2.6"/>
+        </g>
+        <g fill="#06B6D4">
+          <circle cx="32" cy="21" r="2.2"/><circle cx="23" cy="26" r="2.2"/><circle cx="41" cy="26" r="2.2"/>
+          <circle cx="32" cy="33" r="2.6"/><circle cx="24" cy="38" r="2"/><circle cx="40" cy="38" r="2"/><circle cx="32" cy="44" r="2.2"/>
+        </g>
       </svg>
       <div>
-        <div class="brand-title">Great Wall of MCP</div>
-        <div class="brand-sub">Edge Firewall · CF &amp; Vercel</div>
+        <div class="brand-title" style="letter-spacing:0.03em;">MASB</div>
+        <div class="brand-sub">MCP Access Security Broker</div>
       </div>
     </div>
+    <button class="btn sm" id="cmdk-trigger" style="width:100%;justify-content:space-between;margin-bottom:8px;color:var(--muted);">
+      <span>Quick Actions…</span><span class="kbd">⌘K</span>
+    </button>
     <div role="tablist" aria-label="Control Plane Sections" style="display:flex;flex-direction:column;gap:4px;">
       <a class="nav-btn active" href="/admin/overview" role="tab" aria-selected="true" data-tab="overview">Overview <span class="pill green" id="nav-status"><span class="status-dot"></span>LIVE</span></a>
       <a class="nav-btn" href="/admin/mcps" role="tab" aria-selected="false" data-tab="upstreams">MCP Servers <span class="pill" id="nav-upstreams">0</span></a>
@@ -587,8 +635,8 @@ export function renderAdminHtml(): string {
 
     <header>
       <div>
-        <h1 id="page-title">Firewall Overview</h1>
-        <div class="sub" id="page-sub">Live edge topology, real-time traffic signals, and per-MCP Dry-Run readiness.</div>
+        <h1 id="page-title">MASB Overview</h1>
+        <div class="sub" id="page-sub">Live edge topology, real-time traffic signals, and per-MCP risk ranking.</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
         <button class="btn" id="refresh-btn">Refresh</button>
@@ -633,6 +681,11 @@ export function renderAdminHtml(): string {
       <button class="btn" id="confirm-cancel">Cancel</button>
       <button class="btn danger" id="confirm-ok">Confirm</button>
     </div>
+  </div>
+
+  <div class="modal" id="cmdk-modal" role="dialog" aria-modal="true" aria-label="Command Palette" style="padding:14px;">
+    <input id="cmdk-input" autocomplete="off" placeholder="Jump to page or run action… (Esc to close)" style="margin-bottom:10px;" />
+    <div id="cmdk-list" style="display:flex;flex-direction:column;gap:4px;max-height:280px;overflow-y:auto;"></div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -777,6 +830,7 @@ export function renderAdminHtml(): string {
       document.getElementById('drawer').classList.remove('open');
       document.getElementById('auth-modal').classList.remove('open');
       document.getElementById('confirm-modal').classList.remove('open');
+      document.getElementById('cmdk-modal').classList.remove('open');
       state.confirmAction = null;
     }
     function askConfirm(title, desc, fn) {
@@ -1018,7 +1072,7 @@ export function renderAdminHtml(): string {
           <rect class="topo-ring" x="\${centerX - 4}" y="\${midY - 46}" width="\${centerW + 8}" height="92" rx="14" fill="none" stroke="\${fwColor}" stroke-width="1.5" />
           <rect class="node-box" x="\${centerX}" y="\${midY - 42}" width="\${centerW}" height="84" rx="11" fill="#14141c" stroke="\${fwColor}" stroke-width="1.6" />
           <text x="\${centerX + centerW / 2}" y="\${midY - 18}" text-anchor="middle" fill="\${fwColor}" font-size="10" font-weight="700" letter-spacing="0.08em" font-family="var(--mono)">\${esc(fwPosture)}</text>
-          <text x="\${centerX + centerW / 2}" y="\${midY + 2}" text-anchor="middle" fill="#f4f4f5" font-size="13.5" font-weight="700" font-family="var(--sans)">Great Wall of MCP</text>
+          <text x="\${centerX + centerW / 2}" y="\${midY + 2}" text-anchor="middle" fill="#f4f4f5" font-size="13.5" font-weight="700" font-family="var(--sans)">MASB</text>
           <text x="\${centerX + centerW / 2}" y="\${midY + 22}" text-anchor="middle" fill="#a1a1aa" font-size="10.5" font-family="var(--mono)">p95 \${esc(Number(o.p95LatencyMs).toFixed(2))}ms · \${esc(p.preset.toUpperCase())}</text>
         </g>
       \`;
@@ -1949,7 +2003,7 @@ export function renderAdminHtml(): string {
           const blob = await res.blob();
           const a = document.createElement('a');
           a.href = URL.createObjectURL(blob);
-          a.download = 'great-wall-audit.' + fmt;
+          a.download = 'masb-audit.' + fmt;
           a.click();
           URL.revokeObjectURL(a.href);
           toast('Exported filtered audit log (' + fmt.toUpperCase() + ')');
@@ -2143,8 +2197,48 @@ export function renderAdminHtml(): string {
       if (fn) await fn();
     });
 
-    // Keyboard navigation: Esc closes overlays; ↑/↓/Enter navigates Audit Log
+    const CMDK_COMMANDS = [
+      { id: 'go-overview', label: 'Go to Overview & Live Topology', hint: '/admin/overview', run: () => switchTab('overview') },
+      { id: 'go-mcps', label: 'Go to MCP Servers & Risk Ranking', hint: '/admin/mcps', run: () => switchTab('upstreams') },
+      { id: 'go-rules', label: 'Go to Protection Rules & Sandbox', hint: '/admin/rules', run: () => switchTab('rules') },
+      { id: 'go-intel', label: 'Go to Threat Intel DB', hint: '/admin/intel', run: () => switchTab('intel') },
+      { id: 'go-audit', label: 'Go to Audit Log', hint: '/admin/audit', run: () => switchTab('audit') },
+      { id: 'act-sync', label: 'Sync Threat Intel DB Now', hint: 'POST /intel/sync', run: () => document.getElementById('sync-btn').click() },
+      { id: 'act-refresh', label: 'Refresh Live Telemetry', hint: 'Reload', run: () => loadAll() },
+      { id: 'act-lockdown', label: 'Toggle Emergency Lockdown', hint: 'Kill Switch', run: () => toggleLockdown() },
+    ];
+    function renderCmdk(query = '') {
+      const q = query.trim().toLowerCase();
+      const items = CMDK_COMMANDS.filter(c => !q || (c.label + ' ' + c.hint).toLowerCase().includes(q));
+      const listEl = document.getElementById('cmdk-list');
+      listEl.innerHTML = items.map(c =>
+        '<button class="cmdk-item" data-cmdk="' + esc(c.id) + '"><span>' + esc(c.label) + '</span><span class="kbd">' + esc(c.hint) + '</span></button>'
+      ).join('') || '<div class="sub" style="padding:8px;">No matching commands.</div>';
+    }
+    function openCmdk() {
+      const inp = document.getElementById('cmdk-input');
+      inp.value = '';
+      renderCmdk('');
+      document.getElementById('backdrop').classList.add('open');
+      document.getElementById('cmdk-modal').classList.add('open');
+      setTimeout(() => inp.focus(), 30);
+    }
+    document.getElementById('cmdk-trigger').addEventListener('click', openCmdk);
+    document.getElementById('cmdk-input').addEventListener('input', (e) => renderCmdk(e.target.value));
+    document.getElementById('cmdk-list').addEventListener('click', (e) => {
+      const item = e.target.closest('[data-cmdk]');
+      if (!item) return;
+      const cmd = CMDK_COMMANDS.find(c => c.id === item.dataset.cmdk);
+      closeOverlays();
+      if (cmd) cmd.run();
+    });
+
+    // Keyboard navigation: Cmd+K opens Command Palette; Esc closes overlays; ↑/↓/Enter navigates Audit Log
     document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        return openCmdk();
+      }
       if (e.key === 'Escape') return closeOverlays();
       if (state.tab !== 'audit') return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName || '')) return;

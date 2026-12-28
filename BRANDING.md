@@ -1,7 +1,7 @@
-# The Great Wall of MCP — Brand & Visual Identity Kit
+# MASB (MCP Access Security Broker) — Brand & Visual Identity Kit
 
 **Tagline:** *Sub-millisecond Edge Firewall for AI Agents & MCP.*  
-**Short Name:** `Great Wall of MCP` · **Package / Slug:** `great-wall-of-mcp`
+**Short Name:** `MASB` · **Package / Slug:** `great-wall-of-mcp`
 
 ---
 

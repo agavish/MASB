@@ -479,10 +479,10 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       const verified = await cfAccessVerifier.verify(cfJwt, 'cloudflare_access');
       if (verified.ok) {
         if (isMutating) {
-          const csrf = c.req.header('x-mcp-shield-csrf');
+          const csrf = c.req.header('x-masb-csrf') ?? c.req.header('x-mcp-shield-csrf');
           const fetchSite = c.req.header('sec-fetch-site');
           if (csrf !== '1' && fetchSite !== 'same-origin') {
-            return c.json({ error: 'CSRF check failed: X-MCP-Shield-CSRF header required for cookie-backed SSO mutations.' }, 403);
+            return c.json({ error: 'CSRF check failed: X-MASB-CSRF header required for cookie-backed SSO mutations.' }, 403);
           }
         }
         c.set('adminIdentity', verified.identity);
@@ -527,7 +527,8 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     );
     return c.json({
       status: 'ok',
-      service: 'great-wall-of-mcp',
+      service: 'masb',
+      product: 'MASB — MCP Access Security Broker',
       rulepackVersion: idx.rulepack.version,
       rulepackAgeSeconds: Number.isFinite(ageSeconds) ? ageSeconds : 0,
       lastSyncStatus,
@@ -544,11 +545,11 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     return c.json({ identity: c.get('adminIdentity') });
   });
 
-  // Vector SVG Favicon
+  // Vector SVG Favicon (MASB neural-network shield mark)
   app.get('/favicon.svg', (c) => {
     c.header('Cache-Control', 'public, max-age=86400');
     return c.body(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="14" fill="#09090B"/><rect x="1.5" y="1.5" width="61" height="61" rx="12.5" stroke="#27272E" stroke-width="1.5"/><path d="M12 24V44L32 56L52 44V24" stroke="#F59E0B" stroke-width="2.5" stroke-linejoin="round"/><path d="M16 24V14H22V18H28V12H36V18H42V14H48V24H16Z" stroke="#F59E0B" stroke-width="2.5" stroke-linejoin="round"/><path d="M17 31V41L27 47" stroke="#06B6D4" stroke-width="2" stroke-linecap="round"/><path d="M47 31V41L37 47" stroke="#06B6D4" stroke-width="2" stroke-linecap="round"/><circle cx="32" cy="34" r="3.5" fill="#06B6D4"/></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="14" fill="#09090B"/><rect x="1.5" y="1.5" width="61" height="61" rx="12.5" stroke="#27272E" stroke-width="1.5"/><path d="M32 9 L50 16 L48 37 L32 54 L16 37 L14 16 Z" stroke="#F59E0B" stroke-width="2" stroke-linejoin="round"/><g stroke="#06B6D4" stroke-width="1.35"><line x1="32" y1="9" x2="32" y2="21"/><line x1="14" y1="16" x2="23" y2="26"/><line x1="50" y1="16" x2="41" y2="26"/><line x1="32" y1="21" x2="23" y2="26"/><line x1="32" y1="21" x2="41" y2="26"/><line x1="23" y1="26" x2="32" y2="33"/><line x1="41" y1="26" x2="32" y2="33"/><line x1="23" y1="26" x2="24" y2="38"/><line x1="41" y1="26" x2="40" y2="38"/><line x1="32" y1="33" x2="24" y2="38"/><line x1="32" y1="33" x2="40" y2="38"/><line x1="32" y1="33" x2="32" y2="44"/><line x1="24" y1="38" x2="32" y2="44"/><line x1="40" y1="38" x2="32" y2="44"/><line x1="32" y1="44" x2="32" y2="54"/></g><g fill="#F59E0B"><circle cx="32" cy="9" r="2.6"/><circle cx="14" cy="16" r="2.4"/><circle cx="50" cy="16" r="2.4"/><circle cx="16" cy="37" r="2.4"/><circle cx="48" cy="37" r="2.4"/><circle cx="32" cy="54" r="2.6"/></g><g fill="#06B6D4"><circle cx="32" cy="21" r="2.2"/><circle cx="23" cy="26" r="2.2"/><circle cx="41" cy="26" r="2.2"/><circle cx="32" cy="33" r="2.6"/><circle cx="24" cy="38" r="2"/><circle cx="40" cy="38" r="2"/><circle cx="32" cy="44" r="2.2"/></g></svg>`,
       200,
       { 'content-type': 'image/svg+xml; charset=utf-8' }
     );
@@ -560,20 +561,22 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     c.header('Cache-Control', 'public, max-age=300');
     return c.text(
       [
-        '# The Great Wall of MCP',
-        '> Sub-millisecond, LLM-agnostic Edge Firewall for AI Agents & MCP (Claude, GPT, Gemini, Groq, Llama, Cursor, Codex, Antigravity).',
+        '# MASB — MCP Access Security Broker',
+        '> Sub-millisecond, LLM-agnostic Edge MCP Access Security Broker (Claude, GPT, Gemini, Groq, Llama, Cursor, Codex, Antigravity).',
         '',
         `Active Rulepack: v${idx.rulepack.version} (${idx.rulepack.stats.cves} CVEs, ${idx.rulepack.stats.maliciousPackages} malicious packages, ${idx.rulepack.stats.maliciousDomains} malicious domains, ${idx.rulepack.stats.campaigns} campaigns)`,
         '',
         '## Endpoints',
-        '- POST|GET|DELETE /mcp/:upstreamId  (Auth: X-MCP-Shield-Key; upstream Authorization passes through)',
-        '- GET /admin                        (Embedded 5-tab Control Plane UI)',
+        '- POST|GET|DELETE /mcp/:upstreamId  (Auth: X-MASB-Key or X-MCP-Shield-Key; upstream Authorization passes through)',
+        '- POST|GET|DELETE /mcp?target=URL   (Zero-config auto-discovery in safe Dry-Run mode)',
+        '- GET /admin/overview               (Control Plane UI: /admin/{overview,mcps,rules,intel,audit})',
         '- GET /api/health                   (Health + Threat-Intel freshness)',
-        '- GET /api/admin/overview           (KPIs, p95 latency, Dry-Run Readiness)',
-        '- GET|PUT /api/admin/policy         (Presets, templates, upstreams, allowlist/denylist, exclusions)',
+        '- GET /api/admin/overview           (KPIs, Risk Ranking, p95 latency, Dry-Run Readiness)',
+        '- GET|PUT /api/admin/policy         (Presets, templates, MCP servers, allowlist/denylist, exclusions)',
         '- POST /api/admin/simulate          (Zero-pollution Sandbox Simulator)',
+        '- POST /api/admin/audit-config      (Zero-storage mcp.json auditor + wrapper)',
         '- GET /api/admin/intel              (Compiled Threat-Intel DB)',
-        '- GET /api/admin/audit              (Traffic + Dry-Run + Admin audit log)',
+        '- GET /api/admin/audit              (Traffic + Dry-Run + Admin audit log + /export)',
         '- GET|DELETE /api/admin/pins        (Canonical SHA-256 tools/list rug-pull pins)',
         '',
       ].join('\n')
@@ -845,7 +848,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         status: 200,
         headers: {
           'content-type': 'text/csv; charset=utf-8',
-          'content-disposition': 'attachment; filename="great-wall-audit.csv"',
+          'content-disposition': 'attachment; filename="masb-audit.csv"',
           'cache-control': 'no-store',
         },
       });
@@ -856,7 +859,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       status: 200,
       headers: {
         'content-type': 'application/x-ndjson; charset=utf-8',
-        'content-disposition': 'attachment; filename="great-wall-audit.ndjson"',
+        'content-disposition': 'attachment; filename="masb-audit.ndjson"',
         'cache-control': 'no-store',
       },
     });
@@ -1135,9 +1138,9 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
           503
         );
       }
-      authViaShieldHeader = Boolean(c.req.header('x-mcp-shield-key')?.trim());
+      authViaShieldHeader = Boolean((c.req.header('x-masb-key') ?? c.req.header('x-mcp-shield-key'))?.trim());
     } else {
-      const shieldHeader = c.req.header('x-mcp-shield-key')?.trim() ?? '';
+      const shieldHeader = (c.req.header('x-masb-key') ?? c.req.header('x-mcp-shield-key'))?.trim() ?? '';
       const authHeader = c.req.header('authorization') ?? '';
       const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
       const viaShield = shieldHeader ? await matchNamedProxyKey(shieldHeader, proxyKeys) : null;
@@ -1152,7 +1155,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
           {
             jsonrpc: '2.0',
             id: null,
-            error: { code: -32000, message: 'Unauthorized: valid X-MCP-Shield-Key required.' },
+            error: { code: -32000, message: 'Unauthorized: valid X-MASB-Key (or X-MCP-Shield-Key) required.' },
           },
           401
         );
@@ -1193,7 +1196,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
           {
             jsonrpc: '2.0',
             id: null,
-            error: { code: -32001, message: `Blocked by MCP Shield (SSRF): ${ssrfCheck.reason}` },
+            error: { code: -32001, message: `Blocked by MASB (SSRF): ${ssrfCheck.reason}` },
           },
           403
         );
@@ -1360,7 +1363,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
           id: parsed.rpcId,
           error: {
             code: -32001,
-            message: `Blocked by MCP Shield (${outbound.matches.length} policy violation${outbound.matches.length === 1 ? '' : 's'}): ${summary}`,
+            message: `Blocked by MASB (${outbound.matches.length} policy violation${outbound.matches.length === 1 ? '' : 's'}): ${summary}`,
             data: {
               requestId,
               rulepackVersion: outbound.rulepackVersion,
@@ -1449,7 +1452,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
           id: parsed.rpcId,
           error: {
             code: -32001,
-            message: `Blocked by MCP Shield: Upstream attempted HTTP ${upstreamRes.status} redirect (disallowed for SSRF protection).`,
+            message: `Blocked by MASB: Upstream attempted HTTP ${upstreamRes.status} redirect (disallowed for SSRF protection).`,
             data: { requestId, location: loc ? '[REDACTED_REDIRECT]' : undefined },
           },
         },
@@ -1617,7 +1620,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
           id: parsed.rpcId,
           error: {
             code: -32002,
-            message: `Upstream response blocked by MCP Shield: ${summary}`,
+            message: `Upstream response blocked by MASB: ${summary}`,
             data: { requestId, matches: combinedMatches, driftDetected },
           },
         },

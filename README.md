@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="brand/cover.jpg" alt="The Great Wall of MCP — Sub-Millisecond Edge Firewall for AI Agents & MCP" width="100%" />
+  <img src="brand/cover.jpg" alt="MASB (MCP Access Security Broker) — Sub-Millisecond Edge Firewall for AI Agents & MCP" width="100%" />
 </p>
 
-<h1 align="center">The Great Wall of MCP</h1>
+<h1 align="center">MASB (MCP Access Security Broker)</h1>
 
 <p align="center">
   <strong>A sub-millisecond, LLM-agnostic firewall between your AI agents and 3rd-party MCP servers &amp; APIs.</strong><br/>
@@ -13,7 +13,7 @@
 
 ## What is it?
 
-**The Great Wall of MCP** is an ultra-lightweight edge proxy and local auditor for AI agents.
+**MASB (MCP Access Security Broker)** is an ultra-lightweight edge proxy and local auditor for AI agents.
 
 * **Sits on the wire (<1ms):** Inspects every MCP tool call and response in memory (~0.02ms/eval) using a continuously updated, SHA-256-verified Threat-Intel DB.
 * **Stops risky tools & explains why:** Returns a clear JSON-RPC error with the exact CVE, campaign, or rule ID and writes a secret-redacted audit log.
@@ -36,7 +36,7 @@
 ## How it Works
 
 <p align="center">
-  <img src="brand/how-it-works.svg" alt="How The Great Wall of MCP Works" width="100%" />
+  <img src="brand/how-it-works.svg" alt="How MASB (MCP Access Security Broker) Works" width="100%" />
 </p>
 
 1. **Out-of-band Threat DB:** CVEs, active campaigns, C2 domains, and developer trust scores compile every 15–30 minutes into a tiny SHA-256-verified JSON bundle — **zero external API calls on live traffic**.

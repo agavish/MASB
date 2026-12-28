@@ -1,6 +1,6 @@
-# Architecture — The Great Wall of MCP
+# Architecture — MASB (MCP Access Security Broker)
 
-The Great Wall of MCP is split into **two decoupled planes** so that live AI agent traffic never pays the latency or reliability cost of external threat-intelligence API calls.
+MASB (MCP Access Security Broker) is split into **two decoupled planes** so that live AI agent traffic never pays the latency or reliability cost of external threat-intelligence API calls.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐

@@ -1,6 +1,6 @@
 # Dry-Run Mode, Readiness Check & Sandboxing Guide
 
-The #1 reason teams disable firewalls is premature blocking on day 1. **The Great Wall of MCP** solves this with a 4-stage trust pipeline.
+The #1 reason teams disable firewalls is premature blocking on day 1. **MASB (MCP Access Security Broker)** solves this with a 4-stage trust pipeline.
 
 ## 1. Per-Upstream `dry_run` Mode (Default for New Upstreams)
 When you register a new upstream in `/admin`, it starts in **`dry_run`** mode:

@@ -1,8 +1,8 @@
-# The Great Wall of MCP
+# MASB (MCP Access Security Broker)
 
 > Sub-millisecond Edge Firewall for AI Agents, MCP Servers, and Third-Party APIs on Cloudflare Workers and Vercel Edge.
 
-The Great Wall of MCP sits between LLM/agent clients and remote MCP servers (Streamable HTTP / SSE), inspecting every outbound tool call and inbound tool manifest/response in <1ms using an out-of-band compiled, SHA-256-verified Threat-Intel Rulepack.
+MASB (MCP Access Security Broker) sits between LLM/agent clients and remote MCP servers (Streamable HTTP / SSE), inspecting every outbound tool call and inbound tool manifest/response in <1ms using an out-of-band compiled, SHA-256-verified Threat-Intel Rulepack.
 
 ## Core Endpoints
 - `POST|GET|DELETE /mcp/:upstreamId`: MCP Streamable HTTP proxy. Authenticate with `X-MCP-Shield-Key: <PROXY_API_KEY>` (so `Authorization` passes through to upstream OAuth).

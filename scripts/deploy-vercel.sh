@@ -2,7 +2,7 @@
 set -euo pipefail
 
 echo ""
-echo "  🏰  THE GREAT WALL OF MCP — Instant Vercel Edge Setup"
+echo "  🏰  MASB — MCP ACCESS SECURITY BROKER — Instant Vercel Edge Setup"
 echo "  ─────────────────────────────────────────────────────"
 
 # 1. Authenticate via browser OAuth if needed
@@ -39,7 +39,7 @@ if [[ -n "${DEPLOY_URL:-}" ]]; then
 fi
 
 echo ""
-echo "  ✅  YOUR GREAT WALL IS LIVE"
+echo "  ✅  YOUR MASB BROKER IS LIVE"
 echo "  ─────────────────────────────────────────────────────"
 echo "  Admin Panel:   ${DEPLOY_URL:-https://<your-app>.vercel.app}/admin"
 echo "  ADMIN_TOKEN:   $ADMIN_SECRET"

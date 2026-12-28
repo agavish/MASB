@@ -190,7 +190,7 @@ async function main() {
     return;
   }
 
-  console.log(`\n🏰  The Great Wall of MCP — Auto-Discovery & Risk Ranking`);
+  console.log(`\n🏰  MASB (MCP Access Security Broker) — Auto-Discovery & Risk Ranking`);
   console.log(`    Discovered ${items.length} MCP server(s) across local agent configs\n`);
   if (items.length === 0) {
     console.log('    No local mcp.json / Claude / Cursor configs found in default paths.');

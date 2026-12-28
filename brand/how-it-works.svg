@@ -38,10 +38,10 @@
   <line x1="216" y1="216" x2="278" y2="216" stroke="#06B6D4" stroke-width="2.2" marker-end="url(#arrow-cyan)"/>
   <text x="247" y="205" text-anchor="middle" fill="#06B6D4" font-family="ui-monospace, Menlo, monospace" font-size="10">MCP</text>
 
-  <!-- Center Fortress: The Great Wall of MCP -->
+  <!-- Center Fortress: MASB (MCP Access Security Broker) -->
   <rect x="286" y="124" width="388" height="184" rx="14" fill="#111116" stroke="#F59E0B" stroke-width="2"/>
   <rect x="286" y="124" width="388" height="36" rx="12" fill="#1B160C"/>
-  <text x="480" y="147" text-anchor="middle" fill="#F4F4F5" font-family="-apple-system, Inter, sans-serif" font-size="13.5" font-weight="800" letter-spacing="0.04em">THE GREAT WALL OF MCP  (&lt;1ms EDGE)</text>
+  <text x="480" y="147" text-anchor="middle" fill="#F4F4F5" font-family="-apple-system, Inter, sans-serif" font-size="13.5" font-weight="800" letter-spacing="0.04em">MASB — MCP ACCESS SECURITY BROKER  (&lt;1ms EDGE)</text>
 
   <!-- Check 1 -->
   <rect x="304" y="172" width="352" height="34" rx="7" fill="#18181F" stroke="#272730"/>

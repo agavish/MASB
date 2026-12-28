@@ -12,7 +12,7 @@ const PKG_ROOT = resolve(__dirname, '..');
 
 function printHelp() {
   console.log(`
-  🏰  The Great Wall of MCP — Zero-Clone Edge Firewall CLI
+  🏰  MASB (MCP Access Security Broker) — Zero-Clone Edge Firewall CLI
 
   Usage:
     great-wall-of-mcp deploy cloudflare [--domain <host>]   Deploy to Cloudflare Workers (auto-login, KV, secrets)
@@ -61,7 +61,7 @@ async function smokeTest(baseUrl: string, rawProxyKey: string) {
 }
 
 async function deployCloudflare(domain?: string) {
-  console.log('\n  🏰  THE GREAT WALL OF MCP — Zero-Clone Cloudflare Deploy');
+  console.log('\n  🏰  MASB — MCP ACCESS SECURITY BROKER — Zero-Clone Cloudflare Deploy');
   console.log('  ────────────────────────────────────────────────────────');
 
   const stage = stagePackageDir();
@@ -110,7 +110,7 @@ async function deployCloudflare(domain?: string) {
     const baseUrl = domain ? `https://${domain}` : undefined;
     if (baseUrl) await smokeTest(baseUrl, rawProxyKey);
 
-    console.log('\n  ✅  YOUR GREAT WALL IS LIVE');
+    console.log('\n  ✅  YOUR MASB BROKER IS LIVE');
     console.log('  ────────────────────────────────────────────────────────');
     if (baseUrl) console.log(`  Admin Panel:   ${baseUrl}/admin`);
     console.log(`  ADMIN_TOKEN:   ${adminSecret}`);
@@ -121,7 +121,7 @@ async function deployCloudflare(domain?: string) {
 }
 
 async function deployVercel(temporary: boolean) {
-  console.log('\n  🏰  THE GREAT WALL OF MCP — Zero-Clone Vercel Edge Deploy');
+  console.log('\n  🏰  MASB — MCP ACCESS SECURITY BROKER — Zero-Clone Vercel Edge Deploy');
   console.log('  ─────────────────────────────────────────────────────────');
 
   const stage = stagePackageDir();
@@ -148,7 +148,7 @@ async function deployVercel(temporary: boolean) {
     const dep = run('npx', args, stage);
     if (dep.status !== 0) process.exit(dep.status ?? 1);
 
-    console.log('\n  ✅  YOUR GREAT WALL IS LIVE ON VERCEL EDGE');
+    console.log('\n  ✅  YOUR MASB BROKER IS LIVE ON VERCEL EDGE');
     console.log('  ─────────────────────────────────────────────────────────');
     console.log(`  ADMIN_TOKEN:   ${adminSecret}`);
     console.log(`  PROXY_API_KEY: ${rawProxyKey}\n`);
@@ -180,7 +180,7 @@ async function main() {
     if (asJson) {
       console.log(JSON.stringify(report, null, 2));
     } else {
-      console.log(`\n🏰 The Great Wall of MCP — Local Audit (Rulepack v${report.rulepackVersion})`);
+      console.log(`\n🏰 MASB (MCP Access Security Broker) — Local Audit (Rulepack v${report.rulepackVersion})`);
       console.log(
         `   Scanned ${report.scannedFiles.length} file(s) · ${report.mcpServersChecked} MCP server(s) · ${report.skillsChecked} SKILL.md file(s)\n`
       );

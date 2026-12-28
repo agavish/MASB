@@ -2,7 +2,7 @@
 
 ## OWASP MCP Top 10 & Agentic Threat Coverage
 
-| Threat Class | How The Great Wall of MCP Defends Against It |
+| Threat Class | How MASB (MCP Access Security Broker) Defends Against It |
 | :--- | :--- |
 | **Tool Poisoning** | Scans NFKC/JSON-normalized `tools/list` descriptions (both JSON & SSE frames) against `POISON-*` signatures |
 | **Silent Mid-Session Rug-Pulls** | Canonical recursive key-sorting + SHA-256 pinning of `tools/list`; blocks drift until reviewed & re-pinned in `/admin` |

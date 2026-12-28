@@ -4,7 +4,7 @@ set -euo pipefail
 DOMAIN="${1:-}"
 
 echo ""
-echo "  🏰  THE GREAT WALL OF MCP — Instant Cloudflare Setup"
+echo "  🏰  MASB — MCP ACCESS SECURITY BROKER — Instant Cloudflare Setup"
 echo "  ────────────────────────────────────────────────────"
 
 # 1. Authenticate via browser OAuth if needed
@@ -86,7 +86,7 @@ if [[ -n "${BASE_URL:-}" ]]; then
 fi
 
 echo ""
-echo "  ✅  YOUR GREAT WALL IS LIVE"
+echo "  ✅  YOUR MASB BROKER IS LIVE"
 echo "  ────────────────────────────────────────────────────"
 echo "  Admin Panel:   ${BASE_URL:-https://<your-worker>.workers.dev}/admin"
 echo "  ADMIN_TOKEN:   $ADMIN_SECRET"

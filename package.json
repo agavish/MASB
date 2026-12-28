@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The Great Wall of MCP — Sub-millisecond Edge Firewall for AI Agents & MCP on Cloudflare Workers and Vercel.",
+  "description": "MASB (MCP Access Security Broker) — Sub-millisecond Edge Firewall for AI Agents & MCP on Cloudflare Workers and Vercel.",
   "exports": {
     ".": "./src/index.ts"
   },

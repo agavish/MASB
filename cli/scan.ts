@@ -315,7 +315,7 @@ function runCli() {
   if (asJson) {
     console.log(JSON.stringify(report, null, 2));
   } else {
-    console.log(`\n🏰 The Great Wall of MCP — Local Audit (Rulepack v${report.rulepackVersion})`);
+    console.log(`\n🏰 MASB (MCP Access Security Broker) — Local Audit (Rulepack v${report.rulepackVersion})`);
     console.log(
       `   Scanned ${report.scannedFiles.length} file(s) · ${report.mcpServersChecked} MCP server(s) · ${report.skillsChecked} SKILL.md file(s)\n`
     );

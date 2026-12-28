@@ -405,12 +405,13 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     try {
       const healthRes = await fetch(`http://127.0.0.1:${addr.port}/api/health`);
       assert.equal(healthRes.status, 200);
-      const health = (await healthRes.json()) as { service: string };
-      assert.equal(health.service, 'great-wall-of-mcp');
+      const health = (await healthRes.json()) as { service: string; product: string };
+      assert.equal(health.service, 'masb');
+      assert.match(health.product, /MCP Access Security Broker/);
 
       const llmsRes = await fetch(`http://127.0.0.1:${addr.port}/llms.txt`);
       assert.equal(llmsRes.status, 200);
-      assert.match(await llmsRes.text(), /The Great Wall of MCP/);
+      assert.match(await llmsRes.text(), /MASB — MCP Access Security Broker/);
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
