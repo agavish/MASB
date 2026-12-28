@@ -38,10 +38,17 @@ if [[ -n "${DEPLOY_URL:-}" ]]; then
   fi
 fi
 
+echo "→ Auto-discovering & risk-ranking local MCP servers..."
+if [[ -n "${DEPLOY_URL:-}" && "${HEALTH_CODE:-000}" == "200" ]]; then
+  node --experimental-strip-types cli/sync.ts --url "$DEPLOY_URL" --token "$ADMIN_SECRET" || true
+else
+  node --experimental-strip-types cli/sync.ts || true
+fi
+
 echo ""
-echo "  ✅  YOUR MASB BROKER IS LIVE"
+echo "  ✅  MASB IS LIVE — TRUST NO TOOL"
 echo "  ─────────────────────────────────────────────────────"
-echo "  Admin Panel:   ${DEPLOY_URL:-https://<your-app>.vercel.app}/admin"
+echo "  Admin Panel:   ${DEPLOY_URL:-https://masb.yourdomain.ai}/admin"
 echo "  ADMIN_TOKEN:   $ADMIN_SECRET"
 echo "  PROXY_API_KEY: $RAW_PROXY_KEY"
 echo ""

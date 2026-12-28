@@ -5,7 +5,7 @@
 ### Option A: 1-Command CLI Script
 ```bash
 npm install
-./scripts/deploy-cf.sh
+./scripts/deploy-cf.sh masb.yourdomain.ai
 ```
 The script verifies tests, creates the `SHIELD_KV` namespace if not yet configured, updates `wrangler.jsonc`, and runs `wrangler deploy`.
 
@@ -58,7 +58,7 @@ Use `X-MCP-Shield-Key` for firewall authentication so your upstream OAuth `Autho
 {
   "mcpServers": {
     "github": {
-      "url": "https://great-wall-of-mcp.<your-subdomain>.workers.dev/mcp/github-mcp",
+      "url": "https://masb.yourdomain.ai/mcp/github-mcp",
       "headers": {
         "X-MCP-Shield-Key": "YOUR_PROXY_API_KEY",
         "Authorization": "Bearer YOUR_GITHUB_OAUTH_TOKEN"
@@ -71,10 +71,10 @@ Use `X-MCP-Shield-Key` for firewall authentication so your upstream OAuth `Autho
 ### Verify Health & Live Block
 ```bash
 # Check health & Threat-Intel freshness
-curl https://great-wall-of-mcp.<your-subdomain>.workers.dev/api/health
+curl https://masb.yourdomain.ai/api/health
 
 # Test live block against demo compromised upstream (zotero-community)
-curl -X POST https://great-wall-of-mcp.<your-subdomain>.workers.dev/mcp/zotero-community \
+curl -X POST https://masb.yourdomain.ai/mcp/zotero-community \
   -H "X-MCP-Shield-Key: YOUR_PROXY_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"sync_library"}}'

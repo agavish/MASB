@@ -194,7 +194,7 @@ async function main() {
   console.log(`    Discovered ${items.length} MCP server(s) across local agent configs\n`);
   if (items.length === 0) {
     console.log('    No local mcp.json / Claude / Cursor configs found in default paths.');
-    console.log('    Tip: pass a file path or route agents through https://wall.yourdomain.com/mcp?target=https://...\n');
+    console.log('    Tip: pass a file path or route agents through https://masb.yourdomain.ai/mcp?target=https://...\n');
     return;
   }
 
@@ -209,7 +209,7 @@ async function main() {
   if (wallUrl && adminToken) {
     console.log(`    ✓ Synced ${syncedCount} new remote MCP server(s) to ${wallUrl} in safe DRY-RUN mode.\n`);
   } else {
-    console.log(`    Tip: pass --url https://wall.yourdomain.com --token <ADMIN_TOKEN> to push into your firewall.\n`);
+    console.log(`    Tip: pass --url https://masb.yourdomain.ai --token <ADMIN_TOKEN> to push into your firewall.\n`);
   }
 }
 

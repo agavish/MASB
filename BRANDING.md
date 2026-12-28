@@ -1,47 +1,42 @@
-# MASB (MCP Access Security Broker) — Brand & Visual Identity Kit
+# MASB — Brand & Design System
 
-**Tagline:** *Sub-millisecond Edge Firewall for AI Agents & MCP.*  
-**Short Name:** `MASB` · **Package / Slug:** `great-wall-of-mcp`
+**MASB** (*MCP Access Security Broker*) is built with a **Swiss-industrial hardware aesthetic** — inspired by Braun, Teenage Engineering, and aerospace technical monographs. Zero neon cyber-slop, zero 3D glassmorphism, zero fluff.
+
+> **Tagline:** *Trust no tool. The zero-config airlock between your AI agents and MCP servers.*
 
 ---
 
-## 1. Brand Assets
+## 1. Visual Identity & Emblem
 
-| Asset | File | Intended Use |
+The MASB mark is a **faceted geometric shield constructed from neural-network nodes and tension lines** — representing an LLM's attention graph enclosed inside a hard security boundary, anchored by a single **International Safety Orange (`#FF4D00`)** broker core.
+
+| Asset | File | Purpose |
 | :--- | :--- | :--- |
-| **GitHub README Cover (16:9)** | [`brand/cover.jpg`](brand/cover.jpg) | GitHub repository README hero, OpenGraph social preview (`1280×640` crop) |
-| **Primary Emblem Logo (1:1)** | [`brand/logo.jpg`](brand/logo.jpg) | Organization avatar, slide decks, documentation hero |
-| **Horizontal Vector Lockup** | [`brand/logo.svg`](brand/logo.svg) | Light/dark docs header, CLI banners, website navbar |
-| **App Icon (1:1)** | [`brand/icon.jpg`](brand/icon.jpg) | Marketplace listings (Cloudflare/Vercel), desktop/PWA icon |
-| **Minimal Vector Icon** | [`brand/icon.svg`](brand/icon.svg) | In-app sidebar emblem, compact badges |
-| **Vector Favicon** | [`brand/favicon.svg`](brand/favicon.svg) | Browser tab favicon (`<link rel="icon" type="image/svg+xml">`) |
-| **Design Tokens** | [`brand/tokens.css`](brand/tokens.css) | Shared CSS variables for Admin Panel & docs |
+| **GitHub Cover (16:9)** | [`brand/cover.jpg`](brand/cover.jpg) | README hero, release notes, social OG card |
+| **Horizontal Logo** | [`brand/logo.jpg`](brand/logo.jpg) / [`brand/logo.svg`](brand/logo.svg) | Docs header, dark-mode wordmark |
+| **App Icon (1:1)** | [`brand/icon.jpg`](brand/icon.jpg) / [`brand/icon.svg`](brand/icon.svg) | GitHub org avatar, CLI/Docker icon |
+| **Favicon** | [`brand/favicon.svg`](brand/favicon.svg) | Browser tab icon (`/favicon.svg`) |
+| **Architecture Diagram** | [`brand/how-it-works.svg`](brand/how-it-works.svg) | Zero-latency edge airlock diagram |
 
 ---
 
-## 2. Color Palette
+## 2. Color Tokens
 
-| Token | Hex | Role |
-| :--- | :--- | :--- |
-| **Obsidian Canvas** | `#09090B` | Primary dark background (zero visual noise) |
-| **Fortress Slate** | `#111116` | Elevated cards, sidebar, and icon base tile |
-| **Battlement Border** | `#272730` | Hairline structural borders (`1px`) |
-| **Imperial Gold** | `#F59E0B` | Primary brand accent, fortress crest, Dry-Run highlights |
-| **Edge Cyan** | `#06B6D4` | Active circuit telemetry, healthy edge signals, focus rings |
-| **Emerald Allow** | `#10B981` | Verified safe traffic, Readiness Check passed, `LIVE` status |
-| **Crimson Block** | `#EF4444` | Blocked threats, CISA KEV badges, Emergency Lockdown |
-| **Chalk White** | `#F4F4F5` | High-contrast primary headings and body copy |
-| **Ash Gray** | `#A1A1AA` | Secondary metadata, timestamps, subtle labels |
-
----
-
-## 3. Typography
-* **UI & Display:** `Inter`, `-apple-system`, `BlinkMacSystemFont`, `"Segoe UI"`, sans-serif (tight tracking `-0.02em` on headings, bold uppercase `+0.04em` on KPI labels).
-* **Technical / Forensics:** `JetBrains Mono`, `SFMono-Regular`, `Menlo`, `Consolas`, monospace — used strictly for CVE IDs, SHA-256 digests, latency (`0.02ms`), domains, and JSON-RPC payloads.
+| Role | Name | Hex | Usage |
+| :--- | :--- | :--- | :--- |
+| **Canvas** | Matte Carbon | `#09090B` | Primary dark surface with blueprint crosshair texture |
+| **Surface** | Anodized Plate | `#111114` | Cards, panels, modals, sidebar |
+| **Hairline** | Technical Rule | `#27272A` | 1px architectural borders & blueprint grid |
+| **Primary Ink** | Bone White | `#F4F4F0` | Headings, wordmark, shield geometry |
+| **Muted Ink** | Graphite | `#8C8C96` | Monospace metadata, secondary labels |
+| **Brand Accent** | International Safety Orange | `#FF4D00` | Core node, primary actions, active edge |
+| **Verified Safe** | Phosphor Mint | `#00E599` | Live allow signals, clean readiness checks |
+| **Dry Run / Warn** | Signal Amber | `#F59E0B` | Dry-run shadow hits, medium-risk badges |
+| **Critical / Block** | Alert Crimson | `#EF4444` | Blocked CVEs, active campaigns, critical risk |
 
 ---
 
-## 4. Voice & Usage Guidelines
-* **Tone:** Direct, calm, architectural, zero hype. Explain *why* a call was blocked in one crisp sentence with the exact CVE, campaign, or rule ID.
-* **Clear Space:** Keep at least `25%` padding around the hexagonal battlement emblem. Never place the gold emblem on low-contrast light yellow/gray backgrounds.
-* **Do Not:** Use generic padlocks, skull icons, or neon matrix clutter—the identity is **precision obsidian masonry meets sub-millisecond edge circuitry**.
+## 3. Typography & Motion
+- **Display & UI:** `Inter` / system grotesque, tight negative tracking (`-0.03em`) on display headings.
+- **Telemetry, URLs, CVEs, Scores:** `JetBrains Mono` / `SF Mono` with `font-variant-numeric: tabular-nums`.
+- **Motion:** GPU-composited `transform` and `opacity` only (`cubic-bezier(0.22, 1, 0.36, 1)`), respecting `prefers-reduced-motion: reduce`.

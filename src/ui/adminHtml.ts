@@ -8,34 +8,33 @@ export function renderAdminHtml(): string {
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>
     :root {
-      --bg: #070709;
-      --surface: #0e0e13;
-      --surface-2: #15151d;
-      --border: #1f1f29;
-      --border-hi: #343444;
-      --text: #f4f4f6;
-      --muted: #8e8ea0;
-      --accent: #f59e0b;
-      --accent-hover: #d97706;
-      --cyan: #06b6d4;
-      --green: #10b981;
+      --bg: #09090b;
+      --surface: #111114;
+      --surface-2: #18181d;
+      --border: #242429;
+      --border-hi: #383842;
+      --text: #f4f4f0;
+      --muted: #8c8c96;
+      --accent: #ff4d00;
+      --accent-hover: #e04400;
+      --cyan: #ff4d00;
+      --green: #00e599;
       --amber: #f59e0b;
       --red: #ef4444;
       --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", sans-serif;
       --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
       --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     }
     * { box-sizing: border-box; }
-    *:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    *:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     body {
       margin: 0;
       background-color: var(--bg);
       background-image:
-        radial-gradient(circle at 18% 0%, rgba(6,182,212,0.06), transparent 42%),
-        radial-gradient(circle at 82% 0%, rgba(245,158,11,0.05), transparent 38%),
-        radial-gradient(rgba(255,255,255,0.04) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 24px 24px;
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M64 0H0V64' fill='none' stroke='%23ffffff' stroke-opacity='0.032' stroke-width='1'/%3E%3Cpath d='M32 29v6M29 32h6' stroke='%23ffffff' stroke-opacity='0.11' stroke-width='1'/%3E%3C/svg%3E"),
+        radial-gradient(circle at 88% 0%, rgba(255,77,0,0.065), transparent 44%);
+      background-size: 64px 64px, 100% 100%;
       color: var(--text);
       font-family: var(--sans);
       font-size: 14px;
@@ -187,13 +186,13 @@ export function renderAdminHtml(): string {
     }
     .nav-btn:hover { background: var(--surface); color: var(--text); }
     .nav-btn:active { transform: scale(0.985); }
-    .nav-btn.active { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .nav-btn.active { background: var(--surface-2); color: var(--text); border-color: var(--border-hi); box-shadow: inset 2px 0 0 var(--accent); }
 
     .pill {
       font-family: var(--mono);
       font-size: 11px;
       padding: 2px 7px;
-      border-radius: 999px;
+      border-radius: 4px;
       background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--muted);
@@ -202,10 +201,10 @@ export function renderAdminHtml(): string {
       align-items: center;
       gap: 4px;
     }
-    .pill.red { background: rgba(239,68,68,.15); border-color: rgba(239,68,68,.4); color: #fca5a5; }
-    .pill.green { background: rgba(16,185,129,.15); border-color: rgba(16,185,129,.4); color: #6ee7b7; }
-    .pill.amber { background: rgba(245,158,11,.15); border-color: rgba(245,158,11,.4); color: #fcd34d; }
-    .pill.blue { background: rgba(6,182,212,.14); border-color: rgba(6,182,212,.38); color: #67e8f9; }
+    .pill.red { background: rgba(239,68,68,.14); border-color: rgba(239,68,68,.42); color: #fca5a5; }
+    .pill.green { background: rgba(0,229,153,.12); border-color: rgba(0,229,153,.38); color: #6ef7c8; }
+    .pill.amber { background: rgba(245,158,11,.14); border-color: rgba(245,158,11,.42); color: #fcd34d; }
+    .pill.blue { background: rgba(255,77,0,.14); border-color: rgba(255,77,0,.42); color: #ff9466; }
 
     .sidebar-footer {
       margin-top: auto;
@@ -584,28 +583,23 @@ export function renderAdminHtml(): string {
 <body>
   <aside>
     <div class="brand">
-      <svg width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="#0e0e13" stroke="#272730" stroke-width="2"/>
-        <path d="M32 9 L50 16 L48 37 L32 54 L16 37 L14 16 Z" stroke="#F59E0B" stroke-width="2.2" stroke-linejoin="round"/>
-        <g stroke="#06B6D4" stroke-width="1.35">
-          <line x1="32" y1="9" x2="32" y2="21"/><line x1="14" y1="16" x2="23" y2="26"/><line x1="50" y1="16" x2="41" y2="26"/>
-          <line x1="32" y1="21" x2="23" y2="26"/><line x1="32" y1="21" x2="41" y2="26"/><line x1="23" y1="26" x2="32" y2="33"/>
-          <line x1="41" y1="26" x2="32" y2="33"/><line x1="23" y1="26" x2="24" y2="38"/><line x1="41" y1="26" x2="40" y2="38"/>
-          <line x1="32" y1="33" x2="24" y2="38"/><line x1="32" y1="33" x2="40" y2="38"/><line x1="32" y1="33" x2="32" y2="44"/>
-          <line x1="24" y1="38" x2="32" y2="44"/><line x1="40" y1="38" x2="32" y2="44"/><line x1="32" y1="44" x2="32" y2="54"/>
-        </g>
-        <g fill="#F59E0B">
-          <circle cx="32" cy="9" r="2.6"/><circle cx="14" cy="16" r="2.3"/><circle cx="50" cy="16" r="2.3"/>
-          <circle cx="16" cy="37" r="2.3"/><circle cx="48" cy="37" r="2.3"/><circle cx="32" cy="54" r="2.6"/>
-        </g>
-        <g fill="#06B6D4">
-          <circle cx="32" cy="21" r="2.2"/><circle cx="23" cy="26" r="2.2"/><circle cx="41" cy="26" r="2.2"/>
-          <circle cx="32" cy="33" r="2.6"/><circle cx="24" cy="38" r="2"/><circle cx="40" cy="38" r="2"/><circle cx="32" cy="44" r="2.2"/>
-        </g>
+      <svg width="36" height="36" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <rect width="64" height="64" rx="10" fill="#09090B" stroke="#27272A" stroke-width="2"/>
+        <polygon points="32,8 52,18 52,36 44,48 32,56 20,48 12,36 12,18" stroke="#F4F4F0" stroke-width="2.6" stroke-linejoin="miter"/>
+        <line x1="12" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
+        <line x1="52" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
+        <line x1="12" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
+        <line x1="52" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
+        <line x1="20" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
+        <line x1="44" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
+        <circle cx="12" cy="18" r="4" fill="#F4F4F0"/><circle cx="52" cy="18" r="4" fill="#F4F4F0"/>
+        <circle cx="12" cy="36" r="4" fill="#F4F4F0"/><circle cx="52" cy="36" r="4" fill="#F4F4F0"/>
+        <circle cx="20" cy="48" r="4" fill="#F4F4F0"/><circle cx="44" cy="48" r="4" fill="#F4F4F0"/>
+        <circle cx="32" cy="32" r="5.5" fill="#FF4D00"/>
       </svg>
       <div>
-        <div class="brand-title" style="letter-spacing:0.03em;">MASB</div>
-        <div class="brand-sub">MCP Access Security Broker</div>
+        <div class="brand-title" style="font-weight:900;font-size:17px;letter-spacing:-0.02em;">MASB<span style="color:var(--accent);">.</span></div>
+        <div class="brand-sub" style="font-family:var(--mono);font-size:10px;letter-spacing:0.08em;text-transform:uppercase;">Trust No Tool // Airlock</div>
       </div>
     </div>
     <button class="btn sm" id="cmdk-trigger" style="width:100%;justify-content:space-between;margin-bottom:8px;color:var(--muted);">

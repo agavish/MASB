@@ -70,7 +70,7 @@ Route remote MCP servers through `/mcp/<upstreamId>` using `X-MCP-Shield-Key` fo
 {
   "mcpServers": {
     "github": {
-      "url": "https://<your-worker>.workers.dev/mcp/github-mcp",
+      "url": "https://masb.yourdomain.ai/mcp/github-mcp",
       "headers": {
         "X-MCP-Shield-Key": "<PROXY_API_KEY>",
         "Authorization": "Bearer <UPSTREAM_OAUTH_TOKEN>"

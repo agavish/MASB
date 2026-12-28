@@ -1,33 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" fill="none">
-  <rect width="420" height="96" rx="16" fill="#09090B"/>
-  <g transform="translate(14, 14) scale(1.06)">
-    <path d="M32 6 L52 14 L50 38 L32 58 L14 38 L12 14 Z" stroke="#F59E0B" stroke-width="2.2" stroke-linejoin="round"/>
-    <g stroke="#06B6D4" stroke-width="1.4" opacity="0.9">
-      <line x1="32" y1="6" x2="32" y2="20"/>
-      <line x1="12" y1="14" x2="22" y2="26"/>
-      <line x1="52" y1="14" x2="42" y2="26"/>
-      <line x1="32" y1="20" x2="22" y2="26"/>
-      <line x1="32" y1="20" x2="42" y2="26"/>
-      <line x1="22" y1="26" x2="32" y2="34"/>
-      <line x1="42" y1="26" x2="32" y2="34"/>
-      <line x1="22" y1="26" x2="23" y2="40"/>
-      <line x1="42" y1="26" x2="41" y2="40"/>
-      <line x1="32" y1="34" x2="23" y2="40"/>
-      <line x1="32" y1="34" x2="41" y2="40"/>
-      <line x1="32" y1="34" x2="32" y2="46"/>
-      <line x1="23" y1="40" x2="32" y2="46"/>
-      <line x1="41" y1="40" x2="32" y2="46"/>
-      <line x1="32" y1="46" x2="32" y2="58"/>
-    </g>
-    <g fill="#F59E0B">
-      <circle cx="32" cy="6" r="2.8"/><circle cx="12" cy="14" r="2.5"/><circle cx="52" cy="14" r="2.5"/>
-      <circle cx="14" cy="38" r="2.5"/><circle cx="50" cy="38" r="2.5"/><circle cx="32" cy="58" r="2.8"/>
-    </g>
-    <g fill="#06B6D4">
-      <circle cx="32" cy="20" r="2.3"/><circle cx="22" cy="26" r="2.3"/><circle cx="42" cy="26" r="2.3"/>
-      <circle cx="32" cy="34" r="2.8"/><circle cx="23" cy="40" r="2.1"/><circle cx="41" cy="40" r="2.1"/><circle cx="32" cy="46" r="2.3"/>
-    </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 112" fill="none">
+  <rect width="420" height="112" rx="14" fill="#09090B"/>
+  <rect x="1" y="1" width="418" height="110" rx="13" stroke="#27272A" stroke-width="1.5"/>
+  <!-- Geometric neural-shield emblem -->
+  <g transform="translate(22, 16) scale(0.625)">
+    <polygon points="64,16 104,36 104,72 88,96 64,112 40,96 24,72 24,36" stroke="#F4F4F0" stroke-width="5" stroke-linejoin="miter"/>
+    <line x1="24" y1="36" x2="64" y2="64" stroke="#F4F4F0" stroke-width="4.2"/>
+    <line x1="104" y1="36" x2="64" y2="64" stroke="#F4F4F0" stroke-width="4.2"/>
+    <line x1="24" y1="72" x2="64" y2="64" stroke="#F4F4F0" stroke-width="4.2"/>
+    <line x1="104" y1="72" x2="64" y2="64" stroke="#F4F4F0" stroke-width="4.2"/>
+    <line x1="40" y1="96" x2="64" y2="64" stroke="#F4F4F0" stroke-width="4.2"/>
+    <line x1="88" y1="96" x2="64" y2="64" stroke="#F4F4F0" stroke-width="4.2"/>
+    <line x1="64" y1="16" x2="64" y2="112" stroke="#FF4D00" stroke-width="2.2" stroke-opacity="0.75"/>
+    <circle cx="24" cy="36" r="8" fill="#F4F4F0"/>
+    <circle cx="104" cy="36" r="8" fill="#F4F4F0"/>
+    <circle cx="24" cy="72" r="8" fill="#F4F4F0"/>
+    <circle cx="104" cy="72" r="8" fill="#F4F4F0"/>
+    <circle cx="40" cy="96" r="8" fill="#F4F4F0"/>
+    <circle cx="88" cy="96" r="8" fill="#F4F4F0"/>
+    <circle cx="64" cy="64" r="11" fill="#FF4D00"/>
   </g>
-  <text x="102" y="54" fill="#F4F4F5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="34" font-weight="800" letter-spacing="0.04em">MASB</text>
-  <text x="104" y="74" fill="#A1A1AA" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" letter-spacing="0.14em">MCP ACCESS SECURITY BROKER</text>
+  <!-- Bold Swiss grotesque wordmark -->
+  <text x="118" y="60" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif" font-size="44" font-weight="900" letter-spacing="-0.03em" fill="#F4F4F0">MASB</text>
+  <text x="120" y="83" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600" letter-spacing="0.16em" fill="#8C8C96">MCP ACCESS SECURITY BROKER</text>
+  <rect x="374" y="75" width="7" height="7" fill="#FF4D00"/>
 </svg>

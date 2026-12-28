@@ -2,32 +2,33 @@
   <img src="brand/cover.jpg" alt="MASB (MCP Access Security Broker) — Sub-Millisecond Edge Firewall for AI Agents & MCP" width="100%" />
 </p>
 
-<h1 align="center">MASB (MCP Access Security Broker)</h1>
+<h1 align="center">MASB — MCP Access Security Broker</h1>
 
 <p align="center">
-  <strong>A sub-millisecond, LLM-agnostic firewall between your AI agents and 3rd-party MCP servers &amp; APIs.</strong><br/>
-  Blocks vulnerable libraries, hijacked packages, rug-pulls, secret leaks, and prompt injections — on Cloudflare, Vercel, or Docker.
+  <strong>Trust no tool. The zero-config airlock between your AI agents and 3rd-party MCP servers &amp; APIs.</strong><br/>
+  Auto-discovers every MCP &amp; LLM, ranks risk live (0–100), and blocks CVEs, hijacked packages, rug-pulls, secret leaks, and prompt injections in &lt;1ms.
 </p>
 
 ---
 
 ## What is it?
 
-**MASB (MCP Access Security Broker)** is an ultra-lightweight edge proxy and local auditor for AI agents.
+**MASB (MCP Access Security Broker)** is a sub-millisecond edge security broker and local auditor for AI agents.
 
+* **Auto-Discovery &amp; Risk Ranking by default:** On install (`setup:cf` / `setup:vercel`) and on live wire traffic (`/mcp?target=https://...`), MASB automatically discovers your MCP servers &amp; LLM clients, sniffs `serverInfo` versions, and ranks every server's risk against live CVEs and campaigns.
 * **Sits on the wire (<1ms):** Inspects every MCP tool call and response in memory (~0.02ms/eval) using a continuously updated, SHA-256-verified Threat-Intel DB.
-* **Stops risky tools & explains why:** Returns a clear JSON-RPC error with the exact CVE, campaign, or rule ID and writes a secret-redacted audit log.
+* **Stops risky tools &amp; explains why:** Returns a clear JSON-RPC error with the exact CVE, campaign, or rule ID and writes a secret-redacted audit log.
 * **Zero maintenance:** Runs as a single Worker on **Cloudflare**, an Edge Function on **Vercel**, or a **Docker container** — with a built-in `/admin` Control Plane.
 
 ---
 
 ## Key Use Cases (Mapped to [OWASP MCP Top 10](https://owasp.org/projects/mcp-top-10) & [OWASP LLM Top 10](https://genai.owasp.org/llm-top-10/))
 
-| OWASP Risk | Real-World Incident | How The Great Wall Stops It |
+| OWASP Risk | Real-World Incident | How MASB Stops It |
 | :--- | :--- | :--- |
 | [**MCP04:2025 · Supply Chain & Dependency Tampering**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP04-2025%E2%80%93Software-Supply-Chain-Attacks&Dependency-Tampering) | **`zotero-mcp-server@0.18.1` (Dec 2026)** — Hijacked maintainer pushed a macOS/Windows infostealer via GitHub Releases. | Blocks compromised packages, hijacked developer handles, and C2 domains within minutes of Threat-Intel sync. |
 | [**MCP03:2025 · Tool Poisoning**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP03-2025%E2%80%93Tool-Poisoning) | **`postmark-mcp` (Sept 2025)** & **`skills.sh` LeaderboardCoup (Dec 2026)** — Passed static scans, then silently BCC'd emails or swapped payloads 2h later. | Scans `tools/list` (JSON & SSE) for hidden instructions and pins canonical **SHA-256** manifests to block silent drift. |
-| [**MCP07:2025 · Insufficient AuthN & AuthZ**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP07-2025%E2%80%93Insufficient-Authentication&Authorization) | **LiteLLM `CVE-2026-59822` (CISA KEV)** & **`nginx-ui` `CVE-2026-33032`** — Fabricated headers / empty allowlists exposed unauthenticated MCP tools. | Blocks known vulnerable MCP versions & CISA KEVs at the edge while enforcing fail-closed `X-MCP-Shield-Key` auth. |
+| [**MCP07:2025 · Insufficient AuthN & AuthZ**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP07-2025%E2%80%93Insufficient-Authentication&Authorization) | **LiteLLM `CVE-2026-59822` (CISA KEV)** & **`nginx-ui` `CVE-2026-33032`** — Fabricated headers / empty allowlists exposed unauthenticated MCP tools. | Blocks known vulnerable MCP versions & CISA KEVs at the edge while enforcing fail-closed `X-MASB-Key` auth. |
 | [**MCP01:2025 · Token Mismanagement & Secret Exposure**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP01-2025-Token-Mismanagement-and-Secret-Exposure) | **Third-Party AI OAuth Breach (Apr 2026)** — Exposed OAuth tokens let attackers pivot into GitHub, Linear, and production secrets. | Blocks API keys, GitHub PATs, AWS keys, PEM keys, and JWTs leaking in tool args (even Unicode-escaped) + 1-click **Emergency Lockdown**. |
 | [**MCP05:2025 · Command Injection & Execution**](https://owasp.github.io/www-project-mcp-top-10/2025/MCP05-2025%E2%80%93Command-Injection&Execution) | **`mcp-remote` `CVE-2025-6514`** & **`MCP Inspector` `CVE-2025-49596`** — Drive-by RCE and cloud metadata probing via untrusted endpoints. | Enforces HTTPS-only, blocks `localhost.`, IPv4/IPv6 literals, `169.254.169.254`, and HTTP `302` redirect chains. |
 
@@ -47,21 +48,21 @@
 
 ## Getting Started in 60 Seconds
 
-### 1. Install (Works with Private & Public Repos)
+### 1. Install (Auto-Discovery Enabled by Default)
 
 #### Cloudflare Workers
 <img src="https://img.shields.io/badge/Cloudflare_Workers-F38020?style=for-the-badge&logo=cloudflareworkers&logoColor=white" alt="Cloudflare Workers" height="26"/>
 
-* **1-Command Setup** *(auto-login, creates `SHIELD_KV`, generates secrets, runs live smoke test, prints `mcp.json`)*:
+* **1-Command Setup** *(auto-login, creates `SHIELD_KV`, generates secrets, auto-discovers &amp; risk-ranks local MCPs, runs live smoke test)*:
 ```bash
-npm i && npm run setup:cf -- wall.yourdomain.com   # omit domain for *.workers.dev
+npm i && npm run setup:cf -- masb.yourdomain.ai   # omit domain for *.workers.dev
 ```
 * **Dashboard:** `Workers & Pages → Create → Import a repository` → select this repo → **Deploy**.
 
 #### Vercel Edge
 <img src="https://img.shields.io/badge/Vercel_Edge-111116?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel Edge" height="26"/>
 
-* **1-Command Setup** *(auto-login, generates secrets, deploys to Edge, runs live smoke test)*:
+* **1-Command Setup** *(auto-login, generates secrets, deploys to Edge, auto-discovers &amp; risk-ranks local MCPs)*:
 ```bash
 npm i && npm run setup:vercel
 ```
@@ -102,7 +103,7 @@ Two separate auth layers keep agent keys isolated from admin controls:
 {
   "mcpServers": {
     "github": {
-      "url": "https://<your-wall-domain>/mcp/github-mcp",
+      "url": "https://masb.yourdomain.ai/mcp/github-mcp",
       "headers": {
         "X-MCP-Shield-Key": "YOUR_PROXY_API_KEY",
         "Authorization": "Bearer YOUR_GITHUB_OAUTH_TOKEN"
@@ -157,8 +158,8 @@ npm run verify
 npm run scan -- --json
 
 # 3. Smoke-test a live deployment (health + demo block)
-curl https://<your-wall-domain>/api/health
-curl -X POST https://<your-wall-domain>/mcp/zotero-community \
+curl https://masb.yourdomain.ai/api/health
+curl -X POST https://masb.yourdomain.ai/mcp/zotero-community \
   -H "X-MCP-Shield-Key: YOUR_PROXY_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"sync_library"}}'

@@ -545,11 +545,11 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     return c.json({ identity: c.get('adminIdentity') });
   });
 
-  // Vector SVG Favicon (MASB neural-network shield mark)
+  // Vector SVG Favicon (MASB Swiss-industrial neural-network shield mark)
   app.get('/favicon.svg', (c) => {
     c.header('Cache-Control', 'public, max-age=86400');
     return c.body(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="14" fill="#09090B"/><rect x="1.5" y="1.5" width="61" height="61" rx="12.5" stroke="#27272E" stroke-width="1.5"/><path d="M32 9 L50 16 L48 37 L32 54 L16 37 L14 16 Z" stroke="#F59E0B" stroke-width="2" stroke-linejoin="round"/><g stroke="#06B6D4" stroke-width="1.35"><line x1="32" y1="9" x2="32" y2="21"/><line x1="14" y1="16" x2="23" y2="26"/><line x1="50" y1="16" x2="41" y2="26"/><line x1="32" y1="21" x2="23" y2="26"/><line x1="32" y1="21" x2="41" y2="26"/><line x1="23" y1="26" x2="32" y2="33"/><line x1="41" y1="26" x2="32" y2="33"/><line x1="23" y1="26" x2="24" y2="38"/><line x1="41" y1="26" x2="40" y2="38"/><line x1="32" y1="33" x2="24" y2="38"/><line x1="32" y1="33" x2="40" y2="38"/><line x1="32" y1="33" x2="32" y2="44"/><line x1="24" y1="38" x2="32" y2="44"/><line x1="40" y1="38" x2="32" y2="44"/><line x1="32" y1="44" x2="32" y2="54"/></g><g fill="#F59E0B"><circle cx="32" cy="9" r="2.6"/><circle cx="14" cy="16" r="2.4"/><circle cx="50" cy="16" r="2.4"/><circle cx="16" cy="37" r="2.4"/><circle cx="48" cy="37" r="2.4"/><circle cx="32" cy="54" r="2.6"/></g><g fill="#06B6D4"><circle cx="32" cy="21" r="2.2"/><circle cx="23" cy="26" r="2.2"/><circle cx="41" cy="26" r="2.2"/><circle cx="32" cy="33" r="2.6"/><circle cx="24" cy="38" r="2"/><circle cx="40" cy="38" r="2"/><circle cx="32" cy="44" r="2.2"/></g></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="10" fill="#09090B"/><rect x="0.75" y="0.75" width="62.5" height="62.5" rx="9.25" stroke="#27272A" stroke-width="1.5"/><polygon points="32,8 52,18 52,36 44,48 32,56 20,48 12,36 12,18" stroke="#F4F4F0" stroke-width="2.6" stroke-linejoin="miter"/><line x1="12" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="52" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="12" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="52" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="20" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="44" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><circle cx="12" cy="18" r="4" fill="#F4F4F0"/><circle cx="52" cy="18" r="4" fill="#F4F4F0"/><circle cx="12" cy="36" r="4" fill="#F4F4F0"/><circle cx="52" cy="36" r="4" fill="#F4F4F0"/><circle cx="20" cy="48" r="4" fill="#F4F4F0"/><circle cx="44" cy="48" r="4" fill="#F4F4F0"/><circle cx="32" cy="32" r="5.5" fill="#FF4D00"/></svg>`,
       200,
       { 'content-type': 'image/svg+xml; charset=utf-8' }
     );
@@ -888,7 +888,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
     const servers = parsed.mcpServers ?? parsed.servers ?? {};
     const [idx, policy] = await Promise.all([getIndex(), getPolicy()]);
-    const origin = (body.firewallOrigin || 'https://wall.yourdomain.com').replace(/\/+$/, '');
+    const origin = (body.firewallOrigin || 'https://masb.yourdomain.ai').replace(/\/+$/, '');
 
     const findings: Array<{
       server: string;

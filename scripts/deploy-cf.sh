@@ -36,7 +36,7 @@ if [[ "$HAS_KV" != "yes" ]]; then
   fi
 fi
 
-# 3. Configure Custom Domain in wrangler.jsonc if provided (e.g. wall.yourdomain.com)
+# 3. Configure Custom Domain in wrangler.jsonc if provided (e.g. masb.yourdomain.ai)
 if [[ -n "$DOMAIN" ]]; then
   echo "→ Configuring Cloudflare Custom Domain: $DOMAIN"
   node -e '
@@ -85,21 +85,29 @@ if [[ -n "${BASE_URL:-}" ]]; then
   fi
 fi
 
+# 7. Auto-discover & risk-rank local MCP configs by default
+echo "→ Auto-discovering & risk-ranking local MCP servers..."
+if [[ -n "${BASE_URL:-}" && "${HEALTH_CODE:-000}" == "200" ]]; then
+  node --experimental-strip-types cli/sync.ts --url "$BASE_URL" --token "$ADMIN_SECRET" || true
+else
+  node --experimental-strip-types cli/sync.ts || true
+fi
+
 echo ""
-echo "  ✅  YOUR MASB BROKER IS LIVE"
+echo "  ✅  MASB IS LIVE — TRUST NO TOOL"
 echo "  ────────────────────────────────────────────────────"
-echo "  Admin Panel:   ${BASE_URL:-https://<your-worker>.workers.dev}/admin"
+echo "  Admin Panel:   ${BASE_URL:-https://masb.yourdomain.ai}/admin"
 echo "  ADMIN_TOKEN:   $ADMIN_SECRET"
 echo "  PROXY_API_KEY: $RAW_PROXY_KEY"
 echo ""
-echo "  Paste into your MCP client (Claude / Cursor / Codex / Antigravity):"
+echo "  Zero-Config Auto-Discovery (paste into Claude / Cursor / Codex / Antigravity):"
 cat <<EOF
   {
     "mcpServers": {
       "github": {
-        "url": "${BASE_URL:-https://<your-worker>.workers.dev}/mcp/github-mcp",
+        "url": "${BASE_URL:-https://masb.yourdomain.ai}/mcp?target=https://api.githubcopilot.com/mcp/",
         "headers": {
-          "X-MCP-Shield-Key": "$RAW_PROXY_KEY",
+          "X-MASB-Key": "$RAW_PROXY_KEY",
           "Authorization": "Bearer YOUR_GITHUB_OAUTH_TOKEN"
         }
       }

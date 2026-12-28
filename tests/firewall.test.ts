@@ -737,7 +737,7 @@ describe('MCP Shield Hardened Edge Firewall', () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        firewallOrigin: 'https://wall.yourdomain.com',
+        firewallOrigin: 'https://masb.yourdomain.ai',
         configJson: JSON.stringify({
           mcpServers: {
             github: { url: 'https://api.githubcopilot.com/mcp/' },
@@ -759,7 +759,7 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     assert.equal(cfgOut.serversChecked, 2);
     assert.ok(cfgOut.findings.some((f) => f.ruleId === 'MALPKG:zotero-mcp-server'));
     assert.ok(cfgOut.findings.some((f) => f.ruleId === 'DLP-001'));
-    assert.equal(cfgOut.wrappedConfig.mcpServers.github?.url, 'https://wall.yourdomain.com/mcp/github');
+    assert.equal(cfgOut.wrappedConfig.mcpServers.github?.url, 'https://masb.yourdomain.ai/mcp/github');
     assert.equal(cfgOut.wrappedConfig.mcpServers.zotero?.env?.OPENAI_API_KEY, '${OPENAI_API_KEY}');
 
     // 5. Tool manifest pin stores pinnedTools & lastDriftToolsDetail for side-by-side diff viewer

@@ -15,7 +15,7 @@ function printHelp() {
   🏰  MASB (MCP Access Security Broker) — Zero-Clone Edge Firewall CLI
 
   Usage:
-    great-wall-of-mcp deploy cloudflare [--domain <host>]   Deploy to Cloudflare Workers (auto-login, KV, secrets)
+    great-wall-of-mcp deploy cloudflare [--domain masb.yourdomain.ai]   Deploy to Cloudflare Workers (auto-login, KV, secrets)
     great-wall-of-mcp deploy vercel [--temporary]           Deploy to Vercel Edge (--temporary = no account needed)
     great-wall-of-mcp scan [--path <dir|file>] [--json]     Audit local mcp.json & SKILL.md files
     great-wall-of-mcp --help                                Show this help
