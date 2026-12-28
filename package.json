@@ -6,7 +6,7 @@
   "description": "MASB (MCP Access Security Broker) — Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP on Cloudflare, Vercel & Docker.",
   "repository": {
     "type": "git",
-    "url": "https://github.com/agavish/MASB.git"
+    "url": "git+https://github.com/agavish/MASB.git"
   },
   "homepage": "https://github.com/agavish/MASB",
   "keywords": [
@@ -33,7 +33,7 @@
     "tsconfig.json"
   ],
   "bin": {
-    "masb": "./dist/cli.mjs"
+    "masb": "dist/cli.mjs"
   },
   "scripts": {
     "start": "node --experimental-strip-types src/adapters/node.ts",
