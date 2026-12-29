@@ -4,6 +4,7 @@ import { BUNDLED_RULEPACK } from '../src/data/rulepack.generated.ts';
 import { CompiledThreatIndex, evaluateInboundResponse, evaluateOutboundRequest } from '../src/engine/index.ts';
 import { createDefaultPolicy } from '../src/presets.ts';
 import type { PolicyPreset, UpstreamServer } from '../src/types.ts';
+import { c, swissBadge } from './ui.ts';
 
 export interface StdioShimOptions { command: string; args: string[]; preset?: PolicyPreset; packageName?: string; packageVersion?: string; dryRun?: boolean }
 
@@ -33,12 +34,13 @@ export function runStdioShim(opts: StdioShimOptions): void {
     url: 'https://stdio.masb.local/mcp', transport: 'streamable-http', mode: opts.dryRun ? 'dry_run' : 'enforce',
     enabled: true, packageName: opts.packageName, packageVersion: opts.packageVersion,
   };
+  process.stderr.write(`  ${c.orange('◆')} ${c.orangeBold('MASB')} ${c.dim('//')} ${c.boneBold('STDIO AIRLOCK')} ${swissBadge(opts.dryRun ? 'warn' : 'ok', opts.dryRun ? 'DRY-RUN' : 'ENFORCE')} ${c.muted(`-> ${opts.command} ${opts.args.join(' ')}`)}\n`);
   const child = spawn(opts.command, opts.args, { stdio: ['pipe', 'pipe', 'inherit'] });
   const wire = (dir: 'outbound' | 'inbound', input: NodeJS.ReadableStream, forward: (line: string) => void) => {
     createInterface({ input, crlfDelay: Infinity }).on('line', (line) => {
       const check = inspectStdioFrame(dir, line, index, upstream, opts.preset);
       if (!check.allowed && check.errorJson) {
-        process.stderr.write(`[masb:stdio] BLOCKED ${dir} (${check.ruleIds.join(', ')})\n`);
+        process.stderr.write(`  ${swissBadge('block', 'BLOCKED')} ${c.orange(dir.toUpperCase())} ${c.boneBold(check.ruleIds.join(' · '))}\n`);
         process.stdout.write(check.errorJson + '\n');
         return;
       }

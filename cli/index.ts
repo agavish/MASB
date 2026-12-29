@@ -14,13 +14,13 @@ import { DEFAULT_MCP_CONFIG_PATHS, scanTargets } from './scan.ts';
 import { runSecRsiLoop } from './secrsi.ts';
 import { runStdioShim } from './stdio.ts';
 import { discoverAndRankLocalMcps, syncToFirewall } from './sync.ts';
-import { c, startSpinner, swissBadge, swissBanner, swissProgressBar, swissRule } from './ui.ts';
+import { c, startSpinner, swissBadge, swissBanner, swissKv, swissProgressBar, swissRule } from './ui.ts';
 import { wrapMcpConfigFile } from './wrap.ts';
 
 const PKG_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI_VERSION = (() => {
-  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.2.3'; }
-  catch { return '0.2.3'; }
+  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.2.6'; }
+  catch { return '0.2.6'; }
 })();
 
 const printHelp = () => {
@@ -88,12 +88,18 @@ function listVercelEnvNames(stage: string): string[] {
 }
 
 async function deployCloudflare(domain?: string, authProvider?: string, nonInteractive = false) {
-  console.log('\n  MASB: Zero-Clone Cloudflare Workers Deploy\n  ------------------------------------------');
+  console.log(swissBanner('CLOUDFLARE WORKERS DEPLOY', domain ?? 'workers.dev'));
   const stage = stagePackageDir();
   try {
-    if (run('npx', ['wrangler', 'whoami'], stage, true).status !== 0) { console.log('-> Opening Cloudflare OAuth login...'); run('npx', ['wrangler', 'login'], stage); }
+    const authSp = startSpinner('Checking Cloudflare Wrangler session...');
+    if (run('npx', ['wrangler', 'whoami'], stage, true).status !== 0) {
+      authSp.warn('Not logged in; opening Cloudflare OAuth...');
+      run('npx', ['wrangler', 'login'], stage);
+    } else {
+      authSp.succeed('Cloudflare Wrangler session active');
+    }
     const cfg = JSON.parse(readFileSync(join(stage, 'wrangler.jsonc'), 'utf8').replace(/\/\/[^\n]*/g, '')) as Record<string, unknown>;
-    console.log('-> Provisioning SHIELD_KV namespace...');
+    const kvSp = startSpinner('Provisioning SHIELD_KV namespace...');
     const kv = run('npx', ['wrangler', 'kv', 'namespace', 'create', 'SHIELD_KV'], stage, true);
     let kvId = (kv.stdout + kv.stderr).match(/[a-f0-9]{32}/)?.[0];
     if (!kvId) {
@@ -103,26 +109,33 @@ async function deployCloudflare(domain?: string, authProvider?: string, nonInter
         kvId = arr.find((n) => /SHIELD_KV/i.test(n.title ?? ''))?.id;
       } catch {}
     }
-    if (kvId) { cfg.kv_namespaces = [{ binding: 'SHIELD_KV', id: kvId }]; console.log(`  Bound SHIELD_KV (${kvId})`); }
-    if (domain) { cfg.routes = [{ pattern: domain, custom_domain: true }]; console.log(`  Custom domain configured: ${domain}`); }
+    if (kvId) { cfg.kv_namespaces = [{ binding: 'SHIELD_KV', id: kvId }]; kvSp.succeed(`Bound SHIELD_KV (${kvId.slice(0, 12)}...)`); }
+    else kvSp.warn('SHIELD_KV not auto-bound (check wrangler.jsonc)');
+    if (domain) { cfg.routes = [{ pattern: domain, custom_domain: true }]; console.log(swissKv('Custom Domain', c.orangeBold(domain))); }
     writeFileSync(join(stage, 'wrangler.jsonc'), JSON.stringify(cfg, null, 2) + '\n');
 
-    console.log('-> Deploying to Cloudflare Edge...');
+    const depSp = startSpinner('Installing runtime deps & deploying to Cloudflare Edge...');
     run('npm', ['install', '--omit=dev', '--no-audit', '--no-fund'], stage, true);
     const dep = run('npx', ['wrangler', 'deploy'], stage, true);
-    if (dep.stdout) process.stdout.write(dep.stdout);
-    if (dep.stderr) process.stderr.write(dep.stderr);
-    if (dep.status !== 0) process.exit(dep.status ?? 1);
-
+    if (dep.status !== 0) {
+      depSp.fail('Cloudflare Worker deployment failed');
+      if (dep.stdout) process.stdout.write(dep.stdout);
+      if (dep.stderr) process.stderr.write(dep.stderr);
+      process.exit(dep.status ?? 1);
+    }
     const workersDevMatch = (dep.stdout + dep.stderr).match(/https:\/\/([a-z0-9.-]+\.workers\.dev)/i);
     const liveHost = domain ?? workersDevMatch?.[1];
+    depSp.succeed(`Deployed to Cloudflare Edge${liveHost ? ` (${liveHost})` : ''}`);
 
+    const secCheckSp = startSpinner('Inspecting existing Worker secrets...');
     const existing = detectConfiguredAuthProviders(listCloudflareSecretNames(stage));
     const shouldPromptAuth = Boolean(authProvider) || !existing.hasAnyAuth;
+    if (!shouldPromptAuth) secCheckSp.succeed(`${existing.summary} (skipping auth wizard)`);
+    else secCheckSp.succeed('Ready for Control Plane authentication setup');
+
     const auth = shouldPromptAuth
       ? await runAuthWizard({ domain: liveHost, provider: authProvider, nonInteractive })
-      : { provider: 'oidc' as const, secrets: {}, summary: `${existing.summary} (skipped wizard; run "npx masb-cli auth --cf ${liveHost ?? 'masb.yourdomain.ai'}" to change)` };
-    if (!shouldPromptAuth) console.log(`-> ${existing.summary}: skipping auth wizard and preserving existing keys.`);
+      : { provider: 'oidc' as const, secrets: {}, summary: `${existing.summary} (run "npx masb-cli auth --cf ${liveHost ?? 'masb.yourdomain.ai'}" to change)` };
 
     const newSecrets: Record<string, string> = { ...auth.secrets };
     let generatedAdmin: string | undefined;
@@ -141,40 +154,61 @@ async function deployCloudflare(domain?: string, authProvider?: string, nonInter
     }
     const keysToUpload = Object.keys(newSecrets);
     if (keysToUpload.length > 0) {
-      console.log(`-> Uploading ${keysToUpload.length} encrypted Worker secret(s)...`);
+      const upSp = startSpinner(`Uploading ${keysToUpload.length} encrypted Worker secret(s)...`);
       for (const [k, v] of Object.entries(newSecrets)) {
         run('npx', ['wrangler', 'secret', 'put', k], stage, true, v);
       }
+      upSp.succeed(`Uploaded ${keysToUpload.length} encrypted Worker secret(s)`);
     }
     if (liveHost && generatedProxy) await smokeTest(`https://${liveHost}`, generatedProxy);
     else if (liveHost) {
+      const hSp = startSpinner(`Verifying live edge health https://${liveHost}/api/health...`);
       try {
         const health = await fetch(`https://${liveHost}/api/health`, { signal: AbortSignal.timeout(6000) });
-        console.log(health.status === 200 ? '  OK: Health 200 · Existing secrets preserved' : `  Edge warming up (health=${health.status})`);
-      } catch {}
+        if (health.status === 200) hSp.succeed('Health 200 · Existing secrets preserved');
+        else hSp.warn(`Edge warming up (health=${health.status})`);
+      } catch { hSp.warn('Custom domain DNS/TLS still propagating; open /admin in ~15s'); }
     }
-    console.log(`\n  MASB IS LIVE\n  ${liveHost ? `Admin Panel:   https://${liveHost}/admin\n  ` : ''}Auth Method:   ${auth.summary}\n  ADMIN_TOKEN:   ${generatedAdmin ?? '(preserved existing secret)'}\n  PROXY_API_KEY: ${generatedProxy ?? (process.env.PROXY_API_KEY ? '(from PROXY_API_KEY env)' : '(preserved existing secret)')}\n`);
+    console.log(swissRule('MASB IS LIVE'));
+    if (liveHost) console.log(swissKv('Admin Panel', c.mintBold(`https://${liveHost}/admin`)));
+    console.log(swissKv('Auth Method', c.bone(auth.summary)));
+    console.log(swissKv('ADMIN_TOKEN', generatedAdmin ? c.orangeBold(generatedAdmin) : c.muted('(preserved existing secret)')));
+    console.log(swissKv('PROXY_API_KEY', generatedProxy ? c.orangeBold(generatedProxy) : c.muted(process.env.PROXY_API_KEY ? '(from PROXY_API_KEY env)' : '(preserved existing secret)')));
+    console.log('');
   } finally { rmSync(stage, { recursive: true, force: true }); }
 }
 
 async function deployVercel(temporary: boolean, authProvider?: string, nonInteractive = false) {
-  console.log('\n  MASB: Zero-Clone Vercel Edge Deploy\n  -----------------------------------');
+  console.log(swissBanner('VERCEL EDGE DEPLOY', temporary ? 'TEMPORARY' : 'PRODUCTION'));
   const stage = stagePackageDir();
   try {
-    if (!temporary && run('npx', ['vercel', 'whoami'], stage, true).status !== 0) { console.log('-> Opening Vercel login...'); run('npx', ['vercel', 'login'], stage); }
+    if (!temporary) {
+      const whoSp = startSpinner('Checking Vercel CLI session...');
+      if (run('npx', ['vercel', 'whoami'], stage, true).status !== 0) {
+        whoSp.warn('Not logged in; opening Vercel login...');
+        run('npx', ['vercel', 'login'], stage);
+      } else {
+        whoSp.succeed('Vercel CLI session active');
+      }
+    }
+    const depSp = startSpinner('Deploying MASB to Vercel Edge...');
     const dep = run('npx', temporary ? ['vercel', 'deploy', '--temporary', '--yes'] : ['vercel', '--prod', '--yes'], stage, true);
-    if (dep.stdout) process.stdout.write(dep.stdout);
-    if (dep.stderr) process.stderr.write(dep.stderr);
-    if (dep.status !== 0) process.exit(dep.status ?? 1);
-
+    if (dep.status !== 0) {
+      depSp.fail('Vercel deployment failed');
+      if (dep.stdout) process.stdout.write(dep.stdout);
+      if (dep.stderr) process.stderr.write(dep.stderr);
+      process.exit(dep.status ?? 1);
+    }
     const vercelMatch = (dep.stdout + dep.stderr).match(/https:\/\/([a-z0-9.-]+\.vercel\.app)/i);
     const liveHost = vercelMatch?.[1];
+    depSp.succeed(`Deployed to Vercel Edge${liveHost ? ` (${liveHost})` : ''}`);
+
     const existing = temporary ? detectConfiguredAuthProviders([]) : detectConfiguredAuthProviders(listVercelEnvNames(stage));
     const shouldPromptAuth = Boolean(authProvider) || !existing.hasAnyAuth;
     const auth = shouldPromptAuth
       ? await runAuthWizard({ domain: liveHost, provider: authProvider, nonInteractive })
-      : { provider: 'oidc' as const, secrets: {}, summary: `${existing.summary} (skipped wizard; run "npx masb-cli auth --vercel" to change)` };
-    if (!shouldPromptAuth) console.log(`-> ${existing.summary}: skipping auth wizard and preserving existing keys.`);
+      : { provider: 'oidc' as const, secrets: {}, summary: `${existing.summary} (run "npx masb-cli auth --vercel" to change)` };
+    if (!shouldPromptAuth) console.log(`  ${swissBadge('ok', 'AUTH')} ${c.bone(existing.summary)} ${c.muted('(skipped wizard)')}`);
 
     const newSecrets: Record<string, string> = { ...auth.secrets };
     let generatedAdmin: string | undefined;
@@ -192,36 +226,50 @@ async function deployVercel(temporary: boolean, authProvider?: string, nonIntera
     }
     const keysToUpload = Object.keys(newSecrets);
     if (!temporary && keysToUpload.length > 0) {
-      console.log(`-> Uploading ${keysToUpload.length} encrypted Vercel Production secret(s) via stdin...`);
+      const upSp = startSpinner(`Uploading ${keysToUpload.length} encrypted Vercel Production secret(s)...`);
       for (const [k, v] of Object.entries(newSecrets)) {
         run('npx', ['vercel', 'env', 'add', k, 'production', '--force'], stage, true, v);
       }
       run('npx', ['vercel', '--prod', '--yes'], stage, true);
+      upSp.succeed(`Uploaded ${keysToUpload.length} secret(s) & promoted production`);
     }
-    console.log(`\n  MASB IS LIVE ON VERCEL EDGE\n  ${liveHost ? `Admin Panel:   https://${liveHost}/admin\n  ` : ''}Auth Method:   ${auth.summary}\n  ADMIN_TOKEN:   ${generatedAdmin ?? '(preserved existing secret)'}\n  PROXY_API_KEY: ${generatedProxy ?? '(preserved existing secret)'}\n`);
+    console.log(swissRule('MASB IS LIVE ON VERCEL EDGE'));
+    if (liveHost) console.log(swissKv('Admin Panel', c.mintBold(`https://${liveHost}/admin`)));
+    console.log(swissKv('Auth Method', c.bone(auth.summary)));
+    console.log(swissKv('ADMIN_TOKEN', generatedAdmin ? c.orangeBold(generatedAdmin) : c.muted('(preserved existing secret)')));
+    console.log(swissKv('PROXY_API_KEY', generatedProxy ? c.orangeBold(generatedProxy) : c.muted('(preserved existing secret)')));
+    console.log('');
   } finally { rmSync(stage, { recursive: true, force: true }); }
 }
 
 async function configureAuth(opts: { target: 'cf' | 'vercel' | 'print'; domain?: string; provider?: string; nonInteractive?: boolean; dryRun?: boolean }) {
   const auth = await runAuthWizard({ domain: opts.domain, provider: opts.provider, nonInteractive: opts.nonInteractive, dryRun: opts.dryRun });
-  if (opts.dryRun) { console.log(`  ${auth.summary} (target: ${opts.target})`); return; }
+  if (opts.dryRun) {
+    console.log(swissBanner('CONTROL PLANE AUTH', 'DRY-RUN'));
+    console.log(swissKv('Preview', `${swissBadge('info', 'DRY-RUN')} ${c.bone(auth.summary)} ${c.muted(`(target: ${opts.target})`)}\n`));
+    return;
+  }
   const entries = Object.entries(auth.secrets);
-  if (!entries.length) { console.log(`  ${auth.summary}`); return; }
+  if (!entries.length) { console.log(`  ${swissBadge('ok', 'AUTH')} ${c.bone(auth.summary)}\n`); return; }
   if (opts.target === 'cf') {
     const stage = stagePackageDir();
     try {
       if (run('npx', ['wrangler', 'whoami'], stage, true).status !== 0) run('npx', ['wrangler', 'login'], stage);
-      console.log(`-> Uploading ${entries.length} auth secret(s) to Cloudflare Worker "masb"...`);
+      const sp = startSpinner(`Uploading ${entries.length} auth secret(s) to Cloudflare Worker "masb"...`);
       for (const [k, v] of entries) run('npx', ['wrangler', 'secret', 'put', k], stage, true, v);
-      console.log(`  OK: ${auth.summary}. Open ${opts.domain ? `https://${opts.domain}/admin` : 'your MASB /admin URL'} to sign in.\n`);
+      sp.succeed(`Uploaded ${entries.length} auth secret(s)`);
+      console.log(swissRule('AUTH CONFIGURED'));
+      console.log(swissKv('Provider', c.boneBold(auth.summary)));
+      console.log(swissKv('Sign In', c.mintBold(opts.domain ? `https://${opts.domain}/admin` : 'Open your MASB /admin URL')));
+      console.log('');
     } finally { rmSync(stage, { recursive: true, force: true }); }
   } else if (opts.target === 'vercel') {
-    console.log('-> Add these secrets to your Vercel project (Production):');
-    for (const [k, v] of entries) console.log(`  printf %s '${v.replace(/'/g, "'\\''")}' | npx vercel env add ${k} production`);
+    console.log(swissRule('ADD TO VERCEL PRODUCTION'));
+    for (const [k, v] of entries) console.log(`  ${c.muted('printf %s')} '${v.replace(/'/g, "'\\''")}' | ${c.boneBold(`npx vercel env add ${k} production`)}`);
     console.log('');
   } else {
-    console.log('# MASB Auth Environment Variables (Docker / Node / Self-Hosted):');
-    for (const [k, v] of entries) console.log(`export ${k}='${v.replace(/'/g, "'\\''")}'`);
+    console.log(swissRule('SELF-HOSTED / DOCKER ENV'));
+    for (const [k, v] of entries) console.log(`  ${c.orange('export')} ${c.boneBold(k)}='${v.replace(/'/g, "'\\''")}'`);
     console.log('');
   }
 }
@@ -309,13 +357,25 @@ async function main() {
   }
 
   if (cmd === 'sync') {
-    const url = opt('--url'), token = opt('--token'), items = discoverAndRankLocalMcps([]);
+    const isJson = args.includes('--json');
+    const url = opt('--url'), token = opt('--token');
+    const sp = isJson ? null : startSpinner('Discovering & risk-ranking local MCP servers...');
+    const items = discoverAndRankLocalMcps([]);
     const synced = url && token && items.length ? await syncToFirewall(url, token, items) : 0;
-    if (args.includes('--json')) console.log(JSON.stringify({ discovered: items.length, synced, items }, null, 2));
+    sp?.succeed(`Discovered ${items.length} local MCP server(s)${synced ? ` · synced ${synced}` : ''}`);
+    if (isJson) console.log(JSON.stringify({ discovered: items.length, synced, items }, null, 2));
     else {
-      console.log(`\n  MASB: Discovered ${items.length} local MCP server(s)${synced ? ` · Synced ${synced} to ${url}` : ''}\n`);
-      items.forEach((it) => console.log(`  [${it.risk.riskLevel.toUpperCase()} ${it.risk.riskScore}/100] ${it.serverName} (${it.packageName ?? it.url ?? 'local'})`));
-      console.log('');
+      console.log(swissBanner('LOCAL MCP DISCOVERY & RISK RANKING', `${items.length} FOUND`));
+      if (!items.length) console.log(`\n  ${swissBadge('ok', 'NONE')} No local MCP configs discovered.\n`);
+      else {
+        console.log(swissRule('Risk-Ranked Fleet'));
+        for (const it of items) {
+          const lvl = it.risk.riskLevel === 'critical' || it.risk.riskLevel === 'high' ? 'block' : it.risk.riskLevel === 'medium' ? 'warn' : 'ok';
+          console.log(`  ${swissBadge(lvl, `${it.risk.riskLevel} ${it.risk.riskScore}`)} ${swissProgressBar(it.risk.riskScore / 100, 10)}  ${c.boneBold(it.serverName)} ${c.muted(`(${it.packageName ?? it.url ?? 'local'})`)}`);
+        }
+        if (synced) console.log(`\n  ${swissBadge('ok', 'SYNCED')} Pushed ${synced} server(s) to ${c.bone(url!)}`);
+        console.log('');
+      }
     }
     return;
   }
@@ -327,11 +387,19 @@ async function main() {
     const dryRun = args.includes('--dry-run');
     if (!url) { console.error('Usage: masb wrap [mcp.json] --proxy https://masb.yourdomain.ai [--key <PROXY_API_KEY>] [--dry-run]'); process.exit(1); }
     const targets = explicitFile ? [explicitFile] : DEFAULT_MCP_CONFIG_PATHS(homedir(), process.cwd()).filter((p) => existsSync(p));
-    if (!targets.length) { console.log('  No local mcp.json found. Pass an explicit file path: masb wrap ./mcp.json --proxy ' + url); return; }
-    for (const file of targets) {
-      const res = wrapMcpConfigFile(file, url, key, dryRun);
-      console.log(`  Wrapped ${res.wrappedCount} MCP server(s) in ${res.filePath}${res.backupPath ? ` (backup: ${res.backupPath})` : ' (dry-run)'}`);
+    console.log(swissBanner('MCP CONFIG WRAPPER', dryRun ? 'DRY-RUN' : 'PROTECT'));
+    if (!targets.length) {
+      console.log(`\n  ${swissBadge('warn', 'EMPTY')} No local mcp.json found. Pass an explicit file path:\n  ${c.boneBold('masb wrap ./mcp.json --proxy ' + url)}\n`);
+      return;
     }
+    const sp = startSpinner(`Wrapping ${targets.length} config file(s) -> ${url}...`);
+    const results = targets.map((file) => wrapMcpConfigFile(file, url, key, dryRun));
+    sp.succeed(`Processed ${results.length} config file(s)`);
+    console.log(swissRule('Wrapped Configs'));
+    for (const res of results) {
+      console.log(`  ${swissBadge(dryRun ? 'info' : 'ok', dryRun ? 'DRY-RUN' : 'WRAPPED')} ${c.boneBold(String(res.wrappedCount))} MCP(s) in ${c.bone(res.filePath)}${res.backupPath ? c.muted(` (backup: ${res.backupPath})`) : ''}`);
+    }
+    console.log('');
     return;
   }
 
@@ -356,12 +424,20 @@ async function main() {
     const nonInteractive = args.includes('--non-interactive') || args.includes('--yes');
     if (target === 'cloudflare' || target === 'cf' || target === '--cf') {
       const domain = opt('--domain') ?? (args[2] && !args[2].startsWith('-') ? args[2] : undefined);
-      if (args.includes('--dry-run')) { console.log(`  [dry-run] Would deploy MASB to Cloudflare Workers${domain ? ` (custom domain: ${domain})` : ''}${authProvider ? ` (auth: ${authProvider})` : ''}`); return; }
+      if (args.includes('--dry-run')) {
+        console.log(swissBanner('CLOUDFLARE WORKERS DEPLOY', 'DRY-RUN'));
+        console.log(`  ${swissBadge('info', 'DRY-RUN')} Would deploy MASB to Cloudflare Workers${domain ? ` (${c.orange(domain)})` : ''}${authProvider ? ` [auth: ${authProvider}]` : ''}\n`);
+        return;
+      }
       await deployCloudflare(domain, authProvider, nonInteractive);
       return;
     }
     if (target === 'vercel' || target === '--vercel') {
-      if (args.includes('--dry-run')) { console.log(`  [dry-run] Would deploy MASB to Vercel Edge${args.includes('--temporary') ? ' (temporary)' : ' (prod)'}${authProvider ? ` (auth: ${authProvider})` : ''}`); return; }
+      if (args.includes('--dry-run')) {
+        console.log(swissBanner('VERCEL EDGE DEPLOY', 'DRY-RUN'));
+        console.log(`  ${swissBadge('info', 'DRY-RUN')} Would deploy MASB to Vercel Edge${args.includes('--temporary') ? ' (temporary)' : ' (prod)'}${authProvider ? ` [auth: ${authProvider}]` : ''}\n`);
+        return;
+      }
       await deployVercel(args.includes('--temporary'), authProvider, nonInteractive);
       return;
     }

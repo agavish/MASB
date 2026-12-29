@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
+import { c, swissBanner, swissRule } from './ui.ts';
 
 export type AuthProvider = 'github' | 'google' | 'cloudflare' | 'okta' | 'microsoft' | 'oidc' | 'token';
 
@@ -152,18 +153,16 @@ export async function runAuthWizard(opts: AuthWizardOptions = {}): Promise<AuthW
 
   let provider = pre;
   if (!provider) {
+    console.log(swissBanner('CONTROL PLANE AUTHENTICATION', 'SSO + RBAC'));
+    console.log(swissRule('Select Sign-In Method for /admin'));
     console.log(`
-  Admin Control Plane Authentication Setup
-  ----------------------------------------
-  How do you want to sign in to MASB (/admin)?
-
-    [1] Quick Start: Bootstrap Admin Key  (instant, add SSO anytime via "masb auth")
-    [2] GitHub OAuth                      (developer SSO, ~60s)
-    [3] Google OAuth                      (Google Workspace / Gmail)
-    [4] Cloudflare Access                 (Zero Trust JWT, zero OAuth app needed)
-    [5] Okta OIDC                         (Enterprise SSO + SCIM 2.0)
-    [6] Microsoft Entra ID                (Enterprise SSO + SCIM 2.0)
-    [7] Generic OIDC                      (Auth0, OneLogin, Vercel, Keycloak)
+    ${c.orangeBold('[01]')} ${c.boneBold('Bootstrap Admin Key')}     ${c.muted('(instant; add SSO anytime via "masb auth")')}
+    ${c.orangeBold('[02]')} ${c.boneBold('GitHub OAuth')}            ${c.muted('(developer SSO, ~60s)')}
+    ${c.orangeBold('[03]')} ${c.boneBold('Google OAuth')}            ${c.muted('(Google Workspace / Gmail)')}
+    ${c.orangeBold('[04]')} ${c.boneBold('Cloudflare Access')}       ${c.muted('(Zero Trust JWT, zero OAuth app needed)')}
+    ${c.orangeBold('[05]')} ${c.boneBold('Okta OIDC')}               ${c.muted('(Enterprise SSO + SCIM 2.0)')}
+    ${c.orangeBold('[06]')} ${c.boneBold('Microsoft Entra ID')}      ${c.muted('(Enterprise SSO + SCIM 2.0)')}
+    ${c.orangeBold('[07]')} ${c.boneBold('Generic OIDC')}            ${c.muted('(Auth0, OneLogin, Vercel, Keycloak)')}
 `);
     const choice = await ask('Choose authentication method (1-7)', '1');
     provider = normalizeProvider(choice) ?? 'token';

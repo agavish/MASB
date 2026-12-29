@@ -1518,11 +1518,11 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     ]) {
       const d = run(args);
       assert.equal(d.status, 0, `deploy failed for ${args.join(' ')}: ${d.stderr}`);
-      assert.match(d.stdout, /\[dry-run\] Would deploy MASB to/);
+      assert.match(d.stdout, /\[dry-run\] Would deploy MASB to/i);
     }
     const authDry = run(['auth', '--cf', '--provider', 'github', '--domain', 'masb.yourdomain.ai', '--dry-run']);
     assert.equal(authDry.status, 0, authDry.stderr);
-    assert.match(authDry.stdout, /\[dry-run\] Auth provider: github/);
+    assert.match(authDry.stdout, /\[dry-run\] Auth provider: github/i);
 
     // 7. stdio passthrough
     const stdio = run(['stdio', '--', process.execPath, '-e', 'process.exit(0)']);
