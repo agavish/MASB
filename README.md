@@ -42,6 +42,7 @@ MASB sits in front of your MCP servers and LLM APIs as an edge airlock that you 
 
 * **Sub-millisecond enforcement (`~0.02ms`):** 10 live threat-intel feeds compile out-of-band into a ~58 KB signed rulepack loaded into O(1) edge RAM. Zero external API calls run on live agent traffic.
 * **Self-improving defense (SecRSI):** Nightly adversarial mutation testing (`npx masb-cli secrsi`) hunts Unicode, Base64, SSRF, SQL, and tool-alias bypasses under a strict `0.0%` false-positive gate.
+* **Anti-Swarm Defense Pack (ARTEX-ready):** Stops autonomous agent swarms with OOB exfil sink blocking (`webhook.site`, `oast.fun`, `interact.sh`, `pipedream.net`), silent bulk-read & error-burst `429` (`Retry-After: 900`) backoff, terse "boring" external 403s, and decoy honeypot tools.
 * **OWASP 10/10 + MCP Security Taxonomy:** Every block, audit log, and SIEM webhook is tagged with `MCP01-MCP10`, root-cause weakness tags (`TOKEN-LEAK`, `SSRF`, `INJ-CMD`, `X-TENANT`, `SHADOW-MCP`), and CWE IDs.
 * **Zero-bypass MASB-Only Mode & Enterprise SSO:** Lock traffic to registered `/mcp/<id>` endpoints with MASB Credential Custody, Okta/Entra/GitHub/Google/CF Access SSO, SCIM 2.0 instant revocation, and hash-chained SIEM streaming.
 
@@ -248,8 +249,9 @@ The `/admin` Control Plane is server-gated with `HttpOnly; Secure; SameSite=Stri
 ## Verification and Documentation
 
 ```bash
-npm run verify                                     # Typecheck + CLI + Rulepack + 27 tests + 40 OWASP evals + 200 attacks
+npm run verify                                     # Typecheck + CLI + Rulepack + 27 tests + 40 OWASP + 200 attacks + 12 Anti-Swarm evals
 npm run secrsi -- --fail-on-bypass                 # Run SecRSI adversarial mutation fuzzer (100/100, 0% FPR)
+npm run eval:swarm                                 # Run 12-case ARTEX / Agent-Swarm defense eval suite
 npm run intel:compile -- --live                    # Pull all 10 live threat-intel feeds with anomaly & freshness watchdog
 ```
 
