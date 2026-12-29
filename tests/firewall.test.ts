@@ -1785,5 +1785,15 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     assert.equal(configured.hasAdminToken, true);
     assert.equal(configured.hasProxyKey, true);
     assert.deepEqual(configured.ssoProviders, ['GitHub OAuth']);
+
+    // 6. Operator diagnostic CLI: explainWhy matches CVE/malware/taxonomy rules cleanly
+    const { explainWhy } = await import('../cli/inspect.ts');
+    const whyZotero = explainWhy('zotero-mcp-server');
+    assert.ok(whyZotero.matches.length >= 1);
+    assert.equal(whyZotero.matches[0]?.taxonomy.owaspMcpId, 'MCP04');
+    const whyDlp = explainWhy('DLP-001');
+    assert.ok(whyDlp.matches.length >= 1);
+    assert.equal(whyDlp.matches[0]?.taxonomy.owaspMcpId, 'MCP01');
+    assert.equal(whyDlp.matches[0]?.taxonomy.weaknessTag, 'TOKEN-LEAK');
   });
 });

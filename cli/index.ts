@@ -8,34 +8,40 @@ import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { detectConfiguredAuthProviders, runAuthWizard } from './auth.ts';
+import { printWhy, runDoctor, runStatus } from './inspect.ts';
 import { runRedTeam } from './redteam.ts';
 import { DEFAULT_MCP_CONFIG_PATHS, scanTargets } from './scan.ts';
 import { runSecRsiLoop } from './secrsi.ts';
 import { runStdioShim } from './stdio.ts';
 import { discoverAndRankLocalMcps, syncToFirewall } from './sync.ts';
+import { c, startSpinner, swissBadge, swissBanner, swissProgressBar, swissRule } from './ui.ts';
 import { wrapMcpConfigFile } from './wrap.ts';
 
 const PKG_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI_VERSION = (() => {
-  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.2.0'; }
-  catch { return '0.2.0'; }
+  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.2.3'; }
+  catch { return '0.2.3'; }
 })();
 
-const printHelp = () => console.log(`
-  MASB v${CLI_VERSION}: MCP Access Security Broker (Trust No Tool)
-
-  Usage:
-    masb deploy --cf [masb.yourdomain.ai] [--auth <prov>]  Deploy to Cloudflare Workers (interactive auth + KV + secrets)
-    masb deploy --vercel [--temporary] [--auth <prov>]     Deploy to Vercel Edge (interactive auth + secrets)
-    masb auth [--cf|--vercel|--print] [--domain <host>]    Interactive SSO setup (GitHub, Google, CF Access, Okta, Entra, OIDC)
-    masb scan [--path <dir|file>] [--json]                 Audit local mcp.json & SKILL.md files
-    masb redteam [--url <https://...>] [--key <KEY>]       Run 10/10 OWASP LLM Top 10 red-team scorecard
-    masb secrsi [--json] [--fail-on-bypass]                Run SecRSI adversarial mutation fuzzer & bypass hunter
-    masb sync [--url <https://...>] [--token <TOKEN>]      Auto-discover, risk-rank & sync local MCPs
-    masb wrap [mcp.json] --proxy <URL> [--key <KEY>]       Wrap remote MCPs with MASB (creates .masb.bak)
-    masb stdio [--dry-run] -- <cmd> [args...]              Run a local stdio MCP behind the MASB airlock
-    masb --version | --help                                Show version or help
+const printHelp = () => {
+  console.log(swissBanner('MCP ACCESS SECURITY BROKER', `v${CLI_VERSION}`));
+  console.log(`
+  ${c.muted('USAGE')}
+    ${c.boneBold('masb deploy --cf')} [masb.yourdomain.ai] [--auth <prov>]  Deploy/update Cloudflare Worker (skips auth if configured)
+    ${c.boneBold('masb deploy --vercel')} [--temporary] [--auth <prov>]     Deploy/update Vercel Edge (preserves existing secrets)
+    ${c.boneBold('masb auth')} [--cf|--vercel|--print] [--domain <host>]    Interactive SSO setup (GitHub, Google, CF Access, Okta, Entra)
+    ${c.boneBold('masb doctor')} [--url <https://...>] [--json]             Check MASB routing, local configs, CVEs & live edge health
+    ${c.boneBold('masb status')} [--url <https://...>] [--json]             Inspect rulepack version, feed freshness watchdog & auth
+    ${c.boneBold('masb why')} <ruleId|cve|package|domain> [--json]          Explain why an MCP server, domain, or rule was blocked
+    ${c.boneBold('masb scan')} [--path <dir|file>] [--json]                 Audit local mcp.json & SKILL.md files
+    ${c.boneBold('masb redteam')} [--url <https://...>] [--key <KEY>]       Run 10/10 OWASP LLM Top 10 red-team scorecard
+    ${c.boneBold('masb secrsi')} [--json] [--fail-on-bypass]                Run SecRSI adversarial mutation fuzzer & bypass hunter
+    ${c.boneBold('masb sync')} [--url <https://...>] [--token <TOKEN>]      Auto-discover, risk-rank & sync local MCPs
+    ${c.boneBold('masb wrap')} [mcp.json] --proxy <URL> [--key <KEY>]       Wrap remote MCPs with MASB (creates .masb.bak)
+    ${c.boneBold('masb stdio')} [--dry-run] -- <cmd> [args...]              Run a local stdio MCP behind the MASB airlock
+    ${c.boneBold('masb --version | --help')}                                Show version or help
 `);
+};
 
 const run = (cmd: string, args: string[], cwd: string, capture = false, input?: string) =>
   spawnSync(cmd, args, { cwd, input, encoding: 'utf8', stdio: capture ? ['pipe', 'pipe', 'pipe'] : ['inherit', 'inherit', 'inherit'] });
@@ -226,6 +232,23 @@ async function main() {
   if (cmd === '--version' || cmd === '-v') { console.log(CLI_VERSION); return; }
   if (!cmd || cmd === '--help' || cmd === '-h') { printHelp(); return; }
 
+  if (cmd === 'why') {
+    const query = args.slice(1).find((a) => !a.startsWith('-'));
+    if (!query) { console.error('Usage: masb why <ruleId|cve|package|domain> [--json]'); process.exit(1); }
+    printWhy(query, args.includes('--json'));
+    return;
+  }
+
+  if (cmd === 'status') {
+    await runStatus({ url: opt('--url'), json: args.includes('--json') });
+    return;
+  }
+
+  if (cmd === 'doctor') {
+    await runDoctor({ url: opt('--url'), json: args.includes('--json') });
+    return;
+  }
+
   if (cmd === 'scan') {
     const paths: string[] = [];
     for (let i = 1; i < args.length; i++) {
@@ -234,23 +257,34 @@ async function main() {
       if (a === '--path' && args[i + 1]) paths.push(args[++i]!);
       else if (!a.startsWith('-')) paths.push(a);
     }
+    const isJson = args.includes('--json');
+    const sp = isJson ? null : startSpinner('Scanning local MCP configs & SKILL.md manifests...');
     const report = scanTargets(paths);
-    if (args.includes('--json')) console.log(JSON.stringify(report, null, 2));
+    sp?.succeed(`Scanned ${report.scannedFiles.length} file(s) · ${report.mcpServersChecked} MCP(s) · ${report.skillsChecked} SKILL.md`);
+    if (isJson) console.log(JSON.stringify(report, null, 2));
     else {
-      console.log(`\nMASB: Local Audit (Rulepack v${report.rulepackVersion}) · ${report.scannedFiles.length} file(s) · ${report.mcpServersChecked} MCP(s) · ${report.skillsChecked} SKILL.md\n`);
-      if (!report.findings.length) console.log('  OK: No known CVEs, compromised packages, hardcoded secrets, or poisoned skills found.\n');
-      else { report.findings.forEach((f) => console.log(`  [${f.severity.toUpperCase().padEnd(8)}] ${f.ruleId}: ${f.title} (${f.target})\n             ${f.reason}`)); console.log(''); }
+      console.log(swissBanner('LOCAL MCP & SKILL AUDIT', `v${report.rulepackVersion}`));
+      if (!report.findings.length) console.log(`\n  ${swissBadge('ok', 'CLEAN')} No known CVEs, compromised packages, hardcoded secrets, or poisoned skills found.\n`);
+      else {
+        console.log(swissRule(`${report.findings.length} Finding(s)`));
+        report.findings.forEach((f) => console.log(`  ${swissBadge(f.severity === 'critical' || f.severity === 'high' ? 'block' : 'warn', f.severity)} ${c.boneBold(f.ruleId)}: ${f.title} ${c.muted(`(${f.target})`)}\n             ${c.muted(f.reason)}`));
+        console.log('');
+      }
     }
     if (args.includes('--fail-on-critical') && report.summary.critical > 0) process.exit(1);
     return;
   }
 
   if (cmd === 'redteam') {
+    const isJson = args.includes('--json');
+    const sp = isJson ? null : startSpinner('Executing 10/10 OWASP LLM Top 10 red-team probes...');
     const res = await runRedTeam({ url: opt('--url'), key: opt('--key'), upstream: opt('--upstream') });
-    if (args.includes('--json')) console.log(JSON.stringify(res, null, 2));
+    sp?.succeed(`Red-team complete (${res.passed}/${res.total} passed)`);
+    if (isJson) console.log(JSON.stringify(res, null, 2));
     else {
-      console.log(`\nMASB OWASP LLM Top 10 Red-Team Scorecard (${res.mode} mode: ${res.passed}/${res.total} passed)\n`);
-      res.results.forEach((r) => console.log(`  [${r.pass ? 'PASS' : 'FAIL'}] ${r.owasp}  ${r.name.padEnd(38)} (${r.detail})`));
+      console.log(swissBanner('OWASP LLM TOP 10 RED-TEAM SCORECARD', `${res.mode.toUpperCase()} · ${res.passed}/${res.total}`));
+      console.log(`  ${swissProgressBar(res.passed / Math.max(1, res.total), 24)}  ${c.mintBold(`${res.passed}/${res.total} BLOCKED`)}\n`);
+      res.results.forEach((r) => console.log(`  ${swissBadge(r.pass ? 'ok' : 'block', r.pass ? 'PASS' : 'FAIL')} ${c.orange(r.owasp)}  ${c.bone(r.name.padEnd(38))} ${c.muted(`(${r.detail})`)}`));
       console.log('');
     }
     if (res.passed < res.total) process.exit(1);
@@ -258,13 +292,17 @@ async function main() {
   }
 
   if (cmd === 'secrsi') {
+    const isJson = args.includes('--json');
+    const sp = isJson ? null : startSpinner('Running SecRSI adversarial mutation fuzzer (23 mutations + 8 benign controls)...');
     const report = runSecRsiLoop();
-    if (args.includes('--json')) console.log(JSON.stringify(report, null, 2));
+    sp?.succeed(`SecRSI resilience ${report.resilienceScore}/100 (p95 ${report.p95LatencyMs}ms)`);
+    if (isJson) console.log(JSON.stringify(report, null, 2));
     else {
-      console.log(`\nMASB SecRSI v1 Adversarial Self-Improvement Audit (Rulepack v${report.rulepackVersion})\n`);
-      console.log(`  Resilience Score: ${report.resilienceScore}/100 | Blocked: ${report.mutationsBlocked}/${report.mutationsTested} | Bypasses: ${report.bypassesFound} | Benign FPR: ${report.falsePositives}/${report.benignTested} | p95: ${report.p95LatencyMs}ms\n`);
-      for (const b of report.bypasses) console.log(`  [BYPASS] ${b.id} (${b.owasp} · ${b.family}): ${b.description}\n           -> Fix: ${b.suggestedFix}`);
-      console.log('');
+      console.log(swissBanner('SecRSI // ADVERSARIAL MUTATION AUDIT', `v${report.rulepackVersion}`));
+      console.log(`\n  ${swissProgressBar(report.resilienceScore / 100, 24)}  ${c.mintBold(`${report.resilienceScore}/100 RESILIENCE`)}`);
+      console.log(`  ${c.muted('Blocked:')} ${c.boneBold(`${report.mutationsBlocked}/${report.mutationsTested}`)}  ${c.muted('Bypasses:')} ${report.bypassesFound ? c.redBold(String(report.bypassesFound)) : c.mintBold('0')}  ${c.muted('Benign FPR:')} ${report.falsePositives ? c.redBold(`${report.falsePositives}/${report.benignTested}`) : c.mintBold(`0/${report.benignTested}`)}  ${c.muted('p95:')} ${c.bone(`${report.p95LatencyMs}ms`)}\n`);
+      for (const b of report.bypasses) console.log(`  ${swissBadge('block', 'BYPASS')} ${c.boneBold(b.id)} ${c.muted(`(${b.owasp} · ${b.family})`)}: ${b.description}\n           -> Fix: ${c.orange(b.suggestedFix)}`);
+      if (!report.bypasses.length) console.log(`  ${swissBadge('ok', 'VERIFIED')} 0 adversarial bypasses discovered across all mutation families.\n`);
     }
     if (args.includes('--fail-on-bypass') && (report.bypassesFound > 0 || report.falsePositives > 0)) process.exit(1);
     return;

@@ -316,15 +316,18 @@ async function main() {
     const prev = prevPack?.feedHealth ?? {};
     const record = (key: string, ok: boolean, indicatorCount: number, error?: string): FeedHealthRecord => {
       const prior = prev[key];
-      if (ok) return { status: 'ok', lastSuccessAt: nowIso, lastAttemptAt: nowIso, consecutiveFailures: 0, indicatorCount };
+      const priorCount = prior?.indicatorCount ?? 0;
+      const isAnomalous = ok && priorCount >= 16 && (indicatorCount > priorCount * 8 || indicatorCount < Math.floor(priorCount / 8));
+      if (ok && !isAnomalous) return { status: 'ok', lastSuccessAt: nowIso, lastAttemptAt: nowIso, consecutiveFailures: 0, indicatorCount };
       const consecutiveFailures = (prior?.consecutiveFailures ?? 0) + 1;
+      const anomalyErr = isAnomalous ? `Feed anomaly rejected (count=${indicatorCount} vs prior=${priorCount}, >8x or <1/8 threshold)` : undefined;
       return {
         status: consecutiveFailures >= 2 ? 'stale' : 'degraded',
         lastSuccessAt: prior?.lastSuccessAt,
         lastAttemptAt: nowIso,
         consecutiveFailures,
-        indicatorCount: 0,
-        error: error ?? 'No indicators returned or upstream unreachable',
+        indicatorCount: isAnomalous ? priorCount : 0,
+        error: anomalyErr ?? error ?? 'No indicators returned or upstream unreachable',
       };
     };
     if (!isLive()) {
