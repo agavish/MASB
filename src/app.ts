@@ -281,6 +281,8 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
   const app = new Hono<{ Variables: { adminIdentity: VerifiedAdminIdentity } }>();
 
+  app.onError((_err, c) => c.json({ error: 'Internal edge airlock error.' }, 500));
+
   app.use('*', async (c, next) => {
     await next();
     if (!options.waitUntil) await auditQueue;

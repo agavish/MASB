@@ -57,6 +57,8 @@
     "eval:owasp": "node --experimental-strip-types evals/owasp-llm.eval.ts",
     "eval:200": "node --experimental-strip-types evals/owasp-200-attacks.eval.ts",
     "eval:swarm": "node --experimental-strip-types evals/anti-swarm.eval.ts",
+    "torture": "node --experimental-strip-types evals/torture.eval.ts",
+    "audit:links": "node --experimental-strip-types scripts/audit-links.ts",
     "secrsi": "node --experimental-strip-types cli/secrsi.ts",
     "typecheck": "tsc --noEmit",
     "verify": "npm run typecheck && npm run intel:compile && npm run build:cli && npm test && npm run eval:owasp && npm run eval:200 && npm run eval:swarm"

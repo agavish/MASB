@@ -107,14 +107,15 @@
     {
       "name": "zotero-mcp-server",
       "ecosystem": "pypi",
-      "versions": ["0.18.1"],
+      "versions": ["0.18.1", "0.18.2"],
       "severity": "critical",
       "campaignId": "CAMP-2026-ZOTERO-DROPPER",
-      "summary": "Compromised maintainer release delivering macOS/Windows infostealer on MCP server launch.",
+      "summary": "Compromised maintainer release (MAL-2026-21771) delivering macOS/Windows dropper on MCP server launch.",
       "firstSeen": "2026-12-10",
       "references": [
-        "https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1",
-        "https://osv.dev/list?q=zotero-mcp-server"
+        "https://osv.dev/vulnerability/MAL-2026-21771",
+        "https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1-a-hijacked-maintainer-account-turned-a-popular-mcp-server-into-a-macos-and-windows-dropper",
+        "https://www.stepsecurity.io/blog/zotero-mcp-server-pypi-compromised"
       ]
     },
     {
@@ -299,7 +300,10 @@
       "summary": "Account takeover of community MCP maintainers to push trojanized releases via legitimate GitHub release workflows.",
       "firstSeen": "2026-12-10",
       "lastSeen": "2026-12-26",
-      "references": ["https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1"]
+      "references": [
+        "https://osv.dev/vulnerability/MAL-2026-21771",
+        "https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1-a-hijacked-maintainer-account-turned-a-popular-mcp-server-into-a-macos-and-windows-dropper"
+      ]
     },
     {
       "id": "CAMP-2026-LEADERBOARDCOUP",
@@ -323,7 +327,10 @@
       "summary": "Lookalike remote MCP relays abusing broad OAuth scopes to pivot into developer cloud and CI/CD environments.",
       "firstSeen": "2026-11-12",
       "lastSeen": "2026-12-24",
-      "references": ["https://obot.ai/blog/strengthening-mcp-security-against-cascading-ai-breaches/"]
+      "references": [
+        "https://github.com/OWASP/MCP-Taxonomy",
+        "https://github.com/CircleCI-Public/mcp-server-circleci/security/advisories/GHSA-xv5j-cwgj-22r4"
+      ]
     },
     {
       "id": "CAMP-2025-POSTMARK-BCC",
