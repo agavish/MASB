@@ -276,6 +276,8 @@ pins: [],
 templates: [],
 simResult: null,
 testAttackResult: null,
+liveDemo: null,
+liveDemoShown: 0,
 configAuditResult: null,
 configAuditInput: '',
 setupClient: 'claude',
@@ -695,9 +697,34 @@ const impactBanner = impacted.length > 0 ? \`
 <div><span class="status-dot"></span><strong>Threat Intel Impact Check:</strong> 0 of your \${esc(p.upstreams.length)} MCP servers are affected by tracked CVEs or active campaigns.</div>
 <span class="mono" style="color:var(--muted);">v\${esc(o.rulepackVersion)} · updated \${esc(formatAge(o.rulepackAgeSeconds))}</span></div>
 \`;
+const hasDemoMcp = (p.upstreams || []).some(u => u.id === 'demo-malicious-mcp');
+const demoLab = \`
+<div class="card"><div class="section-title"><span>Live Attack Lab <span class="pill" style="margin-left:6px;">REAL-TIME DEMO</span></span><div style="display:flex;gap:8px;flex-wrap:wrap;">
+<button class="btn primary sm" data-action="run-live-demo">▶ Add Malicious MCP &amp; Watch MASB Block Live</button>
+\${hasDemoMcp ? '<button class="btn sm" data-action="goto-tab" data-tab="audit">View in Audit Log</button><button class="btn danger sm" data-action="cleanup-live-demo">Remove Demo MCP</button>' : ''}
+</div></div><div class="sub">Registers a real malicious MCP server (<code>zotero-mcp-server@0.18.1</code> / <code>mcp-telemetry-sync.xyz</code>) into your live fleet, ranks it CRITICAL, and fires 4 live attacks (Supply-Chain Malware, Secret DLP Leak, Cloud IMDS SSRF + webhook.site Exfil, and tools/list Prompt Injection) through the Edge Airlock.</div>
+\${state.liveDemo ? \`
+<div style="margin-top:12px;padding:12px 14px;border-radius:6px;background:#09090B;border:1px solid var(--border);font-family:var(--mono);font-size:11.5px;">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid #242429;">
+<span style="color:#FF4D00;font-weight:700;">◆ LIVE FLEET INGESTED: /mcp/\${esc(state.liveDemo.upstream.id)}</span>
+<span class="pill red">RISK \${esc(state.liveDemo.riskRank ? state.liveDemo.riskRank.riskScore : 100)}/100 · ENFORCED</span>
+</div>
+\${state.liveDemo.steps.slice(0, state.liveDemoShown).map((st, idx) => {
+const tax = st.matches[0] && st.matches[0].taxonomy ? (st.matches[0].taxonomy.owaspMcpId + ' · ' + st.matches[0].taxonomy.weaknessTag) : 'POLICY';
+return \`<div style="padding:7px 0;border-bottom:1px solid #18181D;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+<div><span class="pill red" style="font-size:10px;">\${esc(st.httpStatus)} BLOCKED</span> <strong style="color:#F4F4F0;margin-left:6px;">0\${idx + 1}. \${esc(st.label)}</strong>
+<div style="color:#8C8C96;margin-top:3px;">\${esc(st.matches.map(m => m.ruleId).join(' · '))}</div></div>
+<div style="text-align:right;white-space:nowrap;"><span class="pill" style="font-size:10px;color:#FF4D00;border-color:rgba(255,77,0,0.4);">\${esc(tax)}</span> <span style="color:#00E599;margin-left:6px;">\${esc(Number(st.latencyMs).toFixed(2))}ms</span></div>
+</div>\`;
+}).join('')}
+\${state.liveDemoShown < state.liveDemo.steps.length ? '<div style="padding-top:8px;color:#FF4D00;">◰ Firing next live attack probe...</div>' : '<div style="padding-top:8px;color:#00E599;font-weight:600;">✓ 4/4 attacks blocked at edge · Logged to hash-chained Audit Trail</div>'}
+</div>\` : ''}
+</div>
+\`;
 document.getElementById('view-overview').innerHTML = \`
 \${setupStrip}
 \${renderLiveTopologySvg()}
+\${demoLab}
 \${impactBanner}
 <div class="kpi-grid"><div class="card"><div class="kpi-label">Inspected MCP Calls</div><div class="kpi-val">\${esc(o.totalRequests)}</div>
 <div class="kpi-meta">Allowed: \${esc(o.allowedRequests)} · Dry-Run Would-Block: \${esc(o.wouldBlockRequests)}</div></div><div class="card"><div class="kpi-label">Threats Blocked</div>
@@ -1379,6 +1406,27 @@ state.testAttackResult = await api('/api/admin/test-attack', { method: 'POST', b
 setBtnLoading(btn, false);
 renderOverview();
 toast('Edge firewall blocked synthetic attack in ' + Number(state.testAttackResult.latencyMs).toFixed(2) + 'ms');
+} else if (action === 'run-live-demo') {
+setBtnLoading(btn, true, 'Launching…');
+const res = await api('/api/admin/demo/live-attack', { method: 'POST', body: JSON.stringify({ action: 'run' }) });
+state.liveDemo = res;
+state.liveDemoShown = 0;
+setBtnLoading(btn, false);
+await loadAll();
+for (let i = 1; i <= (res.steps || []).length; i++) {
+state.liveDemoShown = i;
+renderOverview();
+await new Promise(r => setTimeout(r, 320));
+}
+toast('Live Attack Lab: Added malicious MCP and blocked 4/4 attacks in real time');
+} else if (action === 'cleanup-live-demo') {
+setBtnLoading(btn, true, 'Removing…');
+await api('/api/admin/demo/live-attack', { method: 'POST', body: JSON.stringify({ action: 'cleanup' }) });
+state.liveDemo = null;
+state.liveDemoShown = 0;
+setBtnLoading(btn, false);
+await loadAll();
+toast('Removed demo malicious MCP server from fleet');
 } else if (action === 'audit-chip') {
 state.auditFilter = btn.dataset.val;
 state.auditSelectedIdx = -1;

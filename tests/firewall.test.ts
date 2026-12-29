@@ -1795,5 +1795,27 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     assert.ok(whyDlp.matches.length >= 1);
     assert.equal(whyDlp.matches[0]?.taxonomy.owaspMcpId, 'MCP01');
     assert.equal(whyDlp.matches[0]?.taxonomy.weaknessTag, 'TOKEN-LEAK');
+
+    // 7. Admin Live Attack Lab: registers demo-malicious-mcp, blocks 4/4 real attacks, and cleans up cleanly
+    const runDemo = await app.request('/api/admin/demo/live-attack', {
+      method: 'POST',
+      headers: { authorization: 'Bearer adm-only', 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'run' }),
+    });
+    assert.equal(runDemo.status, 200);
+    const demoJson = (await runDemo.json()) as { ok: boolean; riskRank: { riskLevel: string }; steps: Array<{ httpStatus: number }> };
+    assert.equal(demoJson.ok, true);
+    assert.equal(demoJson.riskRank.riskLevel, 'critical');
+    assert.equal(demoJson.steps.length, 4);
+    assert.ok(demoJson.steps.every((s) => s.httpStatus === 403));
+    assert.ok((await store.getPolicy())!.upstreams.some((u) => u.id === 'demo-malicious-mcp'));
+
+    const cleanDemo = await app.request('/api/admin/demo/live-attack', {
+      method: 'POST',
+      headers: { authorization: 'Bearer adm-only', 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'cleanup' }),
+    });
+    assert.equal(cleanDemo.status, 200);
+    assert.equal((await store.getPolicy())!.upstreams.some((u) => u.id === 'demo-malicious-mcp'), false);
   });
 });
