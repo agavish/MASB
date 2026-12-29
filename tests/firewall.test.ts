@@ -1775,5 +1775,15 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     assert.ok(ep.upstreamHosts.includes('api.githubcopilot.com'));
     assert.equal(ep.cloudflareGatewayHttpRule.action, 'block');
     assert.match(ep.cloudflareGatewayHttpRule.traffic, /api\.githubcopilot\.com/);
+
+    // 5. Idempotent redeploy auth detection skips wizard when secrets already exist
+    const { detectConfiguredAuthProviders } = await import('../cli/auth.ts');
+    const fresh = detectConfiguredAuthProviders([]);
+    assert.equal(fresh.hasAnyAuth, false);
+    const configured = detectConfiguredAuthProviders(['ADMIN_TOKEN', 'PROXY_API_KEY', 'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET']);
+    assert.equal(configured.hasAnyAuth, true);
+    assert.equal(configured.hasAdminToken, true);
+    assert.equal(configured.hasProxyKey, true);
+    assert.deepEqual(configured.ssoProviders, ['GitHub OAuth']);
   });
 });

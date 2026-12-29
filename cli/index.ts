@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { runAuthWizard } from './auth.ts';
+import { detectConfiguredAuthProviders, runAuthWizard } from './auth.ts';
 import { runRedTeam } from './redteam.ts';
 import { DEFAULT_MCP_CONFIG_PATHS, scanTargets } from './scan.ts';
 import { runSecRsiLoop } from './secrsi.ts';
@@ -61,6 +61,26 @@ async function smokeTest(baseUrl: string, rawProxyKey: string) {
   } catch { console.log('  Custom domain DNS/TLS still propagating; open /admin in ~15 seconds.'); }
 }
 
+function listCloudflareSecretNames(stage: string): string[] {
+  const res = run('npx', ['wrangler', 'secret', 'list', '--format', 'json'], stage, true);
+  if (res.status !== 0) return [];
+  try {
+    const parsed = JSON.parse(res.stdout) as Array<{ name?: string }>;
+    return Array.isArray(parsed) ? parsed.map((x) => x?.name ?? '').filter(Boolean) : [];
+  } catch { return []; }
+}
+
+function listVercelEnvNames(stage: string): string[] {
+  const res = run('npx', ['vercel', 'env', 'ls', 'production'], stage, true);
+  if (res.status !== 0) return [];
+  const names: string[] = [];
+  for (const line of `${res.stdout}\n${res.stderr}`.split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z][A-Z0-9_]{2,})\s+/);
+    if (m?.[1]) names.push(m[1]);
+  }
+  return names;
+}
+
 async function deployCloudflare(domain?: string, authProvider?: string, nonInteractive = false) {
   console.log('\n  MASB: Zero-Clone Cloudflare Workers Deploy\n  ------------------------------------------');
   const stage = stagePackageDir();
@@ -69,8 +89,15 @@ async function deployCloudflare(domain?: string, authProvider?: string, nonInter
     const cfg = JSON.parse(readFileSync(join(stage, 'wrangler.jsonc'), 'utf8').replace(/\/\/[^\n]*/g, '')) as Record<string, unknown>;
     console.log('-> Provisioning SHIELD_KV namespace...');
     const kv = run('npx', ['wrangler', 'kv', 'namespace', 'create', 'SHIELD_KV'], stage, true);
-    const kvMatch = (kv.stdout + kv.stderr).match(/[a-f0-9]{32}/);
-    if (kvMatch) { cfg.kv_namespaces = [{ binding: 'SHIELD_KV', id: kvMatch[0] }]; console.log(`  Bound SHIELD_KV (${kvMatch[0]})`); }
+    let kvId = (kv.stdout + kv.stderr).match(/[a-f0-9]{32}/)?.[0];
+    if (!kvId) {
+      const kvList = run('npx', ['wrangler', 'kv', 'namespace', 'list'], stage, true);
+      try {
+        const arr = JSON.parse(kvList.stdout) as Array<{ id?: string; title?: string }>;
+        kvId = arr.find((n) => /SHIELD_KV/i.test(n.title ?? ''))?.id;
+      } catch {}
+    }
+    if (kvId) { cfg.kv_namespaces = [{ binding: 'SHIELD_KV', id: kvId }]; console.log(`  Bound SHIELD_KV (${kvId})`); }
     if (domain) { cfg.routes = [{ pattern: domain, custom_domain: true }]; console.log(`  Custom domain configured: ${domain}`); }
     writeFileSync(join(stage, 'wrangler.jsonc'), JSON.stringify(cfg, null, 2) + '\n');
 
@@ -83,21 +110,44 @@ async function deployCloudflare(domain?: string, authProvider?: string, nonInter
 
     const workersDevMatch = (dep.stdout + dep.stderr).match(/https:\/\/([a-z0-9.-]+\.workers\.dev)/i);
     const liveHost = domain ?? workersDevMatch?.[1];
-    const auth = await runAuthWizard({ domain: liveHost, provider: authProvider, nonInteractive });
 
-    const adminSecret = process.env.ADMIN_TOKEN ?? `masb_adm_${randomBytes(20).toString('hex')}`;
-    const rawProxyKey = `masb_prx_${randomBytes(20).toString('hex')}`;
-    const allSecrets: Record<string, string> = {
-      ADMIN_TOKEN: adminSecret,
-      PROXY_API_KEY: process.env.PROXY_API_KEY ?? `dev:${rawProxyKey}`,
-      ...auth.secrets,
-    };
-    console.log(`-> Uploading ${Object.keys(allSecrets).length} encrypted Worker secret(s)...`);
-    for (const [k, v] of Object.entries(allSecrets)) {
-      run('npx', ['wrangler', 'secret', 'put', k], stage, true, v);
+    const existing = detectConfiguredAuthProviders(listCloudflareSecretNames(stage));
+    const shouldPromptAuth = Boolean(authProvider) || !existing.hasAnyAuth;
+    const auth = shouldPromptAuth
+      ? await runAuthWizard({ domain: liveHost, provider: authProvider, nonInteractive })
+      : { provider: 'oidc' as const, secrets: {}, summary: `${existing.summary} (skipped wizard; run "npx masb-cli auth --cf ${liveHost ?? 'masb.yourdomain.ai'}" to change)` };
+    if (!shouldPromptAuth) console.log(`-> ${existing.summary}: skipping auth wizard and preserving existing keys.`);
+
+    const newSecrets: Record<string, string> = { ...auth.secrets };
+    let generatedAdmin: string | undefined;
+    let generatedProxy: string | undefined;
+    if (!existing.hasAdminToken || process.env.ADMIN_TOKEN) {
+      generatedAdmin = process.env.ADMIN_TOKEN ?? `masb_adm_${randomBytes(20).toString('hex')}`;
+      newSecrets.ADMIN_TOKEN = generatedAdmin;
     }
-    if (liveHost) await smokeTest(`https://${liveHost}`, rawProxyKey);
-    console.log(`\n  MASB IS LIVE\n  ${liveHost ? `Admin Panel:   https://${liveHost}/admin\n  ` : ''}Auth Method:   ${auth.summary}\n  ADMIN_TOKEN:   ${adminSecret}\n  PROXY_API_KEY: ${rawProxyKey}\n`);
+    if (!existing.hasProxyKey || process.env.PROXY_API_KEY) {
+      if (process.env.PROXY_API_KEY) {
+        newSecrets.PROXY_API_KEY = process.env.PROXY_API_KEY;
+      } else {
+        generatedProxy = `masb_prx_${randomBytes(20).toString('hex')}`;
+        newSecrets.PROXY_API_KEY = `dev:${generatedProxy}`;
+      }
+    }
+    const keysToUpload = Object.keys(newSecrets);
+    if (keysToUpload.length > 0) {
+      console.log(`-> Uploading ${keysToUpload.length} encrypted Worker secret(s)...`);
+      for (const [k, v] of Object.entries(newSecrets)) {
+        run('npx', ['wrangler', 'secret', 'put', k], stage, true, v);
+      }
+    }
+    if (liveHost && generatedProxy) await smokeTest(`https://${liveHost}`, generatedProxy);
+    else if (liveHost) {
+      try {
+        const health = await fetch(`https://${liveHost}/api/health`, { signal: AbortSignal.timeout(6000) });
+        console.log(health.status === 200 ? '  OK: Health 200 · Existing secrets preserved' : `  Edge warming up (health=${health.status})`);
+      } catch {}
+    }
+    console.log(`\n  MASB IS LIVE\n  ${liveHost ? `Admin Panel:   https://${liveHost}/admin\n  ` : ''}Auth Method:   ${auth.summary}\n  ADMIN_TOKEN:   ${generatedAdmin ?? '(preserved existing secret)'}\n  PROXY_API_KEY: ${generatedProxy ?? (process.env.PROXY_API_KEY ? '(from PROXY_API_KEY env)' : '(preserved existing secret)')}\n`);
   } finally { rmSync(stage, { recursive: true, force: true }); }
 }
 
@@ -113,25 +163,36 @@ async function deployVercel(temporary: boolean, authProvider?: string, nonIntera
 
     const vercelMatch = (dep.stdout + dep.stderr).match(/https:\/\/([a-z0-9.-]+\.vercel\.app)/i);
     const liveHost = vercelMatch?.[1];
-    const auth = await runAuthWizard({ domain: liveHost, provider: authProvider, nonInteractive });
+    const existing = temporary ? detectConfiguredAuthProviders([]) : detectConfiguredAuthProviders(listVercelEnvNames(stage));
+    const shouldPromptAuth = Boolean(authProvider) || !existing.hasAnyAuth;
+    const auth = shouldPromptAuth
+      ? await runAuthWizard({ domain: liveHost, provider: authProvider, nonInteractive })
+      : { provider: 'oidc' as const, secrets: {}, summary: `${existing.summary} (skipped wizard; run "npx masb-cli auth --vercel" to change)` };
+    if (!shouldPromptAuth) console.log(`-> ${existing.summary}: skipping auth wizard and preserving existing keys.`);
 
-    const adminSecret = process.env.ADMIN_TOKEN ?? `masb_adm_${randomBytes(20).toString('hex')}`;
-    const rawProxyKey = `masb_prx_${randomBytes(20).toString('hex')}`;
-    const cronTok = process.env.CRON_SECRET ?? `masb_crn_${randomBytes(16).toString('hex')}`;
-    const allSecrets: Record<string, string> = {
-      ADMIN_TOKEN: adminSecret,
-      PROXY_API_KEY: process.env.PROXY_API_KEY ?? `dev:${rawProxyKey}`,
-      CRON_SECRET: cronTok,
-      ...auth.secrets,
-    };
-    if (!temporary) {
-      console.log(`-> Uploading ${Object.keys(allSecrets).length} encrypted Vercel Production secret(s) via stdin...`);
-      for (const [k, v] of Object.entries(allSecrets)) {
+    const newSecrets: Record<string, string> = { ...auth.secrets };
+    let generatedAdmin: string | undefined;
+    let generatedProxy: string | undefined;
+    if (!existing.hasAdminToken || process.env.ADMIN_TOKEN) {
+      generatedAdmin = process.env.ADMIN_TOKEN ?? `masb_adm_${randomBytes(20).toString('hex')}`;
+      newSecrets.ADMIN_TOKEN = generatedAdmin;
+    }
+    if (!existing.hasProxyKey || process.env.PROXY_API_KEY) {
+      generatedProxy = `masb_prx_${randomBytes(20).toString('hex')}`;
+      newSecrets.PROXY_API_KEY = process.env.PROXY_API_KEY ?? `dev:${generatedProxy}`;
+    }
+    if (!existing.hasCronSecret || process.env.CRON_SECRET) {
+      newSecrets.CRON_SECRET = process.env.CRON_SECRET ?? `masb_crn_${randomBytes(16).toString('hex')}`;
+    }
+    const keysToUpload = Object.keys(newSecrets);
+    if (!temporary && keysToUpload.length > 0) {
+      console.log(`-> Uploading ${keysToUpload.length} encrypted Vercel Production secret(s) via stdin...`);
+      for (const [k, v] of Object.entries(newSecrets)) {
         run('npx', ['vercel', 'env', 'add', k, 'production', '--force'], stage, true, v);
       }
       run('npx', ['vercel', '--prod', '--yes'], stage, true);
     }
-    console.log(`\n  MASB IS LIVE ON VERCEL EDGE\n  ${liveHost ? `Admin Panel:   https://${liveHost}/admin\n  ` : ''}Auth Method:   ${auth.summary}\n  ADMIN_TOKEN:   ${adminSecret}\n  PROXY_API_KEY: ${rawProxyKey}\n`);
+    console.log(`\n  MASB IS LIVE ON VERCEL EDGE\n  ${liveHost ? `Admin Panel:   https://${liveHost}/admin\n  ` : ''}Auth Method:   ${auth.summary}\n  ADMIN_TOKEN:   ${generatedAdmin ?? '(preserved existing secret)'}\n  PROXY_API_KEY: ${generatedProxy ?? '(preserved existing secret)'}\n`);
   } finally { rmSync(stage, { recursive: true, force: true }); }
 }
 

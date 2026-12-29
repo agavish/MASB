@@ -35,6 +35,33 @@ function collectPreconfiguredEnv(): Record<string, string> {
   return out;
 }
 
+export interface DetectedAuthState {
+  hasAdminToken: boolean;
+  hasProxyKey: boolean;
+  hasCronSecret: boolean;
+  ssoProviders: string[];
+  hasAnyAuth: boolean;
+  summary: string;
+}
+
+export function detectConfiguredAuthProviders(existingSecretNames: Iterable<string>): DetectedAuthState {
+  const set = new Set(Array.from(existingSecretNames, (s) => s.trim().toUpperCase()).filter(Boolean));
+  const ssoProviders: string[] = [];
+  if (set.has('GITHUB_CLIENT_ID') && set.has('GITHUB_CLIENT_SECRET')) ssoProviders.push('GitHub OAuth');
+  if (set.has('GOOGLE_CLIENT_ID') && set.has('GOOGLE_CLIENT_SECRET')) ssoProviders.push('Google OAuth');
+  if (set.has('CF_ACCESS_TEAM_DOMAIN') && set.has('CF_ACCESS_AUD')) ssoProviders.push('Cloudflare Access');
+  if (set.has('OKTA_ISSUER') && set.has('OKTA_CLIENT_ID')) ssoProviders.push('Okta OIDC');
+  if (set.has('MICROSOFT_CLIENT_ID') && set.has('MICROSOFT_CLIENT_SECRET')) ssoProviders.push('Microsoft Entra ID');
+  if (set.has('OIDC_ISSUER') && set.has('OIDC_CLIENT_ID')) ssoProviders.push('Generic OIDC');
+  const hasAdminToken = set.has('ADMIN_TOKEN');
+  const hasProxyKey = set.has('PROXY_API_KEY') || set.has('PROXY_API_KEYS');
+  const hasCronSecret = set.has('CRON_SECRET');
+  const hasAnyAuth = ssoProviders.length > 0 || hasAdminToken;
+  const parts = [...ssoProviders, ...(hasAdminToken ? ['ADMIN_TOKEN'] : [])];
+  const summary = parts.length ? `Preserved existing auth (${parts.join(' + ')})` : 'No existing auth detected';
+  return { hasAdminToken, hasProxyKey, hasCronSecret, ssoProviders, hasAnyAuth, summary };
+}
+
 function normalizeProvider(raw?: string): AuthProvider | undefined {
   const v = (raw ?? '').trim().toLowerCase();
   if (v === '1' || v === 'token' || v === 'key' || v === 'bootstrap') return 'token';
