@@ -68,6 +68,7 @@ export interface PolicyConfig {
   promptGuard?: { canaryTokens?: string[]; promptShingles?: string[]; minShingleMatches?: number };
   ragPolicy?: { enforceTenantScope?: boolean; agentTenants?: Record<string, string>; maxTopK?: number };
   hitlApprovals?: { enabled: boolean; ttlSeconds?: number; webhookUrl?: string };
+  antiSwarm?: { terseErrors?: boolean; honeypotTools?: string[]; maxErrorsPerMinute?: number; maxUniqueReadsPerMinute?: number };
   llmAllowedTargets?: string[];
   allowlist: { domains: string[]; packages: string[]; developers: string[]; tools: string[] };
   denylist: { domains: string[]; packages: string[]; developers: string[]; tools: string[] };

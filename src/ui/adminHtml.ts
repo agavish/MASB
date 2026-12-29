@@ -776,6 +776,7 @@ const rl = p.rateLimit || { maxCallsPerMinute: 120, loopThreshold: 12, maxTokens
 const hitl = p.hitlApprovals || { enabled: false, ttlSeconds: 900 };
 const rag = p.ragPolicy || { enforceTenantScope: false, maxTopK: 50 };
 const canaries = (p.promptGuard && p.promptGuard.canaryTokens) || [];
+const swarm = p.antiSwarm || { terseErrors: false, honeypotTools: [], maxErrorsPerMinute: 30, maxUniqueReadsPerMinute: 60 };
 document.getElementById('view-rules').innerHTML = \`
 <div class="card"><div class="section-title"><span>Protection Preset \${p.preset === 'custom' ? '<span class="pill amber">CUSTOM</span>' : ''}</span><div style="display:flex;gap:8px;flex-wrap:wrap;">
 \${['strict', 'balanced', 'monitor'].map(pr => \`
@@ -786,19 +787,23 @@ document.getElementById('view-rules').innerHTML = \`
 <button class="btn \${p.masbOnlyMode ? 'danger' : 'primary'} sm" data-action="toggle-masb-only">\${p.masbOnlyMode ? 'Disable MASB-Only Mode' : 'Enable MASB-Only Mode'}</button>
 <button class="btn sm" data-action="copy-egress-policy">Copy Cloudflare Egress Policy</button>
 </div></div><div class="sub">When enabled: (1) blocks unregistered <code>/mcp?target=</code> shadow MCP calls (<code>MCP09</code>), (2) rejects client-supplied upstream <code>Authorization</code> headers so credentials stay inside MASB (<code>MCP01</code>), and (3) stamps <code>x-masb-only: true</code> proof headers. Pair with the Cloudflare Gateway egress rule to block direct external MCP access.</div></div>
-<div class="card"><div class="section-title"><span>OWASP 10/10 Guardrails, HITL &amp; Unified LLM Gateway</span><span class="pill blue">/v1/chat/completions · /v1/messages</span></div>
+<div class="card"><div class="section-title"><span>OWASP 10/10 Guardrails, HITL, Anti-Swarm &amp; Unified LLM Gateway</span><span class="pill blue">/v1/chat/completions · /v1/messages</span></div>
 <div class="grid-2"><div>
 <div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input id="gr-hitl" type="checkbox" style="width:auto;" \${hitl.enabled ? 'checked' : ''} /> Enable HITL Approval Gate (SHA-256 argument hash lock)</label></div>
+<div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input id="gr-terse" type="checkbox" style="width:auto;" \${swarm.terseErrors ? 'checked' : ''} /> Anti-Swarm Terse Errors ("boring" 403s externally; full detail in Audit/SIEM)</label></div>
 <div class="grid-2"><div class="field"><label for="gr-rate">Max Calls / Min (LLM06)</label><input id="gr-rate" type="number" min="0" value="\${esc(rl.maxCallsPerMinute ?? 120)}" /></div>
 <div class="field"><label for="gr-loop">Runaway Loop Breaker</label><input id="gr-loop" type="number" min="0" value="\${esc(rl.loopThreshold ?? 12)}" /></div></div>
+<div class="grid-2"><div class="field"><label for="gr-swarm-err">Swarm Error Burst / Min (429)</label><input id="gr-swarm-err" type="number" min="0" value="\${esc(swarm.maxErrorsPerMinute ?? 30)}" /></div>
+<div class="field"><label for="gr-swarm-reads">Bulk-Read Limit / Min (429)</label><input id="gr-swarm-reads" type="number" min="0" value="\${esc(swarm.maxUniqueReadsPerMinute ?? 60)}" /></div></div>
 <div class="grid-2"><div class="field"><label for="gr-tokens">LLM Token Budget / Min</label><input id="gr-tokens" type="number" min="0" value="\${esc(rl.maxTokensPerMinute ?? 250000)}" /></div>
 <div class="field"><label for="gr-topk">RAG Max topK (LLM09)</label><input id="gr-topk" type="number" min="1" value="\${esc(rag.maxTopK ?? 50)}" /></div></div>
 </div><div>
 <div class="field"><label for="gr-canaries">System Prompt Canary Tokens (comma-separated, LLM08)</label><input id="gr-canaries" placeholder="CANARY_SECRET_01, INTERNAL_ONLY_KEY" value="\${esc(canaries.join(', '))}" /></div>
+<div class="field"><label for="gr-honeypots">Anti-Swarm Honeypot Decoy Tools (comma-separated)</label><input id="gr-honeypots" placeholder="canary_get_aws_credentials, debug_dump_secrets" value="\${esc((swarm.honeypotTools || []).join(', '))}" /></div>
 <div class="field"><label>Unified LLM Gateway Endpoint (OpenAI / Anthropic drop-in)</label><pre style="margin:0;white-space:pre;overflow-x:auto;font-size:11.5px;padding:9px 11px;">OPENAI_BASE_URL=\${esc(location.origin)}/v1
 ANTHROPIC_BASE_URL=\${esc(location.origin)}</pre></div>
 </div></div>
-<button class="btn primary sm" data-action="save-guardrails">Save Guardrails &amp; HITL</button></div><div class="card">
+<button class="btn primary sm" data-action="save-guardrails">Save Guardrails, HITL &amp; Anti-Swarm</button></div><div class="card">
 <div class="section-title">Predefined Managed Rule Templates</div><div class="table-wrap"><table><thead><tr><th>Rule Template</th><th>Category</th><th>Action</th></tr></thead><tbody>
 \${state.templates.map(t => {
 const act = p.templates[t.id] || 'off';
@@ -1345,8 +1350,9 @@ const hitlApprovals = { ...(state.policy.hitlApprovals || { ttlSeconds: 900 }), 
 const rateLimit = { maxCallsPerMinute: Number(document.getElementById('gr-rate').value || 120), loopThreshold: Number(document.getElementById('gr-loop').value || 12), maxTokensPerMinute: Number(document.getElementById('gr-tokens').value || 250000) };
 const ragPolicy = { ...(state.policy.ragPolicy || {}), maxTopK: Number(document.getElementById('gr-topk').value || 50) };
 const promptGuard = { ...(state.policy.promptGuard || {}), canaryTokens: split(document.getElementById('gr-canaries').value) };
-await api('/api/admin/policy', { method: 'PUT', body: JSON.stringify({ hitlApprovals, rateLimit, ragPolicy, promptGuard }) });
-toast('Saved Guardrails & HITL settings');
+const antiSwarm = { terseErrors: !!document.getElementById('gr-terse').checked, maxErrorsPerMinute: Number(document.getElementById('gr-swarm-err').value || 30), maxUniqueReadsPerMinute: Number(document.getElementById('gr-swarm-reads').value || 60), honeypotTools: split(document.getElementById('gr-honeypots').value) };
+await api('/api/admin/policy', { method: 'PUT', body: JSON.stringify({ hitlApprovals, rateLimit, ragPolicy, promptGuard, antiSwarm }) });
+toast('Saved Guardrails, HITL & Anti-Swarm settings');
 await loadAll();
 } else if (action === 'audit-refresh') {
 setBtnLoading(btn, true, 'Refreshing…');

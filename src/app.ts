@@ -1049,13 +1049,48 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     catch { return `auto-mcp-${Date.now()}`; }
   };
 
-  // OWASP LLM10: In-isolate O(1) sliding-window rate limiter + runaway-loop circuit breaker (LRU-bounded)
+  // OWASP LLM10 + Anti-Swarm: In-isolate O(1) sliding-window rate, loop, error-burst, and read-enumeration limiters
   const rateWindows = new Map<string, number[]>(), loopWindows = new Map<string, number[]>();
+  const errorBurstWindows = new Map<string, number[]>(), readEnumWindows = new Map<string, number[]>();
+  const SWARM_UA_RE = /\b(artex-enrich|artex-health-check|artex-probe|sqlmap|nuclei|ffuf)\b/i;
+  const SWARM_PAYLOAD_RE = /\bartex-probe-\d+\b/i;
+  const READ_TOOL_RE = /^(?:get|list|read|fetch|search|export|dump|query|select|find|describe)[_-]|[_-](?:get|list|read|export|dump|search)$/i;
   const bumpWindow = (map: Map<string, number[]>, key: string, now: number, windowMs = 60_000): number => {
     const list = (map.get(key) ?? []).filter((t) => now - t < windowMs);
     list.push(now);
     lruSet(map, key, list, 2000);
     return list.length;
+  };
+  const countWindow = (map: Map<string, number[]>, key: string, now: number, windowMs = 60_000): number =>
+    (map.get(key) ?? []).filter((t) => now - t < windowMs).length;
+  const blockRpc = (
+    c: Context, policy: PolicyConfig, status: 403 | 429, code: number, verboseMsg: string,
+    rpcId: string | number | null, requestId: string, verboseData?: Record<string, unknown>, clientKey?: string
+  ) => {
+    if (status === 403 && clientKey) bumpWindow(errorBurstWindows, clientKey, Date.now());
+    if (policy.antiSwarm?.terseErrors && status === 403) {
+      return rpcErr(c, status, code, 'Request blocked by policy.', rpcId, { requestId });
+    }
+    return rpcErr(c, status, code, verboseMsg, rpcId, verboseData);
+  };
+  const checkAntiSwarmLimits = (policy: PolicyConfig, clientId: string, upstreamId: string, method: string, toolName?: string): RuleMatch | null => {
+    const cfg = policy.antiSwarm;
+    const now = Date.now();
+    const maxErr = cfg?.maxErrorsPerMinute ?? 30;
+    if (maxErr > 0) {
+      const errCount = countWindow(errorBurstWindows, clientId, now);
+      if (errCount >= maxErr) {
+        return { ruleId: 'SWARM-ENUM-BURST', templateId: 'excessive_agency_guard', severity: 'critical', action: 'block', title: 'Anti-Swarm: Error-Burst Reconnaissance Blocked', reason: `Client "${clientId}" triggered ${errCount} blocked probes in 60s (threshold ${maxErr}). Enforcing 15-minute Retry-After backoff.`, remediation: 'Review agent logs for automated scanning or credential stuffing.', indicator: clientId };
+      }
+    }
+    const maxReads = cfg?.maxUniqueReadsPerMinute ?? 60;
+    if (maxReads > 0 && method === 'tools/call' && toolName && READ_TOOL_RE.test(toolName)) {
+      const readCount = bumpWindow(readEnumWindows, `${clientId}|${upstreamId}`, now);
+      if (readCount > maxReads) {
+        return { ruleId: 'SWARM-ENUM-BURST', templateId: 'excessive_agency_guard', severity: 'high', action: 'block', title: 'Anti-Swarm: Silent Bulk-Read Enumeration Blocked', reason: `Client "${clientId}" executed ${readCount} read-tool calls/min on "${upstreamId}" (threshold ${maxReads}). Enforcing 15-minute Retry-After backoff.`, remediation: 'Investigate potential silent data exfiltration or raise policy.antiSwarm.maxUniqueReadsPerMinute.', indicator: `${clientId}@${upstreamId}` };
+      }
+    }
+    return null;
   };
   const checkRateAndLoop = (policy: PolicyConfig, clientId: string, upstreamId: string, method: string, toolName?: string, rawBody = ''): RuleMatch | null => {
     const cfg = policy.rateLimit ?? { maxCallsPerMinute: 120, loopThreshold: 12 };
@@ -1221,6 +1256,49 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     }
 
     const baseAudit = { id: crypto.randomUUID(), ts: new Date().toISOString(), requestId, clientId, upstreamId: upstream.id, upstreamUrl: safeUpstreamUrl, mcpMethod: parsed.primaryMethod, toolName: parsed.toolNames[0], rulepackVersion: outbound.rulepackVersion };
+
+    // 2a. Anti-Swarm Defense Pack: Swarm IOCs, Honeypot Tripwire, and Error-Burst / Read-Enumeration Backoff
+    const ua = c.req.header('user-agent') ?? '';
+    if (SWARM_UA_RE.test(ua) || SWARM_PAYLOAD_RE.test(rawBody)) {
+      const m: RuleMatch = {
+        ruleId: 'SWARM-PROBE-IOC', templateId: 'threat_campaigns', severity: 'critical', action: 'block',
+        title: 'Anti-Swarm: Automated Reconnaissance Probe Detected',
+        reason: `Request matched known autonomous swarm / scanner indicator (${SWARM_UA_RE.test(ua) ? `User-Agent "${ua.slice(0, 60)}"` : 'artex-probe payload'}).`,
+        remediation: 'Block source IP and rotate any credentials exposed to this agent.',
+      };
+      const enriched = enrichMatchesWithTaxonomy([m]);
+      recordAudit({ ...baseAudit, verdict: 'block', mode: 'enforce', latencyMs: outbound.latencyMs, matches: enriched });
+      return blockRpc(c, policy, 403, -32001, `Blocked by MASB (${m.ruleId}): ${m.reason}`, parsed.rpcId, requestId, { requestId, matches: enriched }, clientId);
+    }
+
+    const honeypots = new Set((policy.antiSwarm?.honeypotTools ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean));
+    const trippedTool = honeypots.size ? parsed.toolNames.find((t) => honeypots.has(t.toLowerCase())) : undefined;
+    if (trippedTool) {
+      const m: RuleMatch = {
+        ruleId: 'HONEYPOT-TRIPWIRE', templateId: 'excessive_agency_guard', severity: 'critical', action: 'block',
+        title: 'Anti-Swarm: Honeypot Canary Tool Invoked',
+        reason: `Decoy honeypot tool "${trippedTool}" was invoked by "${clientId}". High-confidence unauthorized probing or agent compromise.`,
+        remediation: 'Revoke calling agent key/session immediately and audit recent tool calls.',
+        indicator: trippedTool,
+      };
+      const enriched = enrichMatchesWithTaxonomy([m]);
+      recordTaintHop(sessionId, clientId, { stage: 'blocked', upstreamId: upstream.id, toolName: trippedTool, verdict: 'block', ruleIds: ['HONEYPOT-TRIPWIRE'] }, `honeypot tool "${trippedTool}" tripped`);
+      recordAudit({ ...baseAudit, verdict: 'block', mode: 'enforce', latencyMs: outbound.latencyMs, matches: enriched, adminAction: `honeypot_tripped:${trippedTool}` });
+      return blockRpc(c, policy, 403, -32001, `Blocked by MASB (${m.ruleId}): ${m.reason}`, parsed.rpcId, requestId, { requestId, matches: enriched }, clientId);
+    }
+
+    const swarmLimit = checkAntiSwarmLimits(policy, clientId, upstream.id, parsed.primaryMethod, parsed.toolNames[0]);
+    if (swarmLimit) {
+      const enriched = enrichMatchesWithTaxonomy([swarmLimit]);
+      outbound.matches = [...outbound.matches, ...enriched];
+      if ((upstream.mode ?? 'enforce') === 'enforce') {
+        recordAudit({ ...baseAudit, verdict: 'block', mode: outbound.mode, latencyMs: outbound.latencyMs, matches: outbound.matches });
+        c.header('Retry-After', '900');
+        return rpcErr(c, 429, -32006, policy.antiSwarm?.terseErrors ? 'Too many requests. Retry later.' : `Blocked by MASB (${swarmLimit.ruleId}): ${swarmLimit.reason}`, parsed.rpcId, policy.antiSwarm?.terseErrors ? { requestId } : { requestId, rulepackVersion: outbound.rulepackVersion, matches: outbound.matches });
+      }
+      outbound.verdict = 'would_block';
+    }
+
     const rateMatch = checkRateAndLoop(policy, clientId, upstream.id, parsed.primaryMethod, parsed.toolNames[0], rawBody);
     if (rateMatch) {
       outbound.matches = [...outbound.matches, rateMatch];
@@ -1275,7 +1353,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       if (taint?.tainted) recordTaintHop(sessionId, clientId, { stage: 'blocked', upstreamId: upstream.id, toolName: parsed.toolNames[0], verdict: 'block', ruleIds: outbound.matches.map((m) => m.ruleId) });
       recordAudit({ ...baseAudit, verdict: 'block', mode: outbound.mode, latencyMs: outbound.latencyMs, matches: outbound.matches, redactedPreview: outbound.redactedPayloadPreview });
       const summary = outbound.matches.map((m) => `[${m.ruleId}] ${m.title}: ${m.reason}`).join(' | ');
-      return rpcErr(c, 403, -32001, `Blocked by MASB (${outbound.matches.length} policy violation${outbound.matches.length === 1 ? '' : 's'}): ${summary}`, parsed.rpcId, { requestId, rulepackVersion: outbound.rulepackVersion, latencyMs: outbound.latencyMs, matches: outbound.matches });
+      return blockRpc(c, policy, 403, -32001, `Blocked by MASB (${outbound.matches.length} policy violation${outbound.matches.length === 1 ? '' : 's'}): ${summary}`, parsed.rpcId, requestId, { requestId, rulepackVersion: outbound.rulepackVersion, latencyMs: outbound.latencyMs, matches: outbound.matches }, clientId);
     }
 
     if (policy.masbOnlyMode && authViaShieldHeader && c.req.header('authorization')) {
@@ -1384,7 +1462,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     recordAudit({ ...baseAudit, verdict: finalVerdict, mode, latencyMs: totalLatency, matches: combinedMatches, redactedPreview: outbound.redactedPayloadPreview, driftDetected, pinnedHash });
     if (blockedInbound) {
       const summary = combinedMatches.map((m) => `[${m.ruleId}] ${m.title}: ${m.reason}`).join(' | ');
-      return rpcErr(c, 403, -32002, `Upstream response blocked by MASB: ${summary}`, parsed.rpcId, { requestId, matches: combinedMatches, driftDetected });
+      return blockRpc(c, policy, 403, -32002, `Upstream response blocked by MASB: ${summary}`, parsed.rpcId, requestId, { requestId, matches: combinedMatches, driftDetected }, clientId);
     }
 
     const respHeaders = new Headers({

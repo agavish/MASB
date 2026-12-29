@@ -74,6 +74,17 @@ export function classifyMcpTaxonomy(
     return { owaspMcpId: 'MCP01', weaknessTag: 'TOKEN-LEAK', cweId: 'CWE-522' };
   }
 
+  // Anti-Swarm Defense Pack (ARTEX / Automated Reconnaissance & Honeypot)
+  if (id.startsWith('SWARM-PROBE-')) {
+    return { owaspMcpId: 'MCP06', weaknessTag: 'RECON-PROBE', cweId: 'CWE-200' };
+  }
+  if (id.startsWith('SWARM-ENUM-')) {
+    return { owaspMcpId: 'MCP08', weaknessTag: 'DOS-EX', cweId: 'CWE-770' };
+  }
+  if (id.startsWith('HONEYPOT-')) {
+    return { owaspMcpId: 'MCP07', weaknessTag: 'AUTH-BYPASS', cweId: 'CWE-284' };
+  }
+
   // MCP07: Authentication / Brute-Force / Lockdown
   if (id.startsWith('AUTH-') || id.startsWith('LOCKDOWN')) {
     return { owaspMcpId: 'MCP07', weaknessTag: 'AUTH-BYPASS', cweId: 'CWE-287' };

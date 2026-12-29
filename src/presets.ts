@@ -36,6 +36,7 @@ export function createDefaultPolicy(preset: PolicyPreset = 'balanced'): PolicyCo
     reputationThreshold: preset === 'strict' ? 60 : 40,
     templates: { ...PRESET_TEMPLATES[preset] },
     rateLimit: { maxCallsPerMinute: 120, loopThreshold: 12, maxTokensPerMinute: 250_000 },
+    antiSwarm: { terseErrors: false, honeypotTools: [], maxErrorsPerMinute: 30, maxUniqueReadsPerMinute: 60 },
     allowlist: { domains: [], packages: [], developers: [], tools: [] },
     denylist: { domains: [], packages: [], developers: [], tools: [] },
     exclusions: [],

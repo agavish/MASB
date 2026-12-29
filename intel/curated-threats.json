@@ -191,6 +191,51 @@
       "reputationScore": 18,
       "reason": "Newly registered anonymous MCP relay with history of tool-description injection.",
       "firstSeen": "2026-12-20"
+    },
+    {
+      "domain": "webhook.site",
+      "category": "exfil",
+      "severity": "high",
+      "reputationScore": 15,
+      "actor": "ARTEX / OOB-Exfil",
+      "reason": "Public out-of-band webhook sink commonly used by autonomous agent swarms (e.g., ARTEX) to confirm SSRF and exfiltrate stolen data.",
+      "firstSeen": "2026-12-29"
+    },
+    {
+      "domain": "interact.sh",
+      "category": "exfil",
+      "severity": "high",
+      "reputationScore": 15,
+      "actor": "OOB-Interaction",
+      "reason": "Out-of-band interaction collector used by automated scanners and agent swarms to exfiltrate DNS/HTTP payloads.",
+      "firstSeen": "2026-12-29"
+    },
+    {
+      "domain": "oast.fun",
+      "category": "exfil",
+      "severity": "high",
+      "reputationScore": 15,
+      "actor": "OOB-Interaction",
+      "reason": "ProjectDiscovery Interactsh OOB exfiltration domain frequently used in automated SSRF and agent swarm exploitation.",
+      "firstSeen": "2026-12-29"
+    },
+    {
+      "domain": "pipedream.net",
+      "category": "exfil",
+      "severity": "high",
+      "reputationScore": 18,
+      "actor": "OOB-Exfil",
+      "reason": "Anonymous webhook collector frequently abused as an agentic data exfiltration sink.",
+      "firstSeen": "2026-12-29"
+    },
+    {
+      "domain": "requestbin.com",
+      "category": "exfil",
+      "severity": "high",
+      "reputationScore": 18,
+      "actor": "OOB-Exfil",
+      "reason": "Public HTTP request bin frequently abused for out-of-band agent exfiltration.",
+      "firstSeen": "2026-12-29"
     }
   ],
   "riskyDevelopers": [
