@@ -93,6 +93,9 @@ export interface AuditEvent {
   verdict: 'allow' | 'block' | 'would_block' | 'log_only' | 'admin_change'; mode?: UpstreamMode; synthetic?: boolean; latencyMs: number;
   rulepackVersion: string; matches: RuleMatch[]; redactedPreview?: string; driftDetected?: boolean; pinnedHash?: string;
   adminAction?: string; seq?: number; prevHash?: string; eventHash?: string;
+  logInjectionDetected?: boolean;
+  untrustedMetadata?: { userAgent?: string; clientName?: string; agentHeader?: string; sanitized: boolean };
+  deterministicVerdict?: { authoritative: true; verdict: string; ruleIds: string[]; owaspMcp: string[]; logInjectionDetected: boolean };
 }
 export interface PinnedToolSummary { name: string; description: string; inputSchema?: { required?: string[]; properties?: Record<string, unknown>; additionalProperties?: boolean } }
 export interface ToolPinRecord {

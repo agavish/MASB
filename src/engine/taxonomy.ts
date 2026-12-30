@@ -74,7 +74,10 @@ export function classifyMcpTaxonomy(
     return { owaspMcpId: 'MCP01', weaknessTag: 'TOKEN-LEAK', cweId: 'CWE-522' };
   }
 
-  // Anti-Swarm Defense Pack (ARTEX / Automated Reconnaissance & Honeypot)
+  // Anti-Swarm Defense Pack & Log Poisoning / AI-SOC Evasion (CWE-117)
+  if (id.startsWith('LOG-INJECTION')) {
+    return { owaspMcpId: 'MCP06', weaknessTag: 'LOG-POISON', cweId: 'CWE-117' };
+  }
   if (id.startsWith('SWARM-PROBE-')) {
     return { owaspMcpId: 'MCP06', weaknessTag: 'RECON-PROBE', cweId: 'CWE-200' };
   }

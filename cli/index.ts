@@ -19,8 +19,8 @@ import { wrapMcpConfigFile } from './wrap.ts';
 
 const PKG_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI_VERSION = (() => {
-  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.2.6'; }
-  catch { return '0.2.6'; }
+  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.2.7'; }
+  catch { return '0.2.7'; }
 })();
 
 const printHelp = () => {

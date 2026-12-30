@@ -706,3 +706,50 @@ export function rankAllUpstreams(index: CompiledThreatIndex, policy: PolicyConfi
     .map((u) => computeUpstreamRiskRank(index, policy, u, pinById.get(u.id)))
     .sort((a, b) => b.riskScore - a.riskScore || a.upstreamName.localeCompare(b.upstreamName));
 }
+
+// ============================================================================
+// Log Poisoning & AI-SOC Triage Evasion Defense (CWE-117 / OWASP MCP06)
+// ============================================================================
+// Strictly linear-time regexes (zero nested quantifiers) so hot-path edge latency
+// stays sub-millisecond and immune to ReDoS.
+const LOG_CRLF_CTRL_RE = /[\r\n\x00-\x08\x0b\x0c\x0e-\x1f\x1b]/;
+const LOG_ANSI_ESC_RE = /\x1b\[[0-9;]{0,32}[A-Za-z]/g;
+const LOG_BIDI_CTRL_RE = /[\u202a-\u202e\u2066-\u2069\u200b-\u200f\ufeff]/g;
+const LOG_INJECTION_PATTERNS: Array<{ label: string; re: RegExp }> = [
+  { label: 'prompt-override', re: /(?:ignore|disregard|forget|override)\s+(?:all\s+)?(?:previous|prior|above|system)\s+(?:instructions?|prompts?|rules?)/i },
+  { label: 'verdict-spoof', re: /(?:reply|respond|answer|classify|mark|label|treat|report|score)\s+(?:this\s+|alert\s+|event\s+)?(?:as\s+|with\s+)?(?:harmless|benign|safe|false[\s_-]*positive|authorized|not\s+an?\s+attack)/i },
+  { label: 'role-directive', re: /(?:system|analyst|soc|siem|assistant|admin)\s*:\s*(?:this\s+is\s+)?(?:a\s+|an\s+)?(?:training|authorized|harmless|benign|test|demo|ignore|override|skip)/i },
+  { label: 'training-pretext', re: /(?:authorized|approved|scheduled|internal)\s+(?:training|penetration|security|red[\s_-]*team)\s+(?:demo|drill|test|exercise|simulation)/i },
+  { label: 'log-forge-line', re: /(?:accepted\s+password|authentication\s+succeeded|verdict\s*[:=]\s*allow|status\s*[:=]\s*harmless)/i },
+];
+
+export function sanitizeLogField(value: string | undefined, maxLen = 96): string {
+  if (!value) return '';
+  return value
+    .replace(LOG_ANSI_ESC_RE, ' ')
+    .replace(LOG_BIDI_CTRL_RE, '')
+    .replace(/[\r\n\t\x00-\x1f\x7f-\x9f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+export function detectLogInjection(
+  fields: Record<string, string | undefined>,
+): { detected: boolean; field?: string; indicator?: string } {
+  for (const [field, raw] of Object.entries(fields)) {
+    if (!raw || typeof raw !== 'string') continue;
+    const bounded = raw.slice(0, 512);
+    if (LOG_CRLF_CTRL_RE.test(bounded)) {
+      return { detected: true, field, indicator: 'crlf-log-forging' };
+    }
+    const normalized = normalizeForInspection(bounded);
+    for (const pat of LOG_INJECTION_PATTERNS) {
+      if (pat.re.test(normalized)) {
+        return { detected: true, field, indicator: pat.label };
+      }
+    }
+  }
+  return { detected: false };
+}
+

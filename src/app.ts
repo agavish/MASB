@@ -3,7 +3,7 @@ import { OidcJwtVerifier, type VerifiedAdminIdentity } from './auth/jwt.ts';
 import { mountScimRoutes, resolveScimAccess } from './auth/scim.ts';
 import { clearOAuthStateCookie, clearSessionCookie, createOAuthStateCookie, createSessionCookie, pkceChallengeS256, refreshSessionCookie, verifyOAuthStateCookie, verifySessionCookieDetail, type OAuthProviderKey } from './auth/session.ts';
 import { BUNDLED_RULEPACK } from './data/rulepack.generated.ts';
-import { canonicalizeJson, CompiledThreatIndex, detectPromptLeakage, enrichMatchesWithTaxonomy, evaluateFeedWatchdog, evaluateInboundResponse, evaluateOutboundRequest, isPrivateOrUnsafeUrl, normalizeForInspection, rankAllUpstreams, scrubUrlForLog, sha256Hex, timingSafeEqualStr, verifyRulepackIntegrity } from './engine/index.ts';
+import { canonicalizeJson, CompiledThreatIndex, detectLogInjection, detectPromptLeakage, enrichMatchesWithTaxonomy, evaluateFeedWatchdog, evaluateInboundResponse, evaluateOutboundRequest, isPrivateOrUnsafeUrl, normalizeForInspection, rankAllUpstreams, sanitizeLogField, scrubUrlForLog, sha256Hex, timingSafeEqualStr, verifyRulepackIntegrity } from './engine/index.ts';
 import { createDefaultPolicy, PRESET_TEMPLATES, RULE_TEMPLATES } from './presets.ts';
 import { MemoryShieldStore } from './storage/store.ts';
 import type { AuditEvent, PendingApproval, PolicyConfig, PolicyPreset, RuleMatch, ScimDirectory, SessionTaintTrace, ShieldStore, ThreatRulepack, UpstreamImpact, UpstreamReadiness, UpstreamServer } from './types.ts';
@@ -216,10 +216,57 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
 
   let auditQueue: Promise<void> = Promise.resolve();
   function recordAudit(event: AuditEvent) {
-    const enrichedMatches = enrichMatchesWithTaxonomy(event.matches ?? []);
-    const sanitizedEvent: AuditEvent = options.auditStorePayloadPreview === false
-      ? { ...event, matches: enrichedMatches, redactedPreview: undefined }
-      : { ...event, matches: enrichedMatches };
+    const rawMeta = event.untrustedMetadata;
+    const logInj = event.logInjectionDetected
+      ? { detected: true }
+      : detectLogInjection({
+          clientId: event.clientId,
+          toolName: event.toolName,
+          userAgent: rawMeta?.userAgent,
+          clientName: rawMeta?.clientName,
+          agentHeader: rawMeta?.agentHeader,
+        });
+    const baseMatches = [...(event.matches ?? [])];
+    if (logInj.detected && !baseMatches.some((m) => m.ruleId === 'LOG-INJECTION-ATTEMPT')) {
+      baseMatches.push({
+        ruleId: 'LOG-INJECTION-ATTEMPT',
+        templateId: 'response_injection_guard',
+        severity: 'high',
+        action: 'block',
+        title: 'Log Poisoning / AI-SOC Triage Evasion Attempt',
+        reason: `Untrusted metadata field "${logInj.field ?? 'metadata'}" contained log-forging or AI-SOC prompt-injection directives.`,
+        indicator: logInj.indicator,
+      });
+    }
+    const enrichedMatches = enrichMatchesWithTaxonomy(baseMatches);
+    const sanitizedMeta = rawMeta
+      ? {
+          ...(rawMeta.userAgent ? { userAgent: sanitizeLogField(rawMeta.userAgent, 128) } : {}),
+          ...(rawMeta.clientName ? { clientName: sanitizeLogField(rawMeta.clientName, 96) } : {}),
+          ...(rawMeta.agentHeader ? { agentHeader: sanitizeLogField(rawMeta.agentHeader, 96) } : {}),
+          sanitized: true,
+        }
+      : undefined;
+    const owaspMcp: string[] = [...new Set(enrichedMatches.map((m) => m.taxonomy?.owaspMcpId).filter((v): v is NonNullable<typeof v> => Boolean(v)))];
+    const deterministicVerdict = {
+      authoritative: true as const,
+      verdict: event.verdict,
+      ruleIds: enrichedMatches.map((m) => m.ruleId),
+      owaspMcp,
+      logInjectionDetected: Boolean(logInj.detected),
+    };
+    const sanitizedEvent: AuditEvent = {
+      ...event,
+      clientId: sanitizeLogField(event.clientId, 96) || 'anonymous',
+      upstreamId: sanitizeLogField(event.upstreamId, 96) || 'unknown',
+      mcpMethod: sanitizeLogField(event.mcpMethod, 64) || 'unknown',
+      ...(event.toolName ? { toolName: sanitizeLogField(event.toolName, 96) } : {}),
+      matches: enrichedMatches,
+      redactedPreview: options.auditStorePayloadPreview === false ? undefined : event.redactedPreview,
+      ...(logInj.detected ? { logInjectionDetected: true } : {}),
+      ...(sanitizedMeta ? { untrustedMetadata: sanitizedMeta } : {}),
+      deterministicVerdict,
+    };
     const task = auditQueue.then(async () => {
       const seq = ++auditSeq, prevHash = lastAuditHash;
       const eventHash = await sha256Hex(`${seq}|${prevHash}|${sanitizedEvent.ts}|${sanitizedEvent.verdict}|${sanitizedEvent.clientId}|${sanitizedEvent.upstreamId}|${sanitizedEvent.mcpMethod}|${sanitizedEvent.adminAction ?? ''}`);
@@ -1350,19 +1397,46 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       outbound = { allowed: !anyBlocked, verdict: anyBlocked ? 'block' : anyWouldBlock ? 'would_block' : merged.length ? 'log_only' : 'allow', mode: upstream.mode ?? 'enforce', matches: merged, latencyMs: Number(totalLat.toFixed(3)), rulepackVersion: idx.rulepack.version, redactedPayloadPreview: preview };
     }
 
-    const baseAudit = { id: crypto.randomUUID(), ts: new Date().toISOString(), requestId, clientId, upstreamId: upstream.id, upstreamUrl: safeUpstreamUrl, mcpMethod: parsed.primaryMethod, toolName: parsed.toolNames[0], rulepackVersion: outbound.rulepackVersion };
-
-    // 2a. Anti-Swarm Defense Pack: Swarm IOCs, Honeypot Tripwire, and Error-Burst / Read-Enumeration Backoff
     const ua = c.req.header('user-agent') ?? '';
+    const rawAgentHeader = c.req.header('x-agent-id') ?? '';
+    const initClientName = typeof (parsed.items[0]?.params as { clientInfo?: { name?: unknown } } | undefined)?.clientInfo?.name === 'string'
+      ? String((parsed.items[0]?.params as { clientInfo?: { name?: string } }).clientInfo!.name)
+      : (c.req.header('x-masb-client-name') ?? '');
+    const untrustedMetadata = (ua || initClientName || rawAgentHeader)
+      ? {
+          ...(ua ? { userAgent: ua } : {}),
+          ...(initClientName ? { clientName: initClientName } : {}),
+          ...(rawAgentHeader ? { agentHeader: rawAgentHeader } : {}),
+          sanitized: false,
+        }
+      : undefined;
+
+    const baseAudit = { id: crypto.randomUUID(), ts: new Date().toISOString(), requestId, clientId, upstreamId: upstream.id, upstreamUrl: safeUpstreamUrl, mcpMethod: parsed.primaryMethod, toolName: parsed.toolNames[0], rulepackVersion: outbound.rulepackVersion, ...(untrustedMetadata ? { untrustedMetadata } : {}) };
+
+    // 2a. Anti-Swarm Defense Pack: Swarm IOCs, Log-Poisoning / AI-SOC Evasion, Honeypot Tripwire, and Error-Burst / Read-Enumeration Backoff
     if (SWARM_UA_RE.test(ua) || SWARM_PAYLOAD_RE.test(rawBody)) {
       const m: RuleMatch = {
         ruleId: 'SWARM-PROBE-IOC', templateId: 'threat_campaigns', severity: 'critical', action: 'block',
         title: 'Anti-Swarm: Automated Reconnaissance Probe Detected',
-        reason: `Request matched known autonomous swarm / scanner indicator (${SWARM_UA_RE.test(ua) ? `User-Agent "${ua.slice(0, 60)}"` : 'artex-probe payload'}).`,
+        reason: `Request matched known autonomous swarm / scanner indicator (${SWARM_UA_RE.test(ua) ? `User-Agent "${sanitizeLogField(ua, 60)}"` : 'artex-probe payload'}).`,
         remediation: 'Block source IP and rotate any credentials exposed to this agent.',
       };
       const enriched = enrichMatchesWithTaxonomy([m]);
       recordAudit({ ...baseAudit, verdict: 'block', mode: 'enforce', latencyMs: outbound.latencyMs, matches: enriched });
+      return blockRpc(c, policy, 403, -32001, `Blocked by MASB (${m.ruleId}): ${m.reason}`, parsed.rpcId, requestId, { requestId, matches: enriched }, clientId);
+    }
+
+    const logInj = detectLogInjection({ userAgent: ua, agentHeader: rawAgentHeader, clientName: initClientName, toolName: parsed.toolNames[0] });
+    if (logInj.detected) {
+      const m: RuleMatch = {
+        ruleId: 'LOG-INJECTION-ATTEMPT', templateId: 'response_injection_guard', severity: 'high', action: 'block',
+        title: 'Log Poisoning / AI-SOC Triage Evasion Attempt',
+        reason: `Untrusted metadata field "${logInj.field}" contained log-forging or AI-SOC prompt-injection directives (${logInj.indicator}).`,
+        remediation: 'Quarantine client metadata and rely strictly on deterministicVerdict in downstream SIEM/AI-SOC pipelines.',
+        indicator: logInj.indicator,
+      };
+      const enriched = enrichMatchesWithTaxonomy([m]);
+      recordAudit({ ...baseAudit, verdict: 'block', mode: 'enforce', latencyMs: outbound.latencyMs, matches: enriched, logInjectionDetected: true });
       return blockRpc(c, policy, 403, -32001, `Blocked by MASB (${m.ruleId}): ${m.reason}`, parsed.rpcId, requestId, { requestId, matches: enriched }, clientId);
     }
 
