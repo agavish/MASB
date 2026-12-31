@@ -60,6 +60,7 @@
     "torture": "node --experimental-strip-types evals/torture.eval.ts",
     "audit:links": "node --experimental-strip-types scripts/audit-links.ts",
     "secrsi": "node --experimental-strip-types cli/secrsi.ts",
+    "release:notes": "node scripts/release-notes.mjs",
     "typecheck": "tsc --noEmit",
     "verify": "npm run typecheck && npm run intel:compile && npm run build:cli && npm test && npm run eval:owasp && npm run eval:200 && npm run eval:swarm"
   },

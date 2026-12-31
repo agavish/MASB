@@ -23,7 +23,8 @@
   <a href="#how-it-works"><strong>Architecture &amp; SecRSI</strong></a> &nbsp;·&nbsp;
   <a href="#why-was-a-tool-call-blocked"><strong>CLI Diagnostics</strong></a> &nbsp;·&nbsp;
   <a href="#enterprise-sso-and-scim-20"><strong>SSO &amp; SCIM</strong></a> &nbsp;·&nbsp;
-  <a href="docs/DEPLOYMENT.md"><strong>Docs</strong></a>
+  <a href="docs/DEPLOYMENT.md"><strong>Docs</strong></a> &nbsp;·&nbsp;
+  <a href="CHANGELOG.md"><strong>Changelog</strong></a>
 </p>
 
 <p align="center">

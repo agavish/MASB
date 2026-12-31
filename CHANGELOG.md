@@ -1,0 +1,87 @@
+# Changelog
+
+All notable changes to **MASB (MCP Access Security Broker)** are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
+
+## [0.2.8] - 2026-12-31
+
+### Added
+* **NSA CNSA 2.0 Post-Quantum Cryptography (`src/crypto/pqc.ts`):**
+  * **ML-KEM-1024 (FIPS 203)** + HKDF-SHA-384 + **AES-256-GCM** envelope sealing (`pqcSealEnvelope` / `pqcOpenEnvelope`).
+  * **ML-DSA-87 (FIPS 204)** hybrid rulepack signature verification (`RULEPACK_PQC_PUBLIC_KEY`) alongside Ed25519.
+  * **HMAC-SHA-384** session cookies (`pqc.` prefix with transparent read-fallback for legacy `v1` SHA-256 cookies).
+  * Dual audit hash chain (`eventHash` + `eventHashSha384`) and `x-masb-signature-pqc: sha384=...` SIEM webhook signature header.
+  * CNSA 2.0 cryptographic posture exposed on `GET /api/health` and `GET /api/admin/compliance-report`.
+* **OIDC `nonce` Replay Protection:** Embeds a cryptographic `nonce` in the signed OAuth state cookie and enforces strict `id_token.nonce` verification on Okta, Microsoft Entra ID, Google, and generic OIDC callbacks (`401` on replay/mismatch).
+* **Hashed Scoped Agent API Keys (`GET/POST/DELETE /api/admin/agent-keys`):** Generates show-once `masb_ak_<prefix>_<secret>` keys stored only as lookup prefix + SHA-384 hash, with per-key `allowedUpstreams` scoping (`403` outside scope), expiration, and instant revocation (`401`).
+* **Transport & Rate-Limit Headers:** Emits `Strict-Transport-Security` (HSTS) on HTTPS requests and IETF `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset` alongside `Retry-After` on `429` responses.
+* **MITRE ATT&CK v20 + MITRE ATLAS Taxonomy:** Every rule family now maps to `mitreAttackId` and `mitreAtlasId` alongside `OWASP MCP01-MCP10` and `CWE`.
+* **Git-Committable Lockfile (`masb lock`):** Pins local MCP configs into `masb.lock` with CNSA 2.0 SHA-384 + SHA-256 digests and provides `masb lock --check` as a CI/PR drift gate.
+* **1-Click Compliance Report (`GET /api/admin/compliance-report`):** Exports live MCP inventory, risk posture, pin coverage, and telemetry mapped to NIST AI RMF 1.0, ISO/IEC 42001, EU AI Act, OWASP LLM/MCP Top 10, MITRE ATT&CK v20 + ATLAS, and NSA CNSA 2.0.
+
+### Verified
+* `28/28` unit & integration tests, `40/40` OWASP LLM Top 10 evals, `200/200` attacks stopped (`0.0%` FPR), `16/16` anti-swarm & log-poisoning evals, `5/5` torture tiers (`10,000` fuzz inputs, `p99=0.08ms`), and `100/100` SecRSI resilience.
+
+## [0.2.7] - 2026-12-30
+
+### Added
+* **Log-Poisoning & AI-SOC Triage Evasion Defense (`LOG-INJECTION-ATTEMPT`, `CWE-117`, `MCP06`):**
+  * Linear-time `detectLogInjection` and `sanitizeLogField` catch CRLF/ANSI log forging and AI-SOC prompt-injection pretexts in `User-Agent`, `X-Agent-Id`, MCP `clientInfo.name`, and tool names.
+  * Strips control/newline characters before persisting or streaming to SIEM webhooks and attaches a server-authoritative `deterministicVerdict` envelope separated from `untrustedMetadata`.
+* **Expanded Evals:** Added 4 log-poisoning scenarios to `evals/anti-swarm.eval.ts` (`16/16`) and 3 adversarial metadata mutations + 1 benign control to `cli/secrsi.ts` (`26/26` blocked, `0/9` FPR).
+
+## [0.2.6] - 2026-12-29
+
+### Changed
+* **Full Swiss-Editorial CLI UX:** Upgraded every `masb` CLI command (`--help`, `deploy --cf`, `deploy --vercel`, `auth`, `doctor`, `status`, `why`, `scan`, `redteam`, `secrsi`, `sync`, `wrap`, `stdio`) with framed Swiss banners, animated geometric spinners (`◰ ◳ ◲ ◱`), aligned `swissKv` tables, badges, and `█░` risk meters.
+* Cleanly degrades under `!isTTY`, `NO_COLOR`, and `--json`, and keeps `masb stdio` `stdout` 100% pure JSON-RPC by writing visuals strictly to `stderr`.
+
+## [0.2.5] - 2026-12-29
+
+### Added
+* **Live Attack Lab in `/admin/overview`:** 1-click interactive test (`POST /api/admin/demo/live-attack`) that registers a real risky MCP server (`demo-malicious-mcp`), fires 4 live attacks (supply-chain CVE, secret exfil, IMDS SSRF, destructive SQL) through MASB, displays real-time `403` blocks, and cleans up in one click.
+* **5-Tier Battle-Hardening Torture Suite (`npm run torture`):** Live TCP/HTTP/SSE conformance, 10,000-input ReDoS/property fuzzing, 32-way HITL race + hash-chain concurrency test, 200-case benign dev FPR corpus, and fail-closed chaos fault injection.
+* **Threat-Intel Link Integrity Audit (`npm run audit:links`):** Verifies all curated advisory URLs against live sources; fixed broken Endor Labs slug and replaced stale references with primary OSV/GHSA/OWASP links.
+
+### Fixed
+* Added secret-safe `app.onError` handler so storage outages return a clean `500` without leaking internal errors.
+
+## [0.2.4] - 2026-12-28
+
+### Added
+* **Anti-Swarm Defense Pack (ARTEX-ready):**
+  * Autonomous scanner User-Agent & `artex-probe-*` payload blocking (`SWARM-PROBE-IOC`).
+  * Out-of-band exfiltration sink blocking (`webhook.site`, `oast.fun`, `interact.sh`, `pipedream.net`, `requestbin.com`).
+  * Silent bulk-read enumeration and error-burst `429` (`Retry-After: 900`) backoff.
+  * Terse "boring" external `403` mode (full detail preserved in audit logs) and decoy honeypot tools (`HONEYPOT-TRIPWIRE`).
+  * 12-case `evals/anti-swarm.eval.ts` suite wired into `npm run verify`.
+
+## [0.2.3] - 2026-12-28
+
+### Added
+* **Operator Diagnostics CLI:** Added `masb doctor`, `masb status`, and `masb why <ruleId|cve|package|domain>` powered by the new `cli/ui.ts` Swiss visual library.
+* **Feed Anomaly Guard:** Added `>8x` / `<1/8` feed spike/drop anomaly detection to `scripts/compile-intel.ts`.
+* **Agent Skill:** Added read-only `skills/masb/SKILL.md` for coding agents.
+* **Operator-First README:** Refactored `README.md` with scannable quickstarts and collapsible `<details>` reference sections.
+
+## [0.2.2] - 2026-12-28
+
+### Fixed
+* **Idempotent Redeploys (`deploy --cf` / `deploy --vercel`):** Detects already-configured SSO providers and preserves existing `ADMIN_TOKEN`, `PROXY_API_KEY`, and SSO secrets on redeploy instead of re-running the auth wizard.
+
+## [0.2.0] - 2026-12-28
+
+### Added
+* **MASB-Only Traffic Mode (Zero-Bypass):** Blocks unregistered `/mcp?target=` shadow MCPs, enforces Credential Custody by rejecting client-supplied upstream `Authorization` headers, stamps `x-masb-only` proof headers, and exports Cloudflare Gateway egress policies.
+* **OWASP MCP Security Taxonomy & Feed Freshness Watchdog:** Tags every detection/audit event with `MCP01-MCP10`, weakness tags, and CWEs; tracks per-feed health on `/api/health`.
+* **SecRSI v1 (`masb secrsi`):** Adversarial mutation fuzzer and bypass hunter with a `0.0%` false-positive gate (`100/100` resilience).
+* **Hardened Admin Auth:** Server-side logout `jti` revocation, `revoke-all`, login brute-force `429`, 30-minute idle timeout, and optional Admin MFA (`amr`) enforcement.
+* **Enterprise SSO & SCIM 2.0:** Okta, Microsoft Entra ID, GitHub, Google, Cloudflare Access, generic OIDC, and RFC 7643/7644 SCIM 2.0 instant offboarding revocation.
+
+## [0.1.0] - 2026-12-27
+
+### Added
+* Initial public release of `masb-cli` on npm, GHCR (`ghcr.io/agavish/masb`), and Homebrew.
+* Sub-millisecond edge MCP airlock for Cloudflare Workers, Vercel Edge, Docker, and local `masb stdio`.
+* 10/10 OWASP LLM Top 10 (2025) defenses, HITL Approval Gate, Session Taint Graph, Unified LLM Gateway (`/v1/chat/completions`, `/v1/messages`), and automated multi-feed Threat-Intel compilation.

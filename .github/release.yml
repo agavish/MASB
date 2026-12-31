@@ -1,0 +1,32 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+      - intel-bot
+    authors:
+      - github-actions[bot]
+      - dependabot[bot]
+  categories:
+    - title: Security & Post-Quantum Cryptography
+      labels:
+        - security
+        - pqc
+    - title: Features
+      labels:
+        - enhancement
+        - feature
+    - title: CLI & Developer Experience
+      labels:
+        - cli
+        - ux
+    - title: Bug Fixes
+      labels:
+        - bug
+        - fix
+    - title: Documentation & Benchmarks
+      labels:
+        - documentation
+        - evals
+    - title: Other Changes
+      labels:
+        - "*"
