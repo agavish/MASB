@@ -1,3 +1,4 @@
+import { pqcVerifyMlDsa87, sha384Hex } from '../crypto/pqc.ts';
 import type {
   CveRecord,
   DeveloperReputationRecord,
@@ -67,14 +68,15 @@ export function canonicalizeJson(value: unknown, depth = 0): string {
   return '{' + Object.keys(obj).sort().map((k) => `${JSON.stringify(k)}:${canonicalizeJson(obj[k], depth + 1)}`).join(',') + '}';
 }
 
-/** Verifies rulepack schema, SHA-256 checksum, optional Ed25519 signature, monotonic timestamp, and ReDoS safety. */
+/** Verifies rulepack schema, SHA-256/SHA-384 checksum, optional Ed25519 + ML-DSA-87 (NSA CNSA 2.0) signatures, monotonic timestamp, and ReDoS safety. */
 export async function verifyRulepackIntegrity(
   pack: unknown,
   currentGeneratedAt?: string,
-  ed25519PublicKeyB64?: string
+  ed25519PublicKeyB64?: string,
+  mlDsa87PublicKeyB64?: string,
 ): Promise<{ ok: boolean; error?: string }> {
   if (!pack || typeof pack !== 'object') return { ok: false, error: 'Rulepack must be an object' };
-  const p = pack as ThreatRulepack & { signature?: string };
+  const p = pack as ThreatRulepack & { signature?: string; signatureMlDsa87?: string; sha384?: string };
   if (p.schemaVersion !== '1.0') return { ok: false, error: 'Unsupported rulepack schemaVersion' };
   const arrays = [p.cves, p.maliciousPackages, p.maliciousDomains, p.riskyDevelopers, p.campaigns, p.poisoningSignatures, p.dlpPatterns];
   if (!arrays.every(Array.isArray)) return { ok: false, error: 'Rulepack missing required arrays' };
@@ -87,10 +89,17 @@ export async function verifyRulepackIntegrity(
     if (Number.isFinite(currentTs) && incomingTs < currentTs) return { ok: false, error: 'Rulepack rollback rejected (generatedAt older than active rulepack)' };
   }
 
-  const { sha256: claimedHash, signature, ...bodyWithoutHash } = p;
-  const computed = await sha256Hex(JSON.stringify(bodyWithoutHash));
+  const { sha256: claimedHash, sha384: claimedSha384, signature, signatureMlDsa87, ...bodyWithoutHash } = p;
+  const canonicalBody = JSON.stringify(bodyWithoutHash);
+  const computed = await sha256Hex(canonicalBody);
   if (!(await timingSafeEqualStr(computed, claimedHash))) {
     return { ok: false, error: `SHA-256 mismatch (claimed ${claimedHash.slice(0, 12)}, computed ${computed.slice(0, 12)})` };
+  }
+  if (typeof claimedSha384 === 'string' && claimedSha384.length > 0) {
+    const computed384 = await sha384Hex(canonicalBody);
+    if (!(await timingSafeEqualStr(computed384, claimedSha384))) {
+      return { ok: false, error: `CNSA 2.0 SHA-384 mismatch (claimed ${claimedSha384.slice(0, 12)}, computed ${computed384.slice(0, 12)})` };
+    }
   }
 
   if (ed25519PublicKeyB64) {
@@ -102,6 +111,14 @@ export async function verifyRulepackIntegrity(
       if (!valid) return { ok: false, error: 'Rulepack Ed25519 signature verification failed' };
     } catch (err) {
       return { ok: false, error: `Ed25519 verification error: ${(err as Error).message}` };
+    }
+  }
+
+  if (mlDsa87PublicKeyB64) {
+    if (typeof signatureMlDsa87 !== 'string' || !signatureMlDsa87) return { ok: false, error: 'Rulepack missing required CNSA 2.0 ML-DSA-87 signature' };
+    const signedDigest = claimedSha384 || claimedHash;
+    if (!pqcVerifyMlDsa87(signedDigest, signatureMlDsa87, mlDsa87PublicKeyB64)) {
+      return { ok: false, error: 'Rulepack CNSA 2.0 ML-DSA-87 signature verification failed' };
     }
   }
 

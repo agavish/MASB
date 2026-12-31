@@ -16,6 +16,7 @@ export function envToShieldOptions(
     publicOrigin: env.PUBLIC_ORIGIN,
     allowAutoDiscovery: env.ALLOW_AUTO_DISCOVERY !== 'false',
     rulepackPublicKey: env.RULEPACK_PUBLIC_KEY,
+    rulepackPqcPublicKey: env.RULEPACK_PQC_PUBLIC_KEY,
     cfAccessTeamDomain: env.CF_ACCESS_TEAM_DOMAIN,
     cfAccessAud: env.CF_ACCESS_AUD,
     oidcJwksUrl: env.OIDC_JWKS_URL,

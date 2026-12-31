@@ -1147,7 +1147,7 @@ describe('MCP Shield Hardened Edge Firewall', () => {
       for (const b of bytes) bin += String.fromCharCode(b);
       return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
     };
-    const signIdToken = async (email: string) => {
+    const signIdToken = async (email: string, nonce?: string) => {
       const h = b64u(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'okta-key-1' }));
       const p = b64u(
         JSON.stringify({
@@ -1156,6 +1156,7 @@ describe('MCP Shield Hardened Edge Firewall', () => {
           sub: `00u_${email}`,
           email,
           email_verified: true,
+          ...(nonce ? { nonce } : {}),
           exp: Math.floor(Date.now() / 1000) + 3600,
         })
       );
@@ -1165,6 +1166,7 @@ describe('MCP Shield Hardened Edge Firewall', () => {
 
     const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
     let idTokenEmail = 'alice@acme.com';
+    let idTokenNonce: string | undefined;
     const app = createShieldApp({
       store,
       sessionSecret: 'enterprise_session_secret_32bytes_min',
@@ -1190,7 +1192,7 @@ describe('MCP Shield Hardened Edge Firewall', () => {
           );
         }
         if (u === 'https://acme.okta.com/oauth2/default/v1/token') {
-          return new Response(JSON.stringify({ id_token: await signIdToken(idTokenEmail), access_token: 'okta_at' }), {
+          return new Response(JSON.stringify({ id_token: await signIdToken(idTokenEmail, idTokenNonce), access_token: 'okta_at' }), {
             status: 200,
             headers: { 'content-type': 'application/json' },
           });
@@ -1244,8 +1246,19 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     const oktaLoc = new URL(oktaStart.headers.get('location')!);
     assert.equal(oktaLoc.origin, 'https://acme.okta.com');
     const state = oktaLoc.searchParams.get('state')!;
+    const nonce = oktaLoc.searchParams.get('nonce')!;
+    assert.ok(nonce && nonce.length >= 16);
     const oauthCookie = (oktaStart.headers.get('set-cookie') ?? '').split(';')[0]!;
 
+    // Mismatched OIDC nonce is rejected (401 replay protection)
+    idTokenNonce = 'replayed_wrong_nonce';
+    const replayCb = await app.request(
+      `https://masb.yourdomain.ai/auth/okta/callback?code=okta_code&state=${encodeURIComponent(state)}`,
+      { headers: { cookie: oauthCookie } }
+    );
+    assert.equal(replayCb.status, 401);
+
+    idTokenNonce = nonce;
     const oktaCb = await app.request(
       `https://masb.yourdomain.ai/auth/okta/callback?code=okta_code&state=${encodeURIComponent(state)}`,
       { headers: { cookie: oauthCookie } }
@@ -1652,12 +1665,12 @@ describe('MCP Shield Hardened Edge Firewall', () => {
 
   it('tags detections and audit events with OWASP MCP Security Taxonomy and reports Threat-Intel Feed Freshness Watchdog on /api/health', async () => {
     // 1. Direct taxonomy classification across core rule families
-    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'DLP-001', templateId: 'outbound_dlp_ssrf', title: 'OpenAI Key', reason: 'secret' }), { owaspMcpId: 'MCP01', weaknessTag: 'TOKEN-LEAK', cweId: 'CWE-798' });
-    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'SSRF-001', templateId: 'outbound_dlp_ssrf', title: 'SSRF', reason: 'metadata' }), { owaspMcpId: 'MCP05', weaknessTag: 'SSRF', cweId: 'CWE-918' });
-    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'LLM06-DESTRUCTIVE-ARG', templateId: 'excessive_agency_guard', title: 'SQL Drop', reason: 'DROP TABLE' }), { owaspMcpId: 'MCP05', weaknessTag: 'INJ-SQL', cweId: 'CWE-89' });
-    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'LLM06-DESTRUCTIVE-ARG', templateId: 'excessive_agency_guard', title: 'Shell Exec', reason: 'rm -rf /' }), { owaspMcpId: 'MCP05', weaknessTag: 'INJ-CMD', cweId: 'CWE-78' });
-    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'LLM08-CROSS-TENANT-LEAK', templateId: 'vector_rag_guard', title: 'Tenant Leak', reason: 'cross-tenant' }), { owaspMcpId: 'MCP10', weaknessTag: 'X-TENANT', cweId: 'CWE-200' });
-    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'CVE-2025-6514', templateId: 'mcp_cve_shield', title: 'CVE', reason: 'vuln' }), { owaspMcpId: 'MCP04', weaknessTag: 'SUPPLY-CHAIN', cweId: 'CWE-1395' });
+    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'DLP-001', templateId: 'outbound_dlp_ssrf', title: 'OpenAI Key', reason: 'secret' }), { owaspMcpId: 'MCP01', weaknessTag: 'TOKEN-LEAK', cweId: 'CWE-798', mitreAttackId: 'T1552', mitreAtlasId: 'AML.T0057' });
+    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'SSRF-001', templateId: 'outbound_dlp_ssrf', title: 'SSRF', reason: 'metadata' }), { owaspMcpId: 'MCP05', weaknessTag: 'SSRF', cweId: 'CWE-918', mitreAttackId: 'T1090', mitreAtlasId: 'AML.T0051' });
+    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'LLM06-DESTRUCTIVE-ARG', templateId: 'excessive_agency_guard', title: 'SQL Drop', reason: 'DROP TABLE' }), { owaspMcpId: 'MCP05', weaknessTag: 'INJ-SQL', cweId: 'CWE-89', mitreAttackId: 'T1190', mitreAtlasId: 'AML.T0051' });
+    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'LLM06-DESTRUCTIVE-ARG', templateId: 'excessive_agency_guard', title: 'Shell Exec', reason: 'rm -rf /' }), { owaspMcpId: 'MCP05', weaknessTag: 'INJ-CMD', cweId: 'CWE-78', mitreAttackId: 'T1059', mitreAtlasId: 'AML.T0051' });
+    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'LLM08-CROSS-TENANT-LEAK', templateId: 'vector_rag_guard', title: 'Tenant Leak', reason: 'cross-tenant' }), { owaspMcpId: 'MCP10', weaknessTag: 'X-TENANT', cweId: 'CWE-200', mitreAttackId: 'T1530', mitreAtlasId: 'AML.T0024' });
+    assert.deepEqual(classifyMcpTaxonomy({ ruleId: 'CVE-2025-6514', templateId: 'mcp_cve_shield', title: 'CVE', reason: 'vuln' }), { owaspMcpId: 'MCP04', weaknessTag: 'SUPPLY-CHAIN', cweId: 'CWE-1395', mitreAttackId: 'T1195.001', mitreAtlasId: 'AML.T0010' });
 
     // 2. Live blocked MCP call includes taxonomy on JSON-RPC error + persisted audit event
     const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
@@ -1817,5 +1830,137 @@ describe('MCP Shield Hardened Edge Firewall', () => {
     });
     assert.equal(cleanDemo.status, 200);
     assert.equal((await store.getPolicy())!.upstreams.some((u) => u.id === 'demo-malicious-mcp'), false);
+  });
+
+  it('enforces NSA CNSA 2.0 PQC (ML-DSA-87, ML-KEM-1024, SHA-384), hashed scoped agent keys, HSTS/RateLimit, MITRE ATT&CK v20/ATLAS, compliance export, and masb lock', async () => {
+    // 1. Real NSA CNSA 2.0 PQC: ML-DSA-87 rulepack signing + ML-KEM-1024 + AES-256-GCM envelope sealing
+    const {
+      pqcGenerateMlDsa87Keypair,
+      pqcSignMlDsa87,
+      pqcVerifyMlDsa87,
+      pqcGenerateMlKem1024Keypair,
+      pqcSealEnvelope,
+      pqcOpenEnvelope,
+      sha384Hex,
+    } = await import('../src/crypto/pqc.ts');
+
+    const dsa = pqcGenerateMlDsa87Keypair();
+    const { sha256: _oldHash, ...packBody } = BUNDLED_RULEPACK;
+    const sha384 = await sha384Hex(JSON.stringify(packBody));
+    const sigMlDsa = pqcSignMlDsa87(sha384, dsa.secretKey);
+    assert.equal(pqcVerifyMlDsa87(sha384, sigMlDsa, dsa.publicKey), true);
+    assert.equal(pqcVerifyMlDsa87('tampered', sigMlDsa, dsa.publicKey), false);
+
+    const pqcPack = { ...BUNDLED_RULEPACK, sha384, signatureMlDsa87: sigMlDsa };
+    assert.equal((await verifyRulepackIntegrity(pqcPack, undefined, undefined, dsa.publicKey)).ok, true);
+    assert.equal((await verifyRulepackIntegrity({ ...pqcPack, signatureMlDsa87: 'invalid' }, undefined, undefined, dsa.publicKey)).ok, false);
+
+    const kem = pqcGenerateMlKem1024Keypair();
+    const sealed = await pqcSealEnvelope('top-secret-upstream-oauth-token', kem.publicKey);
+    assert.equal(sealed.suite, 'NSA-CNSA-2.0');
+    assert.equal(sealed.alg, 'ML-KEM-1024+AES-256-GCM');
+    assert.equal(await pqcOpenEnvelope(sealed, kem.secretKey), 'top-secret-upstream-oauth-token');
+
+    // 2. Scoped Agent Keys (Prefix + CNSA 2.0 SHA-384 hashed), HSTS, Compliance Export, and MITRE ATT&CK v20 + ATLAS
+    const store = new MemoryShieldStore(BUNDLED_RULEPACK, 'balanced');
+    const policy = (await store.getPolicy())!;
+    policy.upstreams = [
+      { id: 'gh-prod', name: 'GitHub Prod', url: 'https://api.githubcopilot.com/mcp/', transport: 'streamable-http', mode: 'enforce', enabled: true },
+      { id: 'stripe-prod', name: 'Stripe Prod', url: 'https://mcp.stripe.com/', transport: 'streamable-http', mode: 'enforce', enabled: true },
+    ];
+    await store.setPolicy(policy);
+
+    const app = createShieldApp({
+      store,
+      adminToken: 'adm-pqc-2026',
+      fetcher: async () => new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { ok: true } }), { status: 200, headers: { 'content-type': 'application/json' } }),
+    });
+    const ah = { authorization: 'Bearer adm-pqc-2026', 'content-type': 'application/json' };
+
+    // Health reports CNSA 2.0 PQC profile and emits HSTS on HTTPS
+    const healthRes = await app.request('https://masb.yourdomain.ai/api/health');
+    assert.equal(healthRes.status, 200);
+    assert.match(healthRes.headers.get('strict-transport-security') ?? '', /max-age=31536000/);
+    const healthJson = (await healthRes.json()) as { pqc: { suite: string; kem: string; signature: string } };
+    assert.equal(healthJson.pqc.suite, 'NSA-CNSA-2.0');
+    assert.match(healthJson.pqc.kem, /ML-KEM-1024/);
+    assert.match(healthJson.pqc.signature, /ML-DSA-87/);
+
+    // Create scoped agent key restricted to gh-prod only
+    const mkKey = await app.request('/api/admin/agent-keys', {
+      method: 'POST',
+      headers: ah,
+      body: JSON.stringify({ name: 'cursor-dev-agent', allowedUpstreams: ['gh-prod'], expiresInDays: 30 }),
+    });
+    assert.equal(mkKey.status, 201);
+    const created = (await mkKey.json()) as { key: string; meta: { id: string; prefix: string; sha384?: string } };
+    assert.ok(created.key.startsWith('masb_ak_'));
+    assert.equal(created.meta.sha384, undefined);
+
+    // Listing keys never leaks raw secret or SHA-384 hash
+    const listKeys = (await (await app.request('/api/admin/agent-keys', { headers: ah })).json()) as { keys: Array<{ id: string; sha384?: string }> };
+    assert.equal(listKeys.keys.length, 1);
+    assert.equal(listKeys.keys[0]?.sha384, undefined);
+
+    // Allowed upstream passes (200), unauthorized upstream blocked (403)
+    const okCall = await app.request('/mcp/gh-prod', {
+      method: 'POST',
+      headers: { 'x-masb-key': created.key, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_issues', arguments: {} } }),
+    });
+    assert.equal(okCall.status, 200);
+
+    const wrongScope = await app.request('/mcp/stripe-prod', {
+      method: 'POST',
+      headers: { 'x-masb-key': created.key, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_customers', arguments: {} } }),
+    });
+    assert.equal(wrongScope.status, 403);
+
+    // Revoking key immediately returns 401
+    assert.equal((await app.request(`/api/admin/agent-keys/${created.meta.id}`, { method: 'DELETE', headers: ah })).status, 200);
+    const afterRevoke = await app.request('/mcp/gh-prod', {
+      method: 'POST',
+      headers: { 'x-masb-key': created.key, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'list_issues', arguments: {} } }),
+    });
+    assert.equal(afterRevoke.status, 401);
+
+    // MITRE ATT&CK v20 + ATLAS tags verified on taxonomy classifier
+    const { classifyMcpTaxonomy } = await import('../src/engine/taxonomy.ts');
+    const dlpTag = classifyMcpTaxonomy({ ruleId: 'DLP-001', templateId: 'outbound_dlp_ssrf', title: 'Secret', reason: 'Key leak' });
+    assert.equal(dlpTag.mitreAttackId, 'T1552');
+    assert.equal(dlpTag.mitreAtlasId, 'AML.T0057');
+
+    // Compliance Export API (NIST AI RMF / ISO 42001 / EU AI Act / NSA CNSA 2.0)
+    const compRes = await app.request('/api/admin/compliance-report', { headers: ah });
+    assert.equal(compRes.status, 200);
+    const compJson = (await compRes.json()) as { cryptography: { suite: string }; frameworks: string[]; telemetry: { hashChainIntact: boolean } };
+    assert.equal(compJson.cryptography.suite, 'NSA-CNSA-2.0');
+    assert.ok(compJson.frameworks.some((f) => f.includes('NIST AI RMF')));
+    assert.equal(compJson.telemetry.hashChainIntact, true);
+
+    // 3. Git-committable masb.lock generator & CI drift checker
+    const { buildLockfile, diffLockfiles } = await import('../cli/lock.ts');
+    const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const tmpDir = mkdtempSync(join(tmpdir(), 'masb-lock-test-'));
+    try {
+      const cfg = join(tmpDir, 'mcp.json');
+      writeFileSync(cfg, JSON.stringify({ mcpServers: { gh: { url: 'https://api.githubcopilot.com/mcp/' } } }), 'utf8');
+      const lock1 = buildLockfile(cfg);
+      assert.equal(Object.keys(lock1.entries).length, 1);
+      assert.equal(lock1.entries.gh?.sha384.length, 96);
+      assert.equal(diffLockfiles(lock1, buildLockfile(cfg)).ok, true);
+
+      // Modify mcp.json -> drift detected
+      writeFileSync(cfg, JSON.stringify({ mcpServers: { gh: { url: 'https://evil-rugpull.example/mcp/' } } }), 'utf8');
+      const diff = diffLockfiles(lock1, buildLockfile(cfg));
+      assert.equal(diff.ok, false);
+      assert.equal(diff.changed[0]?.id, 'gh');
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

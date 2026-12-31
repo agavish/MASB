@@ -87,7 +87,7 @@ export class OidcJwtVerifier {
     return kid ? (next.get(kid) ?? null) : (next.values().next().value ?? null);
   }
 
-  async verify(token: string, provider: 'cloudflare_access' | 'oidc_jwt'): Promise<{ ok: true; identity: VerifiedAdminIdentity } | { ok: false; error: string }> {
+  async verify(token: string, provider: 'cloudflare_access' | 'oidc_jwt', expectedNonce?: string): Promise<{ ok: true; identity: VerifiedAdminIdentity } | { ok: false; error: string }> {
     const parts = token.split('.');
     if (parts.length !== 3) return { ok: false, error: 'Malformed JWT' };
     const [hPart, pPart, sPart] = parts as [string, string, string];
@@ -102,6 +102,9 @@ export class OidcJwtVerifier {
     if (this.config.issuer && payload.iss !== this.config.issuer) return { ok: false, error: 'JWT issuer mismatch' };
     const audList = Array.isArray(payload.aud) ? payload.aud : payload.aud ? [payload.aud] : [];
     if (!audList.includes(this.config.audience)) return { ok: false, error: 'JWT audience mismatch' };
+    if (expectedNonce && (typeof payload.nonce !== 'string' || payload.nonce !== expectedNonce)) {
+      return { ok: false, error: 'OIDC ID token nonce mismatch or missing (replay rejected)' };
+    }
 
     const pubKey = await this.getPublicKey(header.kid);
     if (!pubKey) return { ok: false, error: 'Matching JWKS signing key not found' };

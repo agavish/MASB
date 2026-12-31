@@ -1,6 +1,6 @@
 {
   "name": "masb-cli",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -64,6 +64,7 @@
     "verify": "npm run typecheck && npm run intel:compile && npm run build:cli && npm test && npm run eval:owasp && npm run eval:200 && npm run eval:swarm"
   },
   "dependencies": {
+    "@noble/post-quantum": "^0.8.2",
     "hono": "^4.6.14"
   },
   "devDependencies": {

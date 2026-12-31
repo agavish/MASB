@@ -61,6 +61,17 @@ export interface UpstreamRiskRank {
 }
 export interface ScopedExclusion { id: string; upstreamId: string; ruleId: string; toolName?: string; reason: string; createdAt: string; expiresAt?: string }
 
+export interface ScopedAgentKey {
+  id: string;
+  name: string;
+  prefix: string;
+  sha384: string;
+  allowedUpstreams?: string[];
+  expiresAt?: string;
+  createdAt: string;
+  revokedAt?: string;
+}
+
 export interface PolicyConfig {
   preset: PolicyPreset | 'custom'; emergencyLockdown: boolean; masbOnlyMode?: boolean; reputationThreshold: number;
   templates: Record<TemplateId, RuleAction>;
@@ -69,6 +80,7 @@ export interface PolicyConfig {
   ragPolicy?: { enforceTenantScope?: boolean; agentTenants?: Record<string, string>; maxTopK?: number };
   hitlApprovals?: { enabled: boolean; ttlSeconds?: number; webhookUrl?: string };
   antiSwarm?: { terseErrors?: boolean; honeypotTools?: string[]; maxErrorsPerMinute?: number; maxUniqueReadsPerMinute?: number };
+  scopedAgentKeys?: ScopedAgentKey[];
   llmAllowedTargets?: string[];
   allowlist: { domains: string[]; packages: string[]; developers: string[]; tools: string[] };
   denylist: { domains: string[]; packages: string[]; developers: string[]; tools: string[] };
@@ -78,6 +90,8 @@ export interface McpTaxonomyTag {
   owaspMcpId: 'MCP01' | 'MCP02' | 'MCP03' | 'MCP04' | 'MCP05' | 'MCP06' | 'MCP07' | 'MCP08' | 'MCP09' | 'MCP10';
   weaknessTag: string;
   cweId?: string;
+  mitreAttackId?: string;
+  mitreAtlasId?: string;
 }
 export interface RuleMatch {
   ruleId: string; templateId: TemplateId; severity: Severity; action: RuleAction; title: string; reason: string;
@@ -92,7 +106,7 @@ export interface AuditEvent {
   id: string; ts: string; requestId: string; clientId: string; upstreamId: string; upstreamUrl: string; mcpMethod: string; toolName?: string;
   verdict: 'allow' | 'block' | 'would_block' | 'log_only' | 'admin_change'; mode?: UpstreamMode; synthetic?: boolean; latencyMs: number;
   rulepackVersion: string; matches: RuleMatch[]; redactedPreview?: string; driftDetected?: boolean; pinnedHash?: string;
-  adminAction?: string; seq?: number; prevHash?: string; eventHash?: string;
+  adminAction?: string; seq?: number; prevHash?: string; eventHash?: string; eventHashSha384?: string;
   logInjectionDetected?: boolean;
   untrustedMetadata?: { userAgent?: string; clientName?: string; agentHeader?: string; sanitized: boolean };
   deterministicVerdict?: { authoritative: true; verdict: string; ruleIds: string[]; owaspMcp: string[]; logInjectionDetected: boolean };

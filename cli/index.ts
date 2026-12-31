@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { detectConfiguredAuthProviders, runAuthWizard } from './auth.ts';
 import { printWhy, runDoctor, runStatus } from './inspect.ts';
+import { runLockCommand } from './lock.ts';
 import { runRedTeam } from './redteam.ts';
 import { DEFAULT_MCP_CONFIG_PATHS, scanTargets } from './scan.ts';
 import { runSecRsiLoop } from './secrsi.ts';
@@ -19,8 +20,8 @@ import { wrapMcpConfigFile } from './wrap.ts';
 
 const PKG_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI_VERSION = (() => {
-  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.2.7'; }
-  catch { return '0.2.7'; }
+  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.2.8'; }
+  catch { return '0.2.8'; }
 })();
 
 const printHelp = () => {
@@ -33,6 +34,7 @@ const printHelp = () => {
     ${c.boneBold('masb doctor')} [--url <https://...>] [--json]             Check MASB routing, local configs, CVEs & live edge health
     ${c.boneBold('masb status')} [--url <https://...>] [--json]             Inspect rulepack version, feed freshness watchdog & auth
     ${c.boneBold('masb why')} <ruleId|cve|package|domain> [--json]          Explain why an MCP server, domain, or rule was blocked
+    ${c.boneBold('masb lock')} [--path <mcp.json>] [--out masb.lock]        Pin MCP configs to a Git-committable CNSA 2.0 SHA-384 lockfile
     ${c.boneBold('masb scan')} [--path <dir|file>] [--json]                 Audit local mcp.json & SKILL.md files
     ${c.boneBold('masb redteam')} [--url <https://...>] [--key <KEY>]       Run 10/10 OWASP LLM Top 10 red-team scorecard
     ${c.boneBold('masb secrsi')} [--json] [--fail-on-bypass]                Run SecRSI adversarial mutation fuzzer & bypass hunter
@@ -401,6 +403,16 @@ async function main() {
     }
     console.log('');
     return;
+  }
+
+  if (cmd === 'lock') {
+    const code = runLockCommand({
+      configPath: opt('--path') ?? opt('--config') ?? args.slice(1).find((a) => !a.startsWith('-')),
+      outPath: opt('--out') ?? 'masb.lock',
+      check: args.includes('--check'),
+      json: args.includes('--json'),
+    });
+    process.exit(code);
   }
 
   if (cmd === 'stdio') {

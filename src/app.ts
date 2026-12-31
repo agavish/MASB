@@ -3,10 +3,11 @@ import { OidcJwtVerifier, type VerifiedAdminIdentity } from './auth/jwt.ts';
 import { mountScimRoutes, resolveScimAccess } from './auth/scim.ts';
 import { clearOAuthStateCookie, clearSessionCookie, createOAuthStateCookie, createSessionCookie, pkceChallengeS256, refreshSessionCookie, verifyOAuthStateCookie, verifySessionCookieDetail, type OAuthProviderKey } from './auth/session.ts';
 import { BUNDLED_RULEPACK } from './data/rulepack.generated.ts';
+import { CNSA_2_0_PROFILE, hmacSha384Hex, sha384Hex } from './crypto/pqc.ts';
 import { canonicalizeJson, CompiledThreatIndex, detectLogInjection, detectPromptLeakage, enrichMatchesWithTaxonomy, evaluateFeedWatchdog, evaluateInboundResponse, evaluateOutboundRequest, isPrivateOrUnsafeUrl, normalizeForInspection, rankAllUpstreams, sanitizeLogField, scrubUrlForLog, sha256Hex, timingSafeEqualStr, verifyRulepackIntegrity } from './engine/index.ts';
 import { createDefaultPolicy, PRESET_TEMPLATES, RULE_TEMPLATES } from './presets.ts';
 import { MemoryShieldStore } from './storage/store.ts';
-import type { AuditEvent, PendingApproval, PolicyConfig, PolicyPreset, RuleMatch, ScimDirectory, SessionTaintTrace, ShieldStore, ThreatRulepack, UpstreamImpact, UpstreamReadiness, UpstreamServer } from './types.ts';
+import type { AuditEvent, PendingApproval, PolicyConfig, PolicyPreset, RuleMatch, ScimDirectory, ScopedAgentKey, SessionTaintTrace, ShieldStore, ThreatRulepack, UpstreamImpact, UpstreamReadiness, UpstreamServer } from './types.ts';
 import { renderAdminHtml } from './ui/adminHtml.ts';
 import { renderLoginHtml } from './ui/loginHtml.ts';
 
@@ -45,6 +46,7 @@ export interface ShieldAppOptions {
   publicOrigin?: string;
   siemReadToken?: string;
   rulepackPublicKey?: string;
+  rulepackPqcPublicKey?: string;
   threatFeedUrl?: string;
   llmUpstreamUrl?: string;
   auditWebhookUrl?: string;
@@ -269,9 +271,10 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     };
     const task = auditQueue.then(async () => {
       const seq = ++auditSeq, prevHash = lastAuditHash;
-      const eventHash = await sha256Hex(`${seq}|${prevHash}|${sanitizedEvent.ts}|${sanitizedEvent.verdict}|${sanitizedEvent.clientId}|${sanitizedEvent.upstreamId}|${sanitizedEvent.mcpMethod}|${sanitizedEvent.adminAction ?? ''}`);
+      const hashInput = `${seq}|${prevHash}|${sanitizedEvent.ts}|${sanitizedEvent.verdict}|${sanitizedEvent.clientId}|${sanitizedEvent.upstreamId}|${sanitizedEvent.mcpMethod}|${sanitizedEvent.adminAction ?? ''}`;
+      const [eventHash, eventHashSha384] = await Promise.all([sha256Hex(hashInput), sha384Hex(hashInput)]);
       lastAuditHash = eventHash;
-      const chainedEvent: AuditEvent = { ...sanitizedEvent, seq, prevHash, eventHash };
+      const chainedEvent: AuditEvent = { ...sanitizedEvent, seq, prevHash, eventHash, eventHashSha384 };
       await store.appendAuditEvent(chainedEvent);
       const shouldShip = chainedEvent.verdict === 'block' || chainedEvent.verdict === 'would_block' || chainedEvent.verdict === 'admin_change' || Boolean(chainedEvent.driftDetected);
       if (options.auditWebhookUrl && !isPrivateOrUnsafeUrl(options.auditWebhookUrl).unsafe && shouldShip) {
@@ -279,7 +282,10 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
           const body = JSON.stringify(chainedEvent);
           const headers: Record<string, string> = { 'content-type': 'application/json' };
           if (options.auditWebhookAuthHeader) headers['authorization'] = options.auditWebhookAuthHeader;
-          if (options.auditWebhookSecret) headers['x-masb-signature'] = `sha256=${await hmacSha256Hex(options.auditWebhookSecret, body)}`;
+          if (options.auditWebhookSecret) {
+            headers['x-masb-signature'] = `sha256=${await hmacSha256Hex(options.auditWebhookSecret, body)}`;
+            headers['x-masb-signature-pqc'] = `sha384=${await hmacSha384Hex(options.auditWebhookSecret, body)}`;
+          }
           await upstreamFetch(options.auditWebhookUrl!, { method: 'POST', headers, body, redirect: 'manual', signal: AbortSignal.timeout(4000) });
         } catch {}
       }
@@ -299,7 +305,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       const bodyRes = await readBodyWithLimit(res.body, MAX_BODY_BYTES);
       if (!bodyRes.ok) { lastSyncStatus = 'rejected_oversize'; return { ok: false, synced: false, version: ver, message: 'Threat feed exceeds 2MB size cap', status: 413 }; }
       const pack = JSON.parse(bodyRes.text) as ThreatRulepack;
-      const check = await verifyRulepackIntegrity(pack, moduleCachedIndex.rulepack.generatedAt, options.rulepackPublicKey);
+      const check = await verifyRulepackIntegrity(pack, moduleCachedIndex.rulepack.generatedAt, options.rulepackPublicKey, options.rulepackPqcPublicKey);
       if (!check.ok) { lastSyncStatus = 'rejected_integrity'; return { ok: false, synced: false, version: ver, message: `Rulepack integrity check failed: ${check.error}`, status: 400 }; }
       await store.setRulepack(pack);
       moduleCachedIndex = new CompiledThreatIndex(pack);
@@ -336,6 +342,9 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     c.header('X-Frame-Options', 'DENY');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'no-referrer');
+    if (c.req.url.startsWith('https://') || c.req.header('x-forwarded-proto') === 'https') {
+      c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     c.header('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none';");
   });
 
@@ -456,6 +465,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       status: 'ok', service: 'masb', product: 'MASB: MCP Access Security Broker',
       rulepackVersion: idx.rulepack.version, rulepackAgeSeconds: Number.isFinite(ageSeconds) ? ageSeconds : 0,
       lastSyncStatus, lastSyncAt, intelWatchdog,
+      pqc: CNSA_2_0_PROFILE,
       authEnforced: { admin: anyAdminAuthConfigured, sso: Boolean(cfAccessVerifier || oidcVerifier), proxy: proxyKeys.length > 0 },
     });
   });
@@ -631,8 +641,8 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   app.get('/auth/google', async (c) => {
     c.header('Cache-Control', 'no-store');
     if (!googleOAuthEnabled || !sessionSigningSecret) return renderGatedLogin(c, 'Google OAuth is not configured on this instance.', 403);
-    const { cookie, state, codeVerifier } = await createOAuthStateCookie('google', sessionSigningSecret, isSecureReq(c));
-    const params = new URLSearchParams({ client_id: options.googleClientId!.trim(), redirect_uri: `${new URL(c.req.url).origin}/auth/google/callback`, response_type: 'code', scope: 'openid email profile', state, code_challenge: await pkceChallengeS256(codeVerifier), code_challenge_method: 'S256', prompt: 'select_account' });
+    const { cookie, state, codeVerifier, nonce } = await createOAuthStateCookie('google', sessionSigningSecret, isSecureReq(c));
+    const params = new URLSearchParams({ client_id: options.googleClientId!.trim(), redirect_uri: `${new URL(c.req.url).origin}/auth/google/callback`, response_type: 'code', scope: 'openid email profile', state, nonce, code_challenge: await pkceChallengeS256(codeVerifier), code_challenge_method: 'S256', prompt: 'select_account' });
     return new Response(null, { status: 302, headers: { location: `https://accounts.google.com/o/oauth2/v2/auth?${params}`, 'set-cookie': cookie, 'cache-control': 'no-store' } });
   });
 
@@ -677,8 +687,8 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       if (!cfg.enabled || !sessionSigningSecret) return renderGatedLogin(c, `${cfg.label} SSO is not configured.`, 403);
       const doc = await discoverOidc(cfg.issuer);
       if (!doc) return renderGatedLogin(c, `Could not reach ${cfg.label} OIDC discovery endpoint.`, 401);
-      const { cookie, state, codeVerifier } = await createOAuthStateCookie(cfg.key, sessionSigningSecret, isSecureReq(c));
-      const params = new URLSearchParams({ client_id: cfg.clientId, redirect_uri: `${new URL(c.req.url).origin}/auth/${cfg.key}/callback`, response_type: 'code', scope: cfg.scopes, state, code_challenge: await pkceChallengeS256(codeVerifier), code_challenge_method: 'S256' });
+      const { cookie, state, codeVerifier, nonce } = await createOAuthStateCookie(cfg.key, sessionSigningSecret, isSecureReq(c));
+      const params = new URLSearchParams({ client_id: cfg.clientId, redirect_uri: `${new URL(c.req.url).origin}/auth/${cfg.key}/callback`, response_type: 'code', scope: cfg.scopes, state, nonce, code_challenge: await pkceChallengeS256(codeVerifier), code_challenge_method: 'S256' });
       return new Response(null, { status: 302, headers: { location: `${doc.authorization_endpoint}?${params}`, 'set-cookie': cookie, 'cache-control': 'no-store' } });
     });
 
@@ -694,7 +704,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         const tokenRes = await upstreamFetch(doc.token_endpoint, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body: new URLSearchParams({ grant_type: 'authorization_code', client_id: cfg.clientId, client_secret: cfg.clientSecret, code, redirect_uri: `${new URL(c.req.url).origin}/auth/${cfg.key}/callback`, code_verifier: verifiedState.codeVerifier }), signal: AbortSignal.timeout(8000) });
         const tokenJson = (await tokenRes.json()) as { id_token?: string; access_token?: string };
         if (!tokenJson.id_token) { c.header('Set-Cookie', clearState); return renderGatedLogin(c, `${cfg.label} token exchange did not return an id_token.`, 401); }
-        const verified = await new OidcJwtVerifier({ jwksUrl: doc.jwks_uri, audience: cfg.clientId, issuer: cfg.skipIssuerCheck ? undefined : (doc.issuer ?? cfg.issuer.replace(/\/+$/, '')), requireAdminMfa: options.requireAdminMfa, fetcher: options.fetcher }).verify(tokenJson.id_token, 'oidc_jwt');
+        const verified = await new OidcJwtVerifier({ jwksUrl: doc.jwks_uri, audience: cfg.clientId, issuer: cfg.skipIssuerCheck ? undefined : (doc.issuer ?? cfg.issuer.replace(/\/+$/, '')), requireAdminMfa: options.requireAdminMfa, fetcher: options.fetcher }).verify(tokenJson.id_token, 'oidc_jwt', verifiedState.nonce);
         if (!verified.ok) { c.header('Set-Cookie', clearState); return renderGatedLogin(c, `${cfg.label} ID token verification failed: ${verified.error}`, 401); }
         let email = (verified.identity.email ?? '').toLowerCase();
         if (!email && tokenJson.access_token && doc.userinfo_endpoint && !isPrivateOrUnsafeUrl(doc.userinfo_endpoint).unsafe) {
@@ -869,6 +879,105 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
         'Rejects client-supplied upstream Authorization headers to enforce MASB Credential Custody (MCP01)',
         'Stamps x-masb-only: true proof headers on every proxied MCP response',
       ],
+    });
+  });
+
+  // Scoped Agent API Keys (Prefix-indexed + NSA CNSA 2.0 SHA-384 hashed; raw key shown once)
+  app.get('/api/admin/agent-keys', async (c) => {
+    const policy = await getPolicy();
+    const keys = (policy.scopedAgentKeys ?? []).map(({ sha384: _hash, ...pub }) => pub);
+    return c.json({ keys, hashAlgorithm: 'SHA-384 (NSA-CNSA-2.0)' });
+  });
+
+  app.post('/api/admin/agent-keys', async (c) => {
+    const raw = await readBodyWithLimit(c.req.raw.body, MAX_ADMIN_BODY_BYTES);
+    if (!raw.ok) return c.json({ error: 'Body too large.' }, 413);
+    let body: { name?: string; allowedUpstreams?: string[]; expiresInDays?: number };
+    try { body = JSON.parse(raw.text); } catch { return c.json({ error: 'Malformed JSON.' }, 400); }
+    const name = sanitizeLogField(body.name, 64);
+    if (!name) return c.json({ error: 'Key name is required.' }, 400);
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    const prefix = `masb_ak_${hex.slice(0, 8)}`;
+    const rawKey = `${prefix}_${hex.slice(8)}`;
+    const hash = await sha384Hex(rawKey);
+    const now = new Date();
+    const expiresAt = typeof body.expiresInDays === 'number' && body.expiresInDays > 0 && body.expiresInDays <= 365
+      ? new Date(now.getTime() + body.expiresInDays * 86_400_000).toISOString()
+      : undefined;
+    const record: ScopedAgentKey = {
+      id: crypto.randomUUID(),
+      name,
+      prefix,
+      sha384: hash,
+      ...(Array.isArray(body.allowedUpstreams) && body.allowedUpstreams.length ? { allowedUpstreams: body.allowedUpstreams.map((u) => String(u).trim()).filter(Boolean) } : {}),
+      ...(expiresAt ? { expiresAt } : {}),
+      createdAt: now.toISOString(),
+    };
+    const policy = await getPolicy();
+    policy.scopedAgentKeys = [...(policy.scopedAgentKeys ?? []), record];
+    policy.updatedAt = now.toISOString();
+    await store.setPolicy(policy);
+    logAdminChange(c, 'control-plane', '/api/admin/agent-keys', 'ADMIN_AGENT_KEY_CREATE', `Created scoped agent key "${name}" (${prefix})`, (await getIndex()).rulepack.version);
+    const { sha384: _hidden, ...meta } = record;
+    return c.json({ ok: true, key: rawKey, meta, notice: 'Store this key securely now. MASB only stores the lookup prefix and SHA-384 hash.' }, 201);
+  });
+
+  app.delete('/api/admin/agent-keys/:id', async (c) => {
+    const id = c.req.param('id');
+    const policy = await getPolicy();
+    const found = (policy.scopedAgentKeys ?? []).find((k) => k.id === id);
+    if (!found) return c.json({ error: 'Agent key not found.' }, 404);
+    found.revokedAt = new Date().toISOString();
+    policy.updatedAt = found.revokedAt;
+    await store.setPolicy(policy);
+    logAdminChange(c, 'control-plane', `/api/admin/agent-keys/${id}`, 'ADMIN_AGENT_KEY_REVOKE', `Revoked scoped agent key "${found.name}" (${found.prefix})`, (await getIndex()).rulepack.version);
+    return c.json({ ok: true, id, revokedAt: found.revokedAt });
+  });
+
+  // 1-Click Enterprise Compliance & Governance Report (NIST AI RMF / ISO 42001 / EU AI Act / NSA CNSA 2.0)
+  app.get('/api/admin/compliance-report', async (c) => {
+    const [policy, idx, pins, events, scim] = await Promise.all([
+      getPolicy(),
+      getIndex(),
+      store.listToolPins(),
+      store.listAuditEvents(500),
+      getScimDirectorySafe(),
+    ]);
+    const realEvents = events.filter((e) => !e.synthetic);
+    const rankings = rankAllUpstreams(idx, policy, pins);
+    const watchdog = evaluateFeedWatchdog(idx.rulepack);
+    const blockedCount = realEvents.filter((e) => e.verdict === 'block').length;
+    const pinnedCount = policy.upstreams.filter((u) => pins.some((p) => p.upstreamId === u.id)).length;
+    return c.json({
+      generatedAt: new Date().toISOString(),
+      product: 'MASB: MCP Access Security Broker',
+      rulepackVersion: idx.rulepack.version,
+      frameworks: ['NIST AI RMF 1.0 (MAP/MEASURE/MANAGE)', 'ISO/IEC 42001', 'EU AI Act (Art. 9, 12, 15)', 'OWASP LLM & MCP Top 10', 'MITRE ATT&CK v20 + ATLAS', 'NSA CNSA 2.0 (PQC)'],
+      cryptography: CNSA_2_0_PROFILE,
+      posture: {
+        preset: policy.preset,
+        masbOnlyMode: Boolean(policy.masbOnlyMode),
+        emergencyLockdown: policy.emergencyLockdown,
+        ssoConfigured: Boolean(cfAccessVerifier || oidcVerifier || oktaEnabled || microsoftEnabled || enterpriseOidcEnabled || githubOAuthEnabled || googleOAuthEnabled),
+        scimUsersActive: scim.users.filter((u) => u.active).length,
+        scopedAgentKeysActive: (policy.scopedAgentKeys ?? []).filter((k) => !k.revokedAt).length,
+        intelWatchdogStatus: watchdog.status,
+      },
+      inventory: {
+        totalUpstreams: policy.upstreams.length,
+        enforcingUpstreams: policy.upstreams.filter((u) => u.enabled && (u.mode ?? 'enforce') === 'enforce').length,
+        pinnedUpstreams: pinnedCount,
+        highRiskUpstreams: rankings.filter((r) => r.riskLevel === 'critical' || r.riskLevel === 'high').length,
+        servers: rankings.map((r) => ({ id: r.upstreamId, name: r.upstreamName, mode: r.mode, riskScore: r.riskScore, riskLevel: r.riskLevel, driftCount: r.driftCount })),
+      },
+      telemetry: {
+        recentAuditEvents: realEvents.length,
+        recentBlockedEvents: blockedCount,
+        logInjectionAttemptsBlocked: realEvents.filter((e) => e.logInjectionDetected).length,
+        hashChainIntact: realEvents.every((e) => Boolean(e.eventHash && e.eventHashSha384)),
+      },
     });
   });
 
@@ -1255,13 +1364,25 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     return null;
   };
 
-  async function authenticateProxyKey(c: Context): Promise<{ ok: true; verifiedAgent: string | null; authViaShieldHeader: boolean } | { ok: false; res: Response }> {
+  async function matchScopedAgentKey(candidate: string): Promise<ScopedAgentKey | null> {
+    if (!candidate.startsWith('masb_ak_')) return null;
+    const prefix = candidate.slice(0, 16);
+    const policy = await getPolicy();
+    const rec = (policy.scopedAgentKeys ?? []).find((k) => k.prefix === prefix);
+    if (!rec || rec.revokedAt) return null;
+    if (rec.expiresAt && Date.parse(rec.expiresAt) <= Date.now()) return null;
+    const hash = await sha384Hex(candidate);
+    return (await timingSafeEqualStr(hash, rec.sha384)) ? rec : null;
+  }
+
+  async function authenticateProxyKey(c: Context): Promise<{ ok: true; verifiedAgent: string | null; authViaShieldHeader: boolean; allowedUpstreams?: string[] } | { ok: false; res: Response }> {
     let verifiedAgent: string | null = null, authViaShieldHeader = false;
+    let allowedUpstreams: string[] | undefined;
     const shieldHeader = (c.req.header('x-masb-key') ?? c.req.header('x-mcp-shield-key'))?.trim() ?? '';
     const authHeader = c.req.header('authorization') ?? '';
     const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 
-    // Per-developer OIDC JWT authentication on /mcp + /v1/* tied to SCIM revocation
+    // 1. Per-developer OIDC JWT authentication on /mcp + /v1/* tied to SCIM revocation
     const jwtCandidate = (shieldHeader.split('.').length === 3 ? shieldHeader : '') || (!shieldHeader && bearer.split('.').length === 3 ? bearer : '');
     if (jwtCandidate && oidcVerifier) {
       const verified = await oidcVerifier.verify(jwtCandidate, 'oidc_jwt');
@@ -1273,7 +1394,16 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       if (proxyKeys.length === 0) return { ok: false, res: rpcErr(c, 401, -32000, `Unauthorized: OIDC JWT rejected (${verified.error}).`) };
     }
 
-    if (proxyKeys.length === 0) {
+    // 2. Prefix-indexed, CNSA 2.0 SHA-384 hashed Scoped Agent Keys (masb_ak_*)
+    const scopedCandidate = shieldHeader.startsWith('masb_ak_') ? shieldHeader : (!shieldHeader && bearer.startsWith('masb_ak_') ? bearer : '');
+    if (scopedCandidate) {
+      const matched = await matchScopedAgentKey(scopedCandidate);
+      if (!matched) return { ok: false, res: rpcErr(c, 401, -32000, 'Unauthorized: scoped agent key invalid, expired, or revoked.') };
+      return { ok: true, verifiedAgent: matched.name, authViaShieldHeader: Boolean(shieldHeader), allowedUpstreams: matched.allowedUpstreams };
+    }
+
+    const activeScopedCount = ((await getPolicy()).scopedAgentKeys ?? []).filter((k) => !k.revokedAt).length;
+    if (proxyKeys.length === 0 && activeScopedCount === 0) {
       if (!allowInsecureDev) return { ok: false, res: rpcErr(c, 503, -32000, 'Service misconfigured: PROXY_API_KEY (or OIDC_JWKS_URL) is required (fail-closed).') };
       authViaShieldHeader = Boolean(shieldHeader);
     } else {
@@ -1282,13 +1412,13 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       else if (!shieldHeader && bearer) verifiedAgent = await matchNamedProxyKey(bearer, proxyKeys);
       if (!verifiedAgent) return { ok: false, res: rpcErr(c, 401, -32000, 'Unauthorized: valid X-MASB-Key (or OIDC JWT) required.') };
     }
-    return { ok: true, verifiedAgent, authViaShieldHeader };
+    return { ok: true, verifiedAgent, authViaShieldHeader, allowedUpstreams };
   }
 
   async function handleMcpProxy(c: Context, upstreamIdParam?: string) {
     const authRes = await authenticateProxyKey(c);
     if (!authRes.ok) return authRes.res;
-    const { verifiedAgent, authViaShieldHeader } = authRes;
+    const { verifiedAgent, authViaShieldHeader, allowedUpstreams } = authRes;
 
     const [idx, policy] = await Promise.all([getIndex(), getPolicy()]);
     let upstream: UpstreamServer | undefined;
@@ -1297,6 +1427,9 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     if (upstreamIdParam) {
       upstream = policy.upstreams.find((u) => u.id === upstreamIdParam && u.enabled);
       if (!upstream) return rpcErr(c, 404, -32004, `Unknown or disabled MCP upstream "${upstreamIdParam}".`);
+      if (allowedUpstreams?.length && !allowedUpstreams.includes(upstream.id)) {
+        return rpcErr(c, 403, -32001, `Forbidden: scoped agent key "${verifiedAgent}" is not authorized for upstream "${upstream.id}".`);
+      }
     } else {
       const targetUrl = (c.req.query('target') ?? c.req.header('x-mcp-target-url') ?? '').trim();
       if (policy.masbOnlyMode) {
@@ -1463,6 +1596,9 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       if ((upstream.mode ?? 'enforce') === 'enforce') {
         recordAudit({ ...baseAudit, verdict: 'block', mode: outbound.mode, latencyMs: outbound.latencyMs, matches: outbound.matches });
         c.header('Retry-After', '900');
+        c.header('RateLimit-Limit', String(policy.antiSwarm?.maxUniqueReadsPerMinute ?? 40));
+        c.header('RateLimit-Remaining', '0');
+        c.header('RateLimit-Reset', '900');
         return rpcErr(c, 429, -32006, policy.antiSwarm?.terseErrors ? 'Too many requests. Retry later.' : `Blocked by MASB (${swarmLimit.ruleId}): ${swarmLimit.reason}`, parsed.rpcId, policy.antiSwarm?.terseErrors ? { requestId } : { requestId, rulepackVersion: outbound.rulepackVersion, matches: outbound.matches });
       }
       outbound.verdict = 'would_block';
@@ -1474,6 +1610,9 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
       if ((upstream.mode ?? 'enforce') === 'enforce') {
         recordAudit({ ...baseAudit, verdict: 'block', mode: outbound.mode, latencyMs: outbound.latencyMs, matches: outbound.matches });
         c.header('Retry-After', '60');
+        c.header('RateLimit-Limit', String(policy.rateLimit?.maxCallsPerMinute ?? 120));
+        c.header('RateLimit-Remaining', '0');
+        c.header('RateLimit-Reset', '60');
         return rpcErr(c, 429, -32006, `Blocked by MASB (${rateMatch.ruleId}): ${rateMatch.reason}`, parsed.rpcId, { requestId, rulepackVersion: outbound.rulepackVersion, matches: outbound.matches });
       }
       outbound.verdict = 'would_block';

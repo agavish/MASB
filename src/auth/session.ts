@@ -18,7 +18,7 @@ export interface SessionPayload {
   role: 'admin' | 'secops' | 'auditor';
   exp: number;
 }
-export interface OAuthStatePayload { state: string; codeVerifier: string; provider: OAuthProviderKey; exp: number }
+export interface OAuthStatePayload { state: string; codeVerifier: string; nonce: string; provider: OAuthProviderKey; exp: number }
 
 const toB64u = (bytes: Uint8Array): string => {
   let bin = '';
@@ -36,7 +36,16 @@ export async function pkceChallengeS256(verifier: string): Promise<string> {
   return toB64u(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
 }
 
-async function hmacSign(secret: string, data: string): Promise<string> {
+/** NSA CNSA 2.0 HMAC-SHA-384 session token signer */
+async function hmacSignSha384(secret: string, data: string): Promise<string> {
+  const enc = new TextEncoder();
+  const digest = await crypto.subtle.digest('SHA-384', enc.encode(`masb-session-v2-cnsa2:${secret}`));
+  const key = await crypto.subtle.importKey('raw', digest, { name: 'HMAC', hash: 'SHA-384' }, false, ['sign']);
+  return toB64u(new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(data))));
+}
+
+/** Legacy v1 HMAC-SHA-256 verifier (read-fallback for zero-downtime rolling upgrades) */
+async function hmacSignLegacySha256(secret: string, data: string): Promise<string> {
   const enc = new TextEncoder();
   const derived = await sha256Hex(`masb-session-v1:${secret}`);
   const key = await crypto.subtle.importKey('raw', enc.encode(derived), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -45,15 +54,28 @@ async function hmacSign(secret: string, data: string): Promise<string> {
 
 async function signJson(payload: object, secret: string): Promise<string> {
   const body = toB64u(new TextEncoder().encode(JSON.stringify(payload)));
-  return `${body}.${await hmacSign(secret, body)}`;
+  return `pqc.${body}.${await hmacSignSha384(secret, body)}`;
 }
 
 async function verifyJson<T extends { exp: number }>(token: string, secret: string): Promise<T | null> {
-  const dot = token.indexOf('.');
-  if (dot <= 0) return null;
-  const body = token.slice(0, dot);
-  const sig = token.slice(dot + 1);
-  if (!sig || !(await timingSafeEqualStr(sig, await hmacSign(secret, body)))) return null;
+  let body = '';
+  let sig = '';
+  let valid = false;
+  if (token.startsWith('pqc.')) {
+    const rest = token.slice(4);
+    const dot = rest.indexOf('.');
+    if (dot <= 0) return null;
+    body = rest.slice(0, dot);
+    sig = rest.slice(dot + 1);
+    valid = Boolean(sig) && (await timingSafeEqualStr(sig, await hmacSignSha384(secret, body)));
+  } else {
+    const dot = token.indexOf('.');
+    if (dot <= 0) return null;
+    body = token.slice(0, dot);
+    sig = token.slice(dot + 1);
+    valid = Boolean(sig) && (await timingSafeEqualStr(sig, await hmacSignLegacySha256(secret, body)));
+  }
+  if (!valid) return null;
   try {
     const parsed = JSON.parse(new TextDecoder().decode(fromB64u(body))) as T;
     return typeof parsed.exp === 'number' && parsed.exp > Math.floor(Date.now() / 1000) ? parsed : null;
@@ -111,8 +133,9 @@ export async function verifySessionCookie(cookieHeader: string | undefined, secr
 export async function createOAuthStateCookie(provider: OAuthProviderKey, secret: string, secure: boolean) {
   const state = randomTokenUrlSafe(24);
   const codeVerifier = randomTokenUrlSafe(32);
-  const token = await signJson({ state, codeVerifier, provider, exp: Math.floor(Date.now() / 1000) + OAUTH_STATE_TTL_SECONDS }, secret);
-  return { cookie: buildCookie(OAUTH_STATE_COOKIE_NAME, token, OAUTH_STATE_TTL_SECONDS, 'Lax', secure), state, codeVerifier };
+  const nonce = randomTokenUrlSafe(24);
+  const token = await signJson({ state, codeVerifier, nonce, provider, exp: Math.floor(Date.now() / 1000) + OAUTH_STATE_TTL_SECONDS }, secret);
+  return { cookie: buildCookie(OAUTH_STATE_COOKIE_NAME, token, OAUTH_STATE_TTL_SECONDS, 'Lax', secure), state, codeVerifier, nonce };
 }
 
 export async function verifyOAuthStateCookie(cookieHeader: string | undefined, expectedProvider: OAuthProviderKey, returnedState: string | undefined, secret: string): Promise<OAuthStatePayload | null> {
