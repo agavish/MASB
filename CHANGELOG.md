@@ -4,6 +4,14 @@ All notable changes to **MASB (MCP Access Security Broker)** are documented in t
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.2.9] - 2026-12-31
+
+### Changed
+* **Simplified Swiss-Minimalist Control Plane (`src/ui/adminHtml.ts`):**
+  * Stripped color noise down to calm Carbon monochrome (`#09090B` / `#111114` / `#F4F4F0`) with Signal Orange (`#FF4D00`) reserved strictly for primary actions and quiet green/red dots for status.
+  * Demoted header `Sync Intel` and idle `Lockdown: OFF` buttons so there is no visual competition with the primary CTA on screen.
+  * Condensed `/admin/overview` into a single-screen layout: 4-metric stat strip, 1-click `Live Protection Test`, collapsible `Connect an AI client (1-line setup)`, clean 4-column `MCP Servers` table (`Protect` / `Pause`), and progressive disclosure (`Advanced telemetry & topology`) for topology SVG, HITL approvals, and session taint traces.
+
 ## [0.2.8] - 2026-12-31
 
 ### Added

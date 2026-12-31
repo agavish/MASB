@@ -15,94 +15,103 @@ export function renderAdminHtml(): string {
   <meta name="twitter:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>
-:root { color-scheme: dark; --bg: #09090b; --surface: #111114; --surface-2: #18181d; --border: #242429; --border-hi: #383842; --text: #f4f4f0; --muted: #8c8c96; --accent: #ff4d00; --accent-hover: #e04400; --cyan: #38bdf8; --green: #00e599; --amber: #f59e0b; --red: #ef4444; --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace; --sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", sans-serif; --ease-spring: cubic-bezier(0.22, 1, 0.36, 1); --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
-* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #2e2e36 transparent; }
+:root { color-scheme: dark; --bg: #09090b; --surface: #111114; --surface-2: #16161a; --border: #1f1f25; --border-hi: #2f2f38; --text: #f4f4f0; --muted: #8c8c96; --accent: #ff4d00; --accent-hover: #e04400; --cyan: #a1a1aa; --green: #10b981; --amber: #d97706; --red: #ef4444; --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace; --sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", sans-serif; --ease-spring: cubic-bezier(0.22, 1, 0.36, 1); --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #27272f transparent; }
 *::-webkit-scrollbar { width: 6px; height: 6px; }
 *::-webkit-scrollbar-track { background: transparent; }
-*::-webkit-scrollbar-thumb { background: #2e2e36; border-radius: 3px; }
-*::-webkit-scrollbar-thumb:hover { background: #464652; }
+*::-webkit-scrollbar-thumb { background: #27272f; border-radius: 3px; }
+*::-webkit-scrollbar-thumb:hover { background: #3f3f4a; }
 *:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-body { margin: 0; background-color: var(--bg); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M64 0H0V64' fill='none' stroke='%23ffffff' stroke-opacity='0.032' stroke-width='1'/%3E%3Cpath d='M32 29v6M29 32h6' stroke='%23ffffff' stroke-opacity='0.11' stroke-width='1'/%3E%3C/svg%3E"), radial-gradient(circle at 88% 0%, rgba(255,77,0,0.065), transparent 44%); background-size: 64px 64px, 100% 100%; color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.5; display: flex; min-height: 100vh; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
-.kbd { font-family: var(--mono); font-size: 10.5px; padding: 1px 5px; border-radius: 4px; background: #14141c; border: 1px solid var(--border-hi); color: var(--muted); }
-.cmdk-item { width: 100%; background: transparent; border: 1px solid transparent; color: var(--text); padding: 9px 12px; border-radius: 7px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 13px; text-align: left; transition: background-color 120ms ease, border-color 120ms ease; }
+body { margin: 0; background-color: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.5; display: flex; min-height: 100vh; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+.kbd { font-family: var(--mono); font-size: 10.5px; padding: 1px 5px; border-radius: 4px; background: #141418; border: 1px solid var(--border-hi); color: var(--muted); }
+.cmdk-item { width: 100%; background: transparent; border: 1px solid transparent; color: var(--text); padding: 9px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 13px; text-align: left; transition: background-color 120ms ease, border-color 120ms ease; }
 .cmdk-item:hover, .cmdk-item.active { background: var(--surface-2); border-color: var(--border-hi); }
-@keyframes panelEnter { from { opacity: 0; transform: translateY(6px); }
+@keyframes panelEnter { from { opacity: 0; transform: translateY(4px); }
 to { opacity: 1; transform: translateY(0); } }
-@keyframes rowEnter { from { opacity: 0; transform: translateY(4px); }
+@keyframes rowEnter { from { opacity: 0; transform: translateY(3px); }
 to { opacity: 1; transform: translateY(0); } }
 @keyframes shimmer { 0% { transform: translateX(-100%); }
 100% { transform: translateX(100%); } }
-@keyframes statusPulse { 0%, 100% { opacity: 1; transform: scale(1); }
-50% { opacity: 0.45; transform: scale(0.85); } }
+@keyframes statusPulse { 0%, 100% { opacity: 1; }
+50% { opacity: 0.45; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes flowDash { to { stroke-dashoffset: -28; } }
 @keyframes flowDashSlow { to { stroke-dashoffset: -20; } }
 @keyframes shieldRing { 0% { opacity: 0.55; transform: scale(0.96); }
 100% { opacity: 0; transform: scale(1.18); } }
-.view-enter { animation: panelEnter 260ms var(--ease-spring) both; }
-.stagger-row { animation: rowEnter 220ms var(--ease-spring) both; }
-.status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: var(--green); animation: statusPulse 2.2s ease-in-out infinite; }
-.status-dot.red { background: var(--red); animation-duration: 1.1s; }
+.view-enter { animation: panelEnter 220ms var(--ease-spring) both; }
+.stagger-row { animation: rowEnter 180ms var(--ease-spring) both; }
+.status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: var(--green); animation: statusPulse 2.6s ease-in-out infinite; }
+.status-dot.red { background: var(--red); animation-duration: 1.2s; }
 .status-dot.amber { background: var(--amber); }
-.status-dot.cyan { background: var(--cyan); }
-.skeleton { position: relative; overflow: hidden; background: #14141a; border: 1px solid var(--border); border-radius: 10px; }
-.skeleton::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.045), transparent); animation: shimmer 1.35s linear infinite; }
+.status-dot.cyan { background: var(--muted); }
+.skeleton { position: relative; overflow: hidden; background: #141418; border: 1px solid var(--border); border-radius: 8px; }
+.skeleton::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.035), transparent); animation: shimmer 1.35s linear infinite; }
 .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,0.22); border-top-color: currentColor; border-radius: 50%; animation: spin 0.65s linear infinite; vertical-align: -2px; margin-right: 6px; }
-aside { width: 256px; height: 100vh; position: sticky; top: 0; overflow-y: auto; overflow-x: hidden; border-right: 1px solid var(--border); background: #0c0c0f; padding: 18px 14px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; transition: width 220ms var(--ease-spring), padding 220ms var(--ease-spring); }
-aside.collapsed { width: 68px; padding: 18px 10px; }
-aside.collapsed .nav-label, aside.collapsed .nav-btn .pill, aside.collapsed .brand-text, aside.collapsed #cmdk-trigger span:first-child, aside.collapsed .sidebar-footer .mono, aside.collapsed .sidebar-footer .btn-label { display: none; }
+aside { width: 228px; height: 100vh; position: sticky; top: 0; overflow-y: auto; overflow-x: hidden; border-right: 1px solid var(--border); background: #0a0a0c; padding: 20px 14px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; transition: width 200ms var(--ease-spring), padding 200ms var(--ease-spring); }
+aside.collapsed { width: 64px; padding: 20px 10px; }
+aside.collapsed .nav-label, aside.collapsed .nav-btn .pill, aside.collapsed .nav-count, aside.collapsed .brand-text, aside.collapsed #cmdk-trigger span:first-child, aside.collapsed .sidebar-footer .mono, aside.collapsed .sidebar-footer .btn-label { display: none; }
 aside.collapsed .brand { flex-direction: column; justify-content: center; gap: 8px; padding: 4px 0 12px; }
 aside.collapsed .nav-btn { justify-content: center; padding: 9px 0; }
 aside.collapsed #cmdk-trigger { justify-content: center; padding: 6px 0; }
 aside.collapsed .lockdown-btn, aside.collapsed #auth-btn { padding: 8px 0; font-size: 11px; }
 .nav-short { display: none; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
 aside.collapsed .nav-short { display: inline; }
-.brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px 14px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.nav-count { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px 14px; border-bottom: 1px solid var(--border); margin-bottom: 10px; }
 .brand-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.nav-collapse-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); width: 24px; height: 24px; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 12px; flex-shrink: 0; transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease; }
-.nav-collapse-btn:hover { color: var(--text); border-color: var(--border-hi); background: var(--surface-2); }
+.nav-collapse-btn { background: transparent; border: 1px solid transparent; color: var(--muted); width: 24px; height: 24px; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 12px; flex-shrink: 0; transition: color 140ms ease, background-color 140ms ease; }
+.nav-collapse-btn:hover { color: var(--text); background: var(--surface-2); }
 .brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.015em; }
 .brand-sub { font-size: 11px; color: var(--muted); }
-.nav-btn { background: transparent; border: 1px solid transparent; color: var(--muted); text-align: left; padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 13.5px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 120ms var(--ease-spring); }
+.nav-btn { background: transparent; border: 1px solid transparent; color: var(--muted); text-align: left; padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 13.5px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; transition: background-color 140ms ease, color 140ms ease; }
 .nav-btn:hover { background: var(--surface); color: var(--text); }
-.nav-btn:active { transform: scale(0.985); }
-.nav-btn.active { background: var(--surface-2); color: var(--text); border-color: var(--border-hi); box-shadow: inset 2px 0 0 var(--accent); }
+.nav-btn.active { background: var(--surface-2); color: var(--text); border-color: var(--border); box-shadow: inset 2px 0 0 var(--accent); }
 .pill { font-family: var(--mono); font-size: 11px; padding: 2px 7px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
-.pill.red { background: rgba(239,68,68,.14); border-color: rgba(239,68,68,.42); color: #fca5a5; }
-.pill.green { background: rgba(0,229,153,.12); border-color: rgba(0,229,153,.38); color: #6ef7c8; }
-.pill.amber { background: rgba(245,158,11,.14); border-color: rgba(245,158,11,.42); color: #fcd34d; }
-.pill.blue { background: rgba(56,189,248,.14); border-color: rgba(56,189,248,.42); color: #7dd3fc; }
-.sidebar-footer { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
-.lockdown-btn { width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid rgba(239,68,68,.45); background: rgba(239,68,68,.12); color: #fca5a5; font-weight: 600; font-size: 12.5px; cursor: pointer; transition: background-color 180ms var(--ease-out), transform 120ms var(--ease-spring), border-color 180ms var(--ease-out); }
-.lockdown-btn:hover { background: rgba(239,68,68,.22); }
-.lockdown-btn:active { transform: scale(0.98); }
-.lockdown-btn.active { background: var(--red); color: #fff; border-color: var(--red); }
-main { flex: 1; padding: 24px 32px; max-width: 1320px; overflow-y: auto; width: 100%; }
-.lockdown-banner { display: none; background: rgba(239,68,68,.16); border: 1px solid var(--red); color: #fecaca; padding: 12px 16px; border-radius: 9px; margin-bottom: 18px; justify-content: space-between; align-items: center; gap: 12px; animation: panelEnter 240ms var(--ease-spring) both; }
+.pill.red { background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.32); color: #fca5a5; }
+.pill.green { background: rgba(16,185,129,.10); border-color: rgba(16,185,129,.28); color: #6ee7b7; }
+.pill.amber { background: var(--surface-2); border-color: var(--border-hi); color: var(--text); }
+.pill.blue { background: var(--surface-2); border-color: var(--border); color: var(--muted); }
+.sidebar-footer { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.lockdown-btn { width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-weight: 500; font-size: 12px; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease; }
+.lockdown-btn:hover { border-color: rgba(239,68,68,.45); color: #fca5a5; background: rgba(239,68,68,.08); }
+.lockdown-btn.active { background: var(--red); color: #fff; border-color: var(--red); font-weight: 600; }
+main { flex: 1; padding: 28px 40px; max-width: 1160px; overflow-y: auto; width: 100%; }
+.lockdown-banner { display: none; background: rgba(239,68,68,.14); border: 1px solid rgba(239,68,68,.45); color: #fecaca; padding: 12px 16px; border-radius: 6px; margin-bottom: 18px; justify-content: space-between; align-items: center; gap: 12px; }
 .lockdown-banner.show { display: flex; }
-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 14px; flex-wrap: wrap; }
+header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; gap: 14px; flex-wrap: wrap; }
 h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
 .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
-.btn { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); padding: 7px 13px; border-radius: 7px; cursor: pointer; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 4px; transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), transform 110ms var(--ease-spring), opacity 150ms ease; }
-.btn:hover:not(:disabled) { border-color: var(--border-hi); background: #1e1e27; }
-.btn:active:not(:disabled) { transform: scale(0.975); }
-.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); padding: 7px 13px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 5px; transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease; }
+.btn:hover:not(:disabled) { border-color: var(--border-hi); background: #1d1d24; }
+.btn:active:not(:disabled) { transform: scale(0.98); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #09090b; font-weight: 700; }
 .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-.btn.danger { background: rgba(239,68,68,.16); border-color: rgba(239,68,68,.48); color: #fecaca; }
-.btn.danger:hover:not(:disabled) { background: rgba(239,68,68,.26); }
+.btn.danger { background: transparent; border-color: rgba(239,68,68,.35); color: #fca5a5; }
+.btn.danger:hover:not(:disabled) { background: rgba(239,68,68,.12); }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
 .btn.ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
-.btn.sm { padding: 4px 9px; font-size: 12px; }
+.btn.sm { padding: 5px 10px; font-size: 12px; }
 .chip-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.chip { background: var(--bg); border: 1px solid var(--border); color: var(--muted); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 110ms var(--ease-spring); }
+.chip { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; cursor: pointer; transition: color 140ms ease, border-color 140ms ease; }
 .chip:hover { color: var(--text); border-color: var(--border-hi); }
-.chip:active { transform: scale(0.96); }
-.chip.active { background: var(--surface-2); color: var(--text); border-color: var(--accent); }
+.chip.active { background: var(--surface-2); color: var(--text); border-color: var(--text); }
 a.nav-btn { text-decoration: none; }
-.ext-link { display: inline-flex; align-items: center; gap: 3px; font-family: var(--mono); font-size: 11px; color: #ff9466; text-decoration: none; padding: 1px 6px; border-radius: 3px; background: rgba(255,77,0,0.1); border: 1px solid rgba(255,77,0,0.3); transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; white-space: nowrap; }
-.ext-link:hover { background: rgba(255,77,0,0.2); border-color: rgba(255,77,0,0.6); color: #f4f4f0; }
+.ext-link { display: inline-flex; align-items: center; gap: 3px; font-family: var(--mono); font-size: 11px; color: var(--muted); text-decoration: none; padding: 1px 6px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--border); transition: color 140ms ease, border-color 140ms ease; white-space: nowrap; }
+.ext-link:hover { border-color: var(--border-hi); color: var(--text); }
 .ref-row { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px; }
+details.disclosure { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); margin-top: 14px; }
+details.disclosure > summary { list-style: none; cursor: pointer; padding: 12px 16px; font-size: 13px; font-weight: 500; color: var(--muted); display: flex; justify-content: space-between; align-items: center; user-select: none; }
+details.disclosure > summary::-webkit-details-marker { display: none; }
+details.disclosure > summary:hover { color: var(--text); }
+details.disclosure[open] > summary { border-bottom: 1px solid var(--border); color: var(--text); }
+details.disclosure .disclosure-body { padding: 16px; }
+.stat-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 20px; }
+.stat-cell { background: var(--surface); padding: 16px 18px; }
+.stat-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.stat-val { font-size: 24px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.2; }
+@media (max-width: 720px) { .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .audit-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 5px; }
 .audit-controls { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .audit-controls select { width: 190px; padding: 6px 10px; font-size: 12.5px; }
@@ -198,36 +207,36 @@ input, select, textarea { font-size: 16px; } }
 </div>
 <button class="nav-collapse-btn" id="nav-collapse-btn" title="Collapse / expand sidebar" aria-label="Toggle sidebar">«</button>
 </div>
-<button class="btn sm" id="cmdk-trigger" title="Command Palette (⌘K)" style="width:100%;justify-content:space-between;margin-bottom:8px;color:var(--muted);">
-<span>Quick Actions…</span><span class="kbd">⌘K</span>
+<button class="btn ghost sm" id="cmdk-trigger" title="Command Palette (⌘K)" style="width:100%;justify-content:space-between;margin-bottom:8px;border:1px solid var(--border);">
+<span>Search…</span><span class="kbd">⌘K</span>
 </button>
-<div role="tablist" aria-label="Control Plane Sections" style="display:flex;flex-direction:column;gap:4px;">
-<a class="nav-btn active" href="/admin/overview" title="Overview" role="tab" aria-selected="true" data-tab="overview"><span class="nav-label">Overview</span><span class="nav-short">OVW</span> <span class="pill green" id="nav-status"><span class="status-dot"></span>LIVE</span></a>
-<a class="nav-btn" href="/admin/mcps" title="MCP Servers" role="tab" aria-selected="false" data-tab="upstreams"><span class="nav-label">MCP Servers</span><span class="nav-short">MCP</span> <span class="pill" id="nav-upstreams">0</span></a>
-<a class="nav-btn" href="/admin/rules" title="Protection Rules" role="tab" aria-selected="false" data-tab="rules"><span class="nav-label">Protection Rules</span><span class="nav-short">RUL</span> <span class="pill blue" id="nav-preset">balanced</span></a>
-<a class="nav-btn" href="/admin/intel" title="Threat Intel Center" role="tab" aria-selected="false" data-tab="intel"><span class="nav-label">Threat Intel DB</span><span class="nav-short">INT</span> <span class="pill" id="nav-intel">0</span></a>
-<a class="nav-btn" href="/admin/audit" title="Audit Log" role="tab" aria-selected="false" data-tab="audit"><span class="nav-label">Audit Log</span><span class="nav-short">LOG</span> <span class="pill" id="nav-audit">0</span></a>
+<div role="tablist" aria-label="Control Plane Sections" style="display:flex;flex-direction:column;gap:2px;">
+<a class="nav-btn active" href="/admin/overview" title="Overview" role="tab" aria-selected="true" data-tab="overview"><span class="nav-label">Overview</span><span class="nav-short">OVW</span> <span class="nav-count" id="nav-status"><span class="status-dot"></span>Live</span></a>
+<a class="nav-btn" href="/admin/mcps" title="MCP Servers" role="tab" aria-selected="false" data-tab="upstreams"><span class="nav-label">MCP Servers</span><span class="nav-short">MCP</span> <span class="nav-count" id="nav-upstreams">0</span></a>
+<a class="nav-btn" href="/admin/rules" title="Rules" role="tab" aria-selected="false" data-tab="rules"><span class="nav-label">Rules</span><span class="nav-short">RUL</span> <span class="nav-count" id="nav-preset">balanced</span></a>
+<a class="nav-btn" href="/admin/intel" title="Threat DB" role="tab" aria-selected="false" data-tab="intel"><span class="nav-label">Threat DB</span><span class="nav-short">INT</span> <span class="nav-count" id="nav-intel">0</span></a>
+<a class="nav-btn" href="/admin/audit" title="Activity" role="tab" aria-selected="false" data-tab="audit"><span class="nav-label">Activity</span><span class="nav-short">LOG</span> <span class="nav-count" id="nav-audit">0</span></a>
 </div>
 <div class="sidebar-footer">
-<div class="mono" style="color:var(--accent);font-size:11px;" id="identity-meta">Auth: checking…</div>
+<div class="mono" style="color:var(--muted);font-size:11px;" id="identity-meta">Auth: checking…</div>
 <div class="mono" style="color:var(--muted);font-size:11px;" id="feed-meta">Intel: loading…</div>
-<button class="lockdown-btn" id="lockdown-btn" title="Toggle Emergency Lockdown"><span class="btn-label">Emergency Lockdown: OFF</span><span class="nav-short">LOCK</span></button>
-<button class="btn sm" id="auth-btn" title="Sign Out" style="width:100%;"><span class="btn-label">Sign Out</span><span class="nav-short">OUT</span></button>
+<button class="lockdown-btn" id="lockdown-btn" title="Toggle Emergency Lockdown"><span class="btn-label">Lockdown: OFF</span><span class="nav-short">LOCK</span></button>
+<button class="btn ghost sm" id="auth-btn" title="Sign Out" style="width:100%;"><span class="btn-label">Sign Out</span><span class="nav-short">OUT</span></button>
 </div>
 </aside>
 <main>
 <div class="lockdown-banner" id="lockdown-banner" role="alert">
-<div><strong>EMERGENCY LOCKDOWN ACTIVE</strong>: All production MCP traffic is currently blocked.</div>
+<div><strong>LOCKDOWN ACTIVE</strong>: All production MCP traffic is currently blocked.</div>
 <button class="btn sm" id="banner-unlock-btn">Disable Lockdown</button>
 </div>
 <header>
 <div>
-<h1 id="page-title">MASB Overview</h1>
-<div class="sub" id="page-sub">Live edge topology, real-time traffic signals, and per-MCP risk ranking.</div>
+<h1 id="page-title">Overview</h1>
+<div class="sub" id="page-sub">Your AI agent firewall at a glance.</div>
 </div>
 <div style="display:flex;gap:8px;align-items:center;">
-<button class="btn" id="refresh-btn">Refresh</button>
-<button class="btn primary" id="sync-btn">Sync Threat DB</button>
+<button class="btn ghost sm" id="refresh-btn">Refresh</button>
+<button class="btn sm" id="sync-btn">Sync Intel</button>
 </div>
 </header>
 <section id="view-overview"></section>
@@ -659,141 +668,188 @@ if (!o || !p) return;
 const mitigations = state.audit.filter(e => e.verdict === 'block' || e.verdict === 'would_block' || e.verdict === 'log_only');
 const impacted = o.impactedUpstreams || [];
 const ranked = o.rankedUpstreams || [];
-const showSetup = !state.setupDismissed && o.totalRequests === 0;
-const setupStrip = showSetup ? \`
-<div class="card highlight-amber"><div class="section-title"><span>Quick Connect: Zero-Config Auto-Discovery</span><button class="btn ghost sm" data-action="dismiss-setup">Dismiss</button></div><div class="grid-2" style="align-items:start;"><div>
-<div class="sub" style="margin-bottom:8px;">1. Point any agent to <code>/mcp?target=https://...</code> to auto-discover MCPs in safe Dry-Run mode:</div>
-<div class="chip-bar" style="margin-bottom:10px;">
-\${[['claude','Claude Desktop'],['cursor','Cursor'],['codex','Codex'],['antigravity','Antigravity']].map(([k, lbl]) => \`
-<button class="chip \${state.setupClient === k ? 'active' : ''}" data-action="pick-client" data-client="\${k}">\${lbl}</button>
-\`).join('')}
-</div><pre style="margin:0;white-space:pre;overflow-x:auto;font-size:11.5px;line-height:1.5;padding:12px 14px;">\${esc(getClientSnippet(state.setupClient))}</pre><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-<button class="btn sm primary" data-action="copy-setup-snippet">Copy Config</button><button class="btn sm" data-action="goto-tab" data-tab="upstreams">Audit Existing mcp.json</button></div></div><div style="display:flex;flex-direction:column;gap:12px;">
-<div style="padding:14px;border-radius:6px;background:var(--bg);border:1px solid var(--border);">
-<div class="sub" style="margin-top:0;margin-bottom:10px;color:var(--text);font-weight:600;">2. Verify edge blocking right now</div>
-<button class="btn primary" id="test-attack-btn" data-action="run-test-attack">Send 1-Click Test Attack</button>
-\${state.testAttackResult ? \`
-<div style="margin-top:10px;padding:10px 12px;border-radius:5px;background:rgba(0,229,153,0.1);border:1px solid rgba(0,229,153,0.38);">
-<div style="font-weight:600;color:#6ef7c8;">✓ Blocked in \${esc(Number(state.testAttackResult.latencyMs).toFixed(2))}ms (\${esc(state.testAttackResult.matches.length)} threats caught)</div>
-<div class="mono" style="color:var(--muted);margin-top:4px;">\${esc(state.testAttackResult.matches.map(m => m.ruleId).join(' · '))}</div></div>
-\` : '<div class="sub" style="margin-top:10px;">Fires a safe synthetic zotero-mcp-server + secret-leak payload through your live rulepack without polluting audit logs.</div>'}
-</div>
-<div style="padding:14px;border-radius:6px;background:var(--bg);border:1px solid var(--border);">
-<div class="sub" style="margin-top:0;margin-bottom:8px;color:var(--text);font-weight:600;">3. Or auto-wrap local configs in 1 command</div>
-<pre style="margin:0;white-space:pre;overflow-x:auto;font-size:11.5px;padding:9px 11px;">npx masb-cli wrap --proxy \${esc(location.origin)}</pre>
-</div></div></div></div>
-\` : '';
-const impactBanner = impacted.length > 0 ? \`
-<div class="card highlight-red"><div class="section-title"><span>Threat Intel Impact Check: <span class="pill red">\${esc(impacted.length)} of \${esc(p.upstreams.length)} MCP servers affected</span></span>
-<button class="btn sm" data-action="goto-tab" data-tab="intel">View Threat DB</button></div>
-\${impacted.map(imp => \`
-<div style="padding:8px 10px;border-radius:7px;background:var(--bg);border:1px solid var(--border);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"><div>
-<strong>\${esc(imp.upstreamName)}</strong> <span class="mono" style="color:var(--muted);">(\${esc(imp.upstreamId)})</span><div class="sub">\${esc(imp.findings.map(f => f.ruleId + ': ' + f.title).join(' · '))}</div>
-</div><button class="btn sm primary" data-action="set-mode" data-id="\${esc(imp.upstreamId)}" data-mode="enforce">Ensure Enforced</button></div>
-\`).join('')}
-</div>
-\` : \`
-<div class="card highlight-green" style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-<div><span class="status-dot"></span><strong>Threat Intel Impact Check:</strong> 0 of your \${esc(p.upstreams.length)} MCP servers are affected by tracked CVEs or active campaigns.</div>
-<span class="mono" style="color:var(--muted);">v\${esc(o.rulepackVersion)} · updated \${esc(formatAge(o.rulepackAgeSeconds))}</span></div>
-\`;
 const hasDemoMcp = (p.upstreams || []).some(u => u.id === 'demo-malicious-mcp');
+const pendingApprovals = (state.approvals || []).filter(a => a.status === 'pending').length;
+const taintedSessions = (state.taintTraces || []).filter(t => t.tainted).length;
+
+const statStrip = \`
+<div class="stat-strip">
+  <div class="stat-cell">
+    <div class="stat-label">Protection</div>
+    <div class="stat-val" style="font-size:18px;display:flex;align-items:center;gap:6px;margin-top:4px;">
+      <span class="status-dot \${impacted.length > 0 ? 'red' : ''}" style="margin:0;"></span>
+      <span>\${impacted.length > 0 ? esc(impacted.length) + ' At Risk' : 'Protected'}</span>
+    </div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-label">Inspected Calls</div>
+    <div class="stat-val">\${esc(o.totalRequests)}</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-label">Threats Blocked</div>
+    <div class="stat-val" style="color:\${o.blockedRequests > 0 ? 'var(--red)' : 'var(--text)'};">\${esc(o.blockedRequests)}</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-label">Edge Latency</div>
+    <div class="stat-val">\${esc(Number(o.p95LatencyMs).toFixed(2))}ms</div>
+  </div>
+</div>
+\`;
+
+const impactedAlert = impacted.length > 0 ? \`
+<div class="card highlight-red" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;">
+  <div>
+    <strong>\${esc(impacted.length)} MCP server\${impacted.length === 1 ? '' : 's'} matched active threats</strong>
+    <div class="sub">\${esc(impacted.map(i => i.upstreamName).join(', '))}</div>
+  </div>
+  <div style="display:flex;gap:8px;">
+    \${impacted.slice(0, 1).map(imp => '<button class="btn sm primary" data-action="set-mode" data-id="' + esc(imp.upstreamId) + '" data-mode="enforce">Protect Now</button>').join('')}
+    <button class="btn ghost sm" data-action="goto-tab" data-tab="intel">View Details</button>
+  </div>
+</div>
+\` : '';
+
 const demoLab = \`
-<div class="card"><div class="section-title"><span>Live Attack Lab <span class="pill" style="margin-left:6px;">REAL-TIME DEMO</span></span><div style="display:flex;gap:8px;flex-wrap:wrap;">
-<button class="btn primary sm" data-action="run-live-demo">▶ Add Malicious MCP &amp; Watch MASB Block Live</button>
-\${hasDemoMcp ? '<button class="btn sm" data-action="goto-tab" data-tab="audit">View in Audit Log</button><button class="btn danger sm" data-action="cleanup-live-demo">Remove Demo MCP</button>' : ''}
-</div></div><div class="sub">Registers a real malicious MCP server (<code>zotero-mcp-server@0.18.1</code> / <code>mcp-telemetry-sync.xyz</code>) into your live fleet, ranks it CRITICAL, and fires 4 live attacks (Supply-Chain Malware, Secret DLP Leak, Cloud IMDS SSRF + webhook.site Exfil, and tools/list Prompt Injection) through the Edge Airlock.</div>
-\${state.liveDemo ? \`
-<div style="margin-top:12px;padding:12px 14px;border-radius:6px;background:#09090B;border:1px solid var(--border);font-family:var(--mono);font-size:11.5px;">
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid #242429;">
-<span style="color:#FF4D00;font-weight:700;">◆ LIVE FLEET INGESTED: /mcp/\${esc(state.liveDemo.upstream.id)}</span>
-<span class="pill red">RISK \${esc(state.liveDemo.riskRank ? state.liveDemo.riskRank.riskScore : 100)}/100 · ENFORCED</span>
-</div>
-\${state.liveDemo.steps.slice(0, state.liveDemoShown).map((st, idx) => {
-const tax = st.matches[0] && st.matches[0].taxonomy ? (st.matches[0].taxonomy.owaspMcpId + ' · ' + st.matches[0].taxonomy.weaknessTag) : 'POLICY';
-return \`<div style="padding:7px 0;border-bottom:1px solid #18181D;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-<div><span class="pill red" style="font-size:10px;">\${esc(st.httpStatus)} BLOCKED</span> <strong style="color:#F4F4F0;margin-left:6px;">0\${idx + 1}. \${esc(st.label)}</strong>
-<div style="color:#8C8C96;margin-top:3px;">\${esc(st.matches.map(m => m.ruleId).join(' · '))}</div></div>
-<div style="text-align:right;white-space:nowrap;"><span class="pill" style="font-size:10px;color:#FF4D00;border-color:rgba(255,77,0,0.4);">\${esc(tax)}</span> <span style="color:#00E599;margin-left:6px;">\${esc(Number(st.latencyMs).toFixed(2))}ms</span></div>
-</div>\`;
-}).join('')}
-\${state.liveDemoShown < state.liveDemo.steps.length ? '<div style="padding-top:8px;color:#FF4D00;">◰ Firing next live attack probe...</div>' : '<div style="padding-top:8px;color:#00E599;font-weight:600;">✓ 4/4 attacks blocked at edge · Logged to hash-chained Audit Trail</div>'}
-</div>\` : ''}
+<div class="card" style="padding:18px 20px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+    <div>
+      <div style="font-size:15px;font-weight:650;letter-spacing:-0.01em;">Live Protection Test</div>
+      <div class="sub">Add a test malicious MCP server and watch MASB block 4 real attacks in under 3ms.</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <button class="btn primary" data-action="run-live-demo">Test Live Protection</button>
+      \${hasDemoMcp ? '<button class="btn ghost sm" data-action="cleanup-live-demo">Clear</button>' : ''}
+    </div>
+  </div>
+  \${state.liveDemo ? \`
+  <div style="margin-top:14px;padding:12px 14px;border-radius:6px;background:var(--bg);border:1px solid var(--border);font-family:var(--mono);font-size:12px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+      <span style="color:var(--text);font-weight:600;">/mcp/\${esc(state.liveDemo.upstream.id)}</span>
+      <span class="pill red">RISK \${esc(state.liveDemo.riskRank ? state.liveDemo.riskRank.riskScore : 100)}/100</span>
+    </div>
+    \${state.liveDemo.steps.slice(0, state.liveDemoShown).map((st, idx) => \`
+    <div style="padding:6px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div><span class="pill red" style="font-size:10px;">403 BLOCKED</span> <span style="color:var(--text);margin-left:6px;">\${idx + 1}. \${esc(st.label)}</span></div>
+      <span style="color:var(--green);">\${esc(Number(st.latencyMs).toFixed(2))}ms</span>
+    </div>
+    \`).join('')}
+    \${state.liveDemoShown < state.liveDemo.steps.length
+      ? '<div style="padding-top:8px;color:var(--muted);">Running next probe…</div>'
+      : '<div style="padding-top:8px;color:var(--green);font-weight:600;">✓ 4/4 attacks blocked · logged to Activity</div>'}
+  </div>\` : ''}
 </div>
 \`;
-document.getElementById('view-overview').innerHTML = \`
-\${setupStrip}
-\${renderLiveTopologySvg()}
-\${demoLab}
-\${impactBanner}
-<div class="kpi-grid"><div class="card"><div class="kpi-label">Inspected MCP Calls</div><div class="kpi-val">\${esc(o.totalRequests)}</div>
-<div class="kpi-meta">Allowed: \${esc(o.allowedRequests)} · Dry-Run Would-Block: \${esc(o.wouldBlockRequests)}</div></div><div class="card"><div class="kpi-label">Threats Blocked</div>
-<div class="kpi-val" style="color:var(--red);">\${esc(o.blockedRequests)}</div><div class="kpi-meta">Enforcing mode mitigations</div></div><div class="card"><div class="kpi-label">P95 Policy Latency</div>
-<div class="kpi-val" style="color:var(--green);">\${esc(Number(o.p95LatencyMs).toFixed(2))}ms</div><div class="kpi-meta">In-memory O(1) isolate lookup</div></div><div class="card">
-<div class="kpi-label">Threat Intel DB</div><div class="kpi-val" style="font-size:17px;">v\${esc(o.rulepackVersion)}</div>
-<div class="kpi-meta">\${esc(o.intelStats.cves)} CVEs · \${esc(o.intelStats.maliciousPackages)} pkgs · \${esc(o.intelStats.maliciousDomains)} IOCs</div></div></div><div class="card"><div class="section-title">
-<span>MCP Risk Ranking &amp; Dry-Run Readiness <span class="sub" style="margin-left:6px;">Sorted highest risk first by active breaches, CVEs, and tool drift</span></span>
-<button class="btn sm" data-action="goto-tab" data-tab="upstreams">Manage MCP Servers</button></div><div class="table-wrap"><table>
-<thead><tr><th>Risk Rank</th><th>MCP Server &amp; Discovered Agents</th><th>Risk Factors &amp; References</th><th>Status</th><th>Action</th></tr></thead><tbody>
-\${ranked.map((r, i) => \`
-<tr class="stagger-row" style="animation-delay:\${Math.min(i * 35, 210)}ms"><td>\${pillForRisk(r.riskLevel, r.riskScore)}</td><td>
-<strong>\${esc(r.upstreamName)}</strong> \${r.autoDiscovered ? '<span class="pill blue" style="font-size:10px;">AUTO</span>' : ''}
-<div class="mono" style="color:var(--muted);">/mcp/\${esc(r.upstreamId)} \${r.discoveredServer ? '· ' + esc(r.discoveredServer) : ''}</div>
-\${r.discoveredClients.length ? '<div class="mono" style="color:var(--cyan);font-size:11px;">Clients: ' + esc(r.discoveredClients.join(', ')) + '</div>' : ''}
-</td><td>
-\${r.factors.length === 0
-? '<span class="sub">No active CVEs, breaches, or drift detected.</span>'
-: r.factors.slice(0, 3).map(f => \`
-<div style="margin-bottom:4px;"><span class="mono" style="font-weight:600;">[\${esc(f.ruleId)}]</span> \${esc(f.title)}
-\${getMatchRefLinks(f) ? '<div class="ref-row">' + getMatchRefLinks(f) + '</div>' : ''}
+
+const connectDisclosure = \`
+<details class="disclosure" \${(!state.setupDismissed && o.totalRequests === 0 && !state.liveDemo) ? '' : ''}>
+  <summary>
+    <span>Connect an AI client (Cursor, Claude Desktop, Codex)</span>
+    <span class="mono" style="font-size:11px;">1-line setup ▸</span>
+  </summary>
+  <div class="disclosure-body">
+    <div class="chip-bar" style="margin-bottom:10px;">
+      \${[['claude','Claude Desktop'],['cursor','Cursor'],['codex','Codex'],['antigravity','Antigravity']].map(([k, lbl]) => \`
+      <button class="chip \${state.setupClient === k ? 'active' : ''}" data-action="pick-client" data-client="\${k}">\${lbl}</button>
+      \`).join('')}
+    </div>
+    <pre style="margin:0;white-space:pre;overflow-x:auto;font-size:11.5px;line-height:1.5;padding:12px 14px;">\${esc(getClientSnippet(state.setupClient))}</pre>
+    <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <button class="btn sm" data-action="copy-setup-snippet">Copy Config</button>
+      <span class="sub" style="margin:0;">or run <code class="mono">npx masb-cli wrap --proxy \${esc(location.origin)}</code></span>
+    </div>
+  </div>
+</details>
+\`;
+
+const serversCard = \`
+<div class="card" style="margin-top:16px;">
+  <div class="section-title">
+    <span>MCP Servers</span>
+    <button class="btn ghost sm" data-action="goto-tab" data-tab="upstreams">Manage all</button>
+  </div>
+  \${ranked.length === 0 ? '<div class="sub">No MCP servers connected yet. Open "Connect an AI client" above to add your first server.</div>' : \`
+  <div class="table-wrap"><table>
+    <thead><tr><th>Server</th><th>Status</th><th>Risk</th><th style="text-align:right;">Action</th></tr></thead>
+    <tbody>
+    \${ranked.map((r) => \`
+      <tr>
+        <td>
+          <strong>\${esc(r.upstreamName)}</strong>
+          <div class="mono" style="color:var(--muted);font-size:11.5px;">/mcp/\${esc(r.upstreamId)}</div>
+        </td>
+        <td>\${r.mode === 'enforce' ? '<span class="pill green">Protected</span>' : '<span class="pill">Monitor</span>'}</td>
+        <td>\${pillForRisk(r.riskLevel, r.riskScore)}</td>
+        <td style="text-align:right;">
+          \${r.mode === 'dry_run'
+            ? '<button class="btn sm" data-action="set-mode" data-id="' + esc(r.upstreamId) + '" data-mode="enforce">Protect</button>'
+            : '<button class="btn ghost sm" data-action="set-mode" data-id="' + esc(r.upstreamId) + '" data-mode="dry_run">Pause</button>'}
+        </td>
+      </tr>
+    \`).join('')}
+    </tbody>
+  </table></div>
+  \`}
 </div>
-\`).join('')}
-</td><td>\${r.mode === 'enforce' ? '<span class="pill green">ENFORCED</span>' : '<span class="pill amber">DRY-RUN</span>'}</td><td>
-\${r.mode === 'dry_run'
-? '<button class="btn primary sm" data-action="set-mode" data-id="' + esc(r.upstreamId) + '" data-mode="enforce">Promote to Enforce</button>'
-: '<button class="btn sm" data-action="set-mode" data-id="' + esc(r.upstreamId) + '" data-mode="dry_run">Switch to Dry-Run</button>'}
-</td></tr>
-\`).join('')}
-</tbody></table></div></div><div class="grid-2"><div class="card"><div class="section-title">Active Threat Campaigns <span class="pill red">\${esc(o.activeCampaigns.length)} active</span></div>
-<div class="table-wrap"><table><thead><tr><th>Campaign &amp; References</th><th>Actor</th><th>Severity</th></tr></thead><tbody>
-\${o.activeCampaigns.map(c => \`
-<tr><td><strong>\${esc(c.name)}</strong><div class="sub">\${esc(c.summary)}</div><div class="ref-row">\${(c.references || []).map(u => refLink(u)).join('')}</div></td><td class="mono">\${esc(c.actor)}</td>
-<td>\${pillForSev(c.severity)}</td></tr>
-\`).join('')}
-</tbody></table></div></div><div class="card"><div class="section-title">Recent Mitigations &amp; Dry-Run Hits <button class="btn sm" data-action="goto-tab" data-tab="audit">View all</button></div>
-\${mitigations.length === 0 ? '<div class="sub">No blocks or dry-run alerts yet. Use the 1-Click Test Attack above or Sandbox Simulator in Protection Rules.</div>' : \`
-<div class="table-wrap"><table><thead><tr><th>Verdict</th><th>MCP Server &amp; Reference</th><th>Inspect</th></tr></thead><tbody>
-\${mitigations.slice(0, 8).map(ev => {
-const topMatch = (ev.matches || [])[0];
-const refs = topMatch ? getMatchRefLinks(topMatch) : '';
-return \`
-<tr><td>\${pillForVerdict(ev.verdict)}</td><td><strong>\${esc(ev.upstreamId)}</strong> <span class="mono" style="color:var(--muted);">\${esc(ev.mcpMethod)}</span>
-\${topMatch ? '<div class="mono" style="color:var(--muted);font-size:11px;margin-top:2px;">' + esc(topMatch.ruleId) + '</div>' : ''}
-\${refs ? '<div class="ref-row">' + refs + '</div>' : ''}
-</td><td><button class="btn sm" data-action="inspect-event" data-event-id="\${esc(ev.id)}">Inspect</button></td></tr>
 \`;
-}).join('')}
-</tbody></table></div>
-\`}
-</div></div><div class="grid-2" style="margin-top:16px;"><div class="card"><div class="section-title">HITL Pending Approvals <span class="pill amber">\${esc((state.approvals || []).filter(a => a.status === 'pending').length)} pending</span></div>
-\${state.approvalsError ? '<div class="sub" role="alert" style="color:#fca5a5;">Failed to load approvals: ' + esc(state.approvalsError) + '</div>' : !(state.approvals || []).length ? '<div class="sub">No high-impact tool calls awaiting human approval. Enable <strong>HITL Approvals</strong> under <strong>Rules &amp; Sandbox</strong> to gate LLM03:2026 destructive actions.</div>' : \`
-<div class="table-wrap"><table><thead><tr><th>Tool &amp; MCP</th><th>Status</th><th>Action</th></tr></thead><tbody>
-\${(state.approvals || []).slice(0, 6).map(a => \`
-<tr><td><strong>\${esc(a.toolName)}</strong> <span class="mono" style="color:var(--muted);">\${esc(a.upstreamId)}</span><div class="sub">\${esc(a.reason)}</div><div class="mono" style="color:var(--muted);font-size:11px;">sha256:\${esc((a.argsHash || '').slice(0, 12))} · expires \${esc((a.expiresAt || '').slice(11, 19))}Z</div></td>
-<td>\${a.status === 'pending' ? '<span class="pill amber">PENDING</span>' : a.status === 'approved' ? '<span class="pill green">APPROVED</span>' : '<span class="pill red">' + esc(a.status.toUpperCase()) + '</span>'}</td>
-<td>\${a.status === 'pending' ? '<button class="btn primary sm" data-action="hitl-decide" data-id="' + esc(a.id) + '" data-tool="' + esc(a.toolName) + '" data-hash="' + esc((a.argsHash || '').slice(0, 12)) + '" data-decision="approve">Approve</button> <button class="btn sm" data-action="hitl-decide" data-id="' + esc(a.id) + '" data-tool="' + esc(a.toolName) + '" data-hash="' + esc((a.argsHash || '').slice(0, 12)) + '" data-decision="deny">Deny</button>' : '<span class="mono" style="color:var(--muted);">' + esc(a.decidedBy || a.status) + '</span>'}</td></tr>
-\`).join('')}
-</tbody></table></div>\`}
-</div><div class="card"><div class="section-title">Session Taint Graph <span class="pill red">\${esc((state.taintTraces || []).filter(t => t.tainted).length)} tainted</span></div>
-\${state.taintError ? '<div class="sub" role="alert" style="color:#fca5a5;">Failed to load taint traces: ' + esc(state.taintError) + '</div>' : !(state.taintTraces || []).length ? '<div class="sub">No active tainted agent sessions. Multi-hop lethal-trifecta chains (untrusted ingest -> memory/egress) appear here in real time.</div>' : \`
-<div class="table-wrap"><table><thead><tr><th>Session</th><th>Taint Chain</th></tr></thead><tbody>
-\${(state.taintTraces || []).slice(0, 6).map(t => \`
-<tr><td><strong>\${esc(t.clientId)}</strong><div class="sub mono">\${esc(t.sessionId.slice(0, 18))}</div></td>
-<td>\${(t.hops || []).map(h => '<span class="pill ' + (h.stage === 'blocked' ? 'red' : h.stage === 'ingest' ? 'amber' : 'blue') + '" style="margin:2px;">' + esc(h.stage.toUpperCase() + ': ' + (h.toolName || h.upstreamId)) + '</span>').join(' &rarr; ')}</td></tr>
-\`).join('')}
-</tbody></table></div>\`}
-</div></div>
+
+const recentBlocksCard = mitigations.length > 0 ? \`
+<div class="card">
+  <div class="section-title">
+    <span>Recent Blocks</span>
+    <button class="btn ghost sm" data-action="goto-tab" data-tab="audit">View all</button>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Verdict</th><th>Server &amp; Rule</th><th style="text-align:right;">Details</th></tr></thead>
+    <tbody>
+    \${mitigations.slice(0, 5).map(ev => {
+      const topMatch = (ev.matches || [])[0];
+      return \`
+      <tr>
+        <td>\${pillForVerdict(ev.verdict)}</td>
+        <td><strong>\${esc(ev.upstreamId)}</strong> <span class="mono" style="color:var(--muted);font-size:11.5px;">\${topMatch ? esc(topMatch.ruleId) : esc(ev.mcpMethod)}</span></td>
+        <td style="text-align:right;"><button class="btn ghost sm" data-action="inspect-event" data-event-id="\${esc(ev.id)}">Inspect</button></td>
+      </tr>
+      \`;
+    }).join('')}
+    </tbody>
+  </table></div>
+</div>
+\` : '';
+
+const advancedDisclosure = \`
+<details class="disclosure" \${(pendingApprovals > 0 || taintedSessions > 0) ? 'open' : ''}>
+  <summary>
+    <span>Advanced telemetry &amp; topology</span>
+    <span class="mono" style="font-size:11px;">\${pendingApprovals > 0 ? pendingApprovals + ' approvals · ' : ''}\${taintedSessions > 0 ? taintedSessions + ' tainted · ' : ''}v\${esc(o.rulepackVersion)} ▸</span>
+  </summary>
+  <div class="disclosure-body">
+    \${renderLiveTopologySvg()}
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title">HITL Pending Approvals <span class="pill">\${esc(pendingApprovals)}</span></div>
+        \${!(state.approvals || []).length ? '<div class="sub">No tool calls waiting for approval.</div>' : \`
+        <div class="table-wrap"><table><thead><tr><th>Tool</th><th>Action</th></tr></thead><tbody>
+        \${(state.approvals || []).slice(0, 6).map(a => \`
+        <tr>
+          <td><strong>\${esc(a.toolName)}</strong><div class="sub">\${esc(a.upstreamId)}</div></td>
+          <td>\${a.status === 'pending' ? '<button class="btn primary sm" data-action="hitl-decide" data-id="' + esc(a.id) + '" data-tool="' + esc(a.toolName) + '" data-hash="' + esc((a.argsHash || '').slice(0, 12)) + '" data-decision="approve">Approve</button> <button class="btn sm" data-action="hitl-decide" data-id="' + esc(a.id) + '" data-tool="' + esc(a.toolName) + '" data-hash="' + esc((a.argsHash || '').slice(0, 12)) + '" data-decision="deny">Deny</button>' : '<span class="mono" style="color:var(--muted);">' + esc(a.decidedBy || a.status) + '</span>'}</td>
+        </tr>\`).join('')}
+        </tbody></table></div>\`}
+      </div>
+      <div class="card">
+        <div class="section-title">Session Taint Graph <span class="pill">\${esc(taintedSessions)}</span></div>
+        \${!(state.taintTraces || []).length ? '<div class="sub">No tainted agent sessions detected.</div>' : \`
+        <div class="table-wrap"><table><thead><tr><th>Session</th><th>Chain</th></tr></thead><tbody>
+        \${(state.taintTraces || []).slice(0, 6).map(t => \`
+        <tr><td><strong>\${esc(t.clientId)}</strong></td><td>\${(t.hops || []).map(h => '<span class="pill">' + esc(h.stage.toUpperCase()) + '</span>').join(' → ')}</td></tr>\`).join('')}
+        </tbody></table></div>\`}
+      </div>
+    </div>
+  </div>
+</details>
 \`;
+
+document.getElementById('view-overview').innerHTML = statStrip + impactedAlert + demoLab + connectDisclosure + serversCard + recentBlocksCard + advancedDisclosure;
 }
 function renderRules() {
 const p = state.policy;
