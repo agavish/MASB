@@ -320,9 +320,14 @@ test('v0.3.1: Public GET / landing page serves live traffic SVG + agent metadata
 
   const rootRes = await app.request('/');
   assert.equal(rootRes.status, 200);
+  const csp = rootRes.headers.get('content-security-policy') ?? '';
+  assert.match(csp, /https:\/\/raw\.githubusercontent\.com/);
   const html = await rootRes.text();
   assert.match(html, /Live Traffic &amp; Attack Surface/);
   assert.match(html, /id="traffic-svg"/);
+  assert.match(html, /class="npm-badge"/);
+  assert.match(html, /id="shot-img"/);
+  assert.match(html, /id="cli-screen"/);
   assert.match(html, /application\/ld\+json/);
   assert.match(html, /href="\/llms\.txt"/);
   assert.ok(!html.includes('adm_landing_secret'), 'Landing page must never leak secrets');

@@ -4,6 +4,15 @@ All notable changes to **MASB (MCP Access Security Broker)** are documented in t
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.3.2] - 2027-01-01
+
+### Changed
+* **Landing Page Upgrade (`src/ui/landingHtml.ts`, `brand/screenshots/`):**
+  * Added clickable **npm badge** (`npm | masb-cli@0.3.2`) directly on the navbar.
+  * Added **For Humans** interactive Control Plane screenshot gallery (`overview.png`, `mcps.png`, `intel.png`, `audit.png`) showcasing Live Protection Test, MCP Servers & Read-Only lock, 10-feed Threat Intel, and Audit Chain & Compliance.
+  * Added **For AI Agents** interactive Swiss CLI terminal showcase (`masb scan`, `masb stdio --readonly`, `masb proxy`, `masb redteam`, `masb secrsi`, `masb lock --check`) with 1-click Copy Command and a copyable agent prompt box.
+  * Fixed global CSP middleware in `src/app.ts` to preserve route-specific `Content-Security-Policy` headers (allowing GitHub raw screenshots on `GET /` while keeping `/admin` strictly locked to `'self' data:`).
+
 ## [0.3.1] - 2027-01-01
 
 ### Added
