@@ -313,3 +313,30 @@ OPENAI_API_KEY = "sk-proj-1234567890abcdef1234567890abcdef1234567890ab"
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('v0.3.1: Public GET / landing page serves live traffic SVG + agent metadata while keeping /admin gated', async () => {
+  const store = new MemoryShieldStore();
+  const app = createShieldApp({ store, adminToken: 'adm_landing_secret', proxyApiKey: 'dev:prx_secret' });
+
+  const rootRes = await app.request('/');
+  assert.equal(rootRes.status, 200);
+  const html = await rootRes.text();
+  assert.match(html, /Live Traffic &amp; Attack Surface/);
+  assert.match(html, /id="traffic-svg"/);
+  assert.match(html, /application\/ld\+json/);
+  assert.match(html, /href="\/llms\.txt"/);
+  assert.ok(!html.includes('adm_landing_secret'), 'Landing page must never leak secrets');
+
+  const llmsRes = await app.request('/llms.txt');
+  assert.equal(llmsRes.status, 200);
+  const llms = await llmsRes.text();
+  assert.match(llms, /\/a2a\/:upstreamId/);
+  assert.match(llms, /masb proxy/);
+  assert.match(llms, /--readonly/);
+
+  // /admin remains strictly gated
+  const adminRes = await app.request('/admin');
+  assert.equal(adminRes.status, 200);
+  assert.match(await adminRes.text(), /Sign In \| MASB/);
+});
+

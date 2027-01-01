@@ -9,6 +9,7 @@ import { createDefaultPolicy, PRESET_TEMPLATES, RULE_TEMPLATES } from './presets
 import { MemoryShieldStore } from './storage/store.ts';
 import type { AuditEvent, PendingApproval, PolicyConfig, PolicyPreset, RuleMatch, ScimDirectory, ScopedAgentKey, SessionTaintTrace, ShieldStore, ThreatRulepack, UpstreamImpact, UpstreamReadiness, UpstreamServer } from './types.ts';
 import { renderAdminHtml } from './ui/adminHtml.ts';
+import { renderLandingHtml } from './ui/landingHtml.ts';
 import { renderLoginHtml } from './ui/loginHtml.ts';
 
 export interface ShieldAppOptions {
@@ -489,21 +490,42 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     c.header('Cache-Control', 'public, max-age=300');
     return c.text([
       '# MASB: MCP Access Security Broker',
-      '> Sub-millisecond, LLM-agnostic Edge MCP Access Security Broker (Claude, GPT, Gemini, Groq, Llama, Cursor, Codex, Antigravity).',
+      '> Trust no tool. Sub-millisecond Edge + Local Airlock for AI Agents, MCP Servers, Google A2A Agents, and Bash/HTTP Egress.',
+      '> Works with Claude, Cursor, Codex CLI, OpenClaw, Grok Build, Windsurf, VS Code, GPT, Gemini, and Llama.',
       '',
       `Active Rulepack: v${idx.rulepack.version} (${idx.rulepack.stats.cves} CVEs, ${idx.rulepack.stats.maliciousPackages} malicious packages, ${idx.rulepack.stats.maliciousDomains} malicious domains, ${idx.rulepack.stats.campaigns} campaigns)`,
-      '', '## Endpoints',
-      '- POST|GET|DELETE /mcp/:upstreamId  (Auth: X-MASB-Key or X-MCP-Shield-Key; upstream Authorization passes through)',
-      '- POST|GET|DELETE /mcp?target=URL   (Zero-config auto-discovery in safe Dry-Run mode)',
-      '- GET /admin/overview               (Control Plane UI: /admin/{overview,mcps,rules,intel,audit})',
-      '- GET /api/health                   (Health + Threat-Intel freshness)',
-      '- GET /api/admin/overview           (KPIs, Risk Ranking, p95 latency, Dry-Run Readiness)',
-      '- GET|PUT /api/admin/policy         (Presets, templates, MCP servers, allowlist/denylist, exclusions)',
-      '- POST /api/admin/simulate          (Zero-pollution Sandbox Simulator)',
-      '- POST /api/admin/audit-config      (Zero-storage mcp.json auditor + wrapper)',
-      '- GET /api/admin/intel              (Compiled Threat-Intel DB)',
-      '- GET /api/admin/audit              (Traffic + Dry-Run + Admin audit log + /export)',
-      '- GET|DELETE /api/admin/pins        (Canonical SHA-256 tools/list rug-pull pins)', '',
+      'Cryptography: NSA CNSA 2.0 Post-Quantum (ML-DSA-87, ML-KEM-1024, SHA-384, AES-256-GCM)',
+      'Coverage: 10/10 OWASP LLM Top 10, OWASP MCP01-MCP10, MITRE ATT&CK v20 + ATLAS, Anti-Swarm & Log-Poisoning (CWE-117)',
+      '',
+      '## Attack Surface Mitigated',
+      '1. MCP Supply Chain & Rug-Pulls: Live CVE/IOC blocking + canonical SHA-256 tools/list pinning + Git lockfile (masb lock).',
+      '2. Outbound Secret & PII Leaks (MCP + Bash): Sub-millisecond DLP scrubbing on MCP tool args, A2A messages, and local HTTP egress (masb proxy).',
+      '3. Destructive & Excessive Agency: 1-flag --readonly mode (CLI + per-upstream UI toggle), SQL/Redis/shell mutation guard, and HITL SHA-256 approvals.',
+      '4. Indirect Prompt Injection & Lethal Trifecta: CaMeL-style session taint tracking blocks tainted sessions from memory writes or external MCP/A2A egress.',
+      '5. Google A2A SSRF & Agent Card Drift: Validates /.well-known/agent.json against IMDS/private-IP SSRF and pins Agent Card SHA-384.',
+      '6. TLS-SNI Domain Fronting & Bash Bypass: masb proxy inspects TLS ClientHello SNI on HTTPS CONNECT with zero MITM certs and 0 bytes sent upstream on mismatch.',
+      '',
+      '## HTTP & Proxy Endpoints',
+      '- GET /                              (Human + Agent landing page with live interactive attack-surface visualizer)',
+      '- GET /llms.txt                      (This machine-readable specification)',
+      '- GET /api/health                    (Live health, rulepack version, feed watchdog, CNSA 2.0 posture)',
+      '- POST|GET|DELETE /mcp/:upstreamId   (Protected MCP proxy; Auth: X-MASB-Key, Scoped Agent Key, or OIDC JWT)',
+      '- POST|GET|DELETE /mcp?target=URL    (Zero-config MCP auto-discovery in safe Dry-Run mode)',
+      '- ALL /a2a/:upstreamId/*             (Protected Google A2A proxy with Agent Card SSRF + SHA-384 pinning + taint wall)',
+      '- POST /v1/chat/completions          (Unified OpenAI-compatible LLM Gateway with prompt-leak & injection guards)',
+      '- POST /v1/messages                  (Unified Anthropic-compatible LLM Gateway)',
+      '- GET /admin/overview                (Authenticated Control Plane UI: /admin/{overview,mcps,rules,intel,audit})',
+      '- GET /api/admin/compliance-report   (1-click NIST AI RMF, ISO 42001, EU AI Act, OWASP, MITRE, CNSA 2.0 export)',
+      '',
+      '## CLI Commands (npx masb-cli)',
+      '- npx masb-cli deploy --cf [domain]  Deploy to Cloudflare Workers with auto-KV, secrets & SSO wizard',
+      '- npx masb-cli stdio --readonly -- <cmd>  Lock any local stdio MCP server to read-only tools & queries',
+      '- npx masb-cli proxy --port 8788     Run local HTTP_PROXY/HTTPS_PROXY egress airlock (DLP + zero-MITM TLS-SNI)',
+      '- npx masb-cli scan [--json]         Audit Claude, Cursor, Codex TOML, OpenClaw, Grok TOML, VS Code & SKILL.md',
+      '- npx masb-cli lock [--check]        Pin MCP configs to a Git-committable CNSA 2.0 SHA-384 lockfile',
+      '- npx masb-cli redteam [--url ...]   Run 10/10 OWASP LLM Top 10 live red-team scorecard',
+      '- npx masb-cli secrsi                Run SecRSI adversarial mutation fuzzer (0% bypass verification)',
+      '',
     ].join('\n'));
   });
 
@@ -739,6 +761,19 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     },
   });
 
+  // Public human + AI agent landing page on GET / (zero sensitive data; /admin remains strictly server-side gated)
+  app.get('/', async (c) => {
+    const [idx, session] = await Promise.all([getIndex(), resolveBrowserSession(c)]);
+    c.header('Cache-Control', 'no-store');
+    return c.html(renderLandingHtml({
+      rulepackVersion: idx.rulepack.version,
+      cveCount: idx.rulepack.stats.cves,
+      domainCount: idx.rulepack.stats.maliciousDomains,
+      packageCount: idx.rulepack.stats.maliciousPackages,
+      isSignedIn: Boolean(session),
+    }));
+  });
+
   // Server-side gated Admin Panel UI (unauthenticated visitors only see the MASB Login screen)
   async function handleAdminPage(c: Context) {
     c.header('Cache-Control', 'no-store');
@@ -746,7 +781,6 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     if (!session) return renderGatedLogin(c);
     return c.html(renderAdminHtml());
   }
-  app.get('/', handleAdminPage);
   app.get('/admin', handleAdminPage);
   app.get('/admin/*', handleAdminPage);
 

@@ -4,6 +4,14 @@ All notable changes to **MASB (MCP Access Security Broker)** are documented in t
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2027-01-01
+
+### Added
+* **Human + AI Agent Landing Page (`GET /`, `src/ui/landingHtml.ts`):**
+  * Replaced the bare login redirect on `GET /` with a public Swiss-editorial landing page (keeping `/admin` and `/admin/*` strictly server-side gated).
+  * Added an interactive **Live Traffic & Attack Surface Visualizer** built as a single-canvas animated SVG with real-time packet flow (`With MASB` vs `Without MASB`) simulating Bash `.env` exfiltration, MCP tool rug-pulls, `--readonly` SQL mutations, Google A2A IMDS SSRF, and TLS-SNI domain fronting.
+  * Added dual-audience quickstarts for humans (1-line CLI commands) and AI agents (JSON-LD `SoftwareApplication`, `<link rel="alternate" href="/llms.txt">`, and updated `/llms.txt` covering all `v0.3.x` MCP, A2A, `--readonly`, and `masb proxy` capabilities).
+
 ## [0.3.0] - 2027-01-01
 
 ### Added
