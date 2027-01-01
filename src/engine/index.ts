@@ -537,6 +537,41 @@ export function evaluateOutboundRequest(index: CompiledThreatIndex, policy: Poli
     }
   }
 
+  // Hard Read-Only Enforcement (--readonly / upstream.readOnly)
+  if (input.upstream.readOnly) {
+    const READONLY_MUTATING_TOOL_RE = /(?:^|[._:/-])(create|write|update|edit|modify|delete|remove|destroy|drop|truncate|alter|insert|upsert|patch|put|post|exec|execute|run|shell|eval|send|publish|merge|commit|push|deploy|pay|payout|transfer|wire|grant|revoke|set|flush|rename|move|mkdir|chmod|chown|kill|restart|append|save|store|mutate)(?:$|[._:/-])/i;
+    const READONLY_MUTATING_PAYLOAD_RE = /\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|DROP\s+(?:TABLE|DATABASE|SCHEMA|INDEX|VIEW|USER|ROLE)|TRUNCATE\s+TABLE|ALTER\s+(?:TABLE|DATABASE|USER|ROLE)|CREATE\s+(?:TABLE|DATABASE|INDEX|USER|ROLE|FUNCTION)|GRANT\s+|REVOKE\s+|INTO\s+OUTFILE|LOAD_FILE\s*\(|SET\s+ROLE\b|COPY\s+\w+\s+TO\b|FLUSHALL\b|FLUSHDB\b|CONFIG\s+SET\b|SCRIPT\s+LOAD\b|BGSAVE\b|SHUTDOWN\b)/i;
+    for (const tn of allToolNames) {
+      const camelNorm = tn.replace(/([a-z0-9])([A-Z])/g, '$1_$2');
+      if (READONLY_MUTATING_TOOL_RE.test(tn) || READONLY_MUTATING_TOOL_RE.test(camelNorm)) {
+        matches.push({
+          ruleId: 'READONLY-MUTATION-BLOCKED',
+          templateId: 'excessive_agency_guard',
+          severity: 'high',
+          action: 'block',
+          title: `Read-Only Mode: Mutating Tool "${tn}" Blocked`,
+          reason: `Upstream "${input.upstream.name}" is locked in read-only mode; write or execution tool "${tn}" is disallowed.`,
+          remediation: 'Disable read-only mode on this upstream or use a read-only tool.',
+          indicator: tn,
+        });
+      }
+    }
+    const sqlNormRo = normalizedBody.replace(/\/\*[\s\S]*?\*\//g, ' ');
+    const mutMatch = sqlNormRo.match(READONLY_MUTATING_PAYLOAD_RE);
+    if (mutMatch && !matches.some((m) => m.ruleId === 'READONLY-MUTATION-BLOCKED')) {
+      matches.push({
+        ruleId: 'READONLY-MUTATION-BLOCKED',
+        templateId: 'excessive_agency_guard',
+        severity: 'high',
+        action: 'block',
+        title: 'Read-Only Mode: Mutating Query or Command Blocked',
+        reason: `Upstream "${input.upstream.name}" is locked in read-only mode; payload contains mutating statement "${mutMatch[0].slice(0, 48)}".`,
+        remediation: 'Send SELECT/GET/read-only queries only while read-only mode is enabled.',
+        indicator: mutMatch[0].slice(0, 48),
+      });
+    }
+  }
+
   // Parse tool arguments once for LLM04 / LLM08 / LLM09 checks
   let parsedArgs: Record<string, unknown> | undefined;
   if (input.mcpMethod === 'tools/call') {
@@ -769,4 +804,239 @@ export function detectLogInjection(
   }
   return { detected: false };
 }
+
+// ============================================================================
+// Google A2A (Agent-to-Agent) Protocol Protection
+// ============================================================================
+export interface A2aCardInspectionResult {
+  allowed: boolean;
+  cardSha384: string;
+  matches: RuleMatch[];
+}
+
+export async function inspectA2aAgentCard(
+  rawCard: string,
+  pinnedSha384?: string,
+  index?: CompiledThreatIndex,
+): Promise<A2aCardInspectionResult> {
+  const matches: RuleMatch[] = [];
+  let parsed: Record<string, unknown>;
+  try {
+    const obj = JSON.parse(rawCard);
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+      return {
+        allowed: false,
+        cardSha384: await sha384Hex(rawCard),
+        matches: enrichMatchesWithTaxonomy([{
+          ruleId: 'A2A-CARD-INVALID',
+          templateId: 'tool_integrity_rugpull',
+          severity: 'high',
+          action: 'block',
+          title: 'Invalid A2A Agent Card',
+          reason: 'Agent Card must be a valid JSON object.',
+        }]),
+      };
+    }
+    parsed = obj as Record<string, unknown>;
+  } catch {
+    return {
+      allowed: false,
+      cardSha384: await sha384Hex(rawCard),
+      matches: enrichMatchesWithTaxonomy([{
+        ruleId: 'A2A-CARD-INVALID',
+        templateId: 'tool_integrity_rugpull',
+        severity: 'high',
+        action: 'block',
+        title: 'Malformed A2A Agent Card JSON',
+        reason: 'Could not parse /.well-known/agent.json payload.',
+      }]),
+    };
+  }
+
+  const cardSha384 = await sha384Hex(canonicalizeJson(parsed));
+
+  // Validate all URL fields in the Agent Card against SSRF (loopback, IMDS 169.254.169.254, RFC1918, cleartext)
+  const urlCandidates: Array<{ field: string; value: string }> = [];
+  if (typeof parsed.url === 'string') urlCandidates.push({ field: 'agentCard.url', value: parsed.url });
+  if (typeof parsed.documentationUrl === 'string') urlCandidates.push({ field: 'agentCard.documentationUrl', value: parsed.documentationUrl });
+  if (parsed.provider && typeof parsed.provider === 'object' && typeof (parsed.provider as Record<string, unknown>).url === 'string') {
+    urlCandidates.push({ field: 'agentCard.provider.url', value: (parsed.provider as Record<string, unknown>).url as string });
+  }
+  if (Array.isArray(parsed.additionalInterfaces)) {
+    for (const iface of parsed.additionalInterfaces) {
+      if (iface && typeof iface === 'object' && typeof (iface as Record<string, unknown>).url === 'string') {
+        urlCandidates.push({ field: 'agentCard.additionalInterfaces[].url', value: (iface as Record<string, unknown>).url as string });
+      }
+    }
+  }
+  for (const cand of urlCandidates) {
+    const check = isPrivateOrUnsafeUrl(cand.value);
+    if (check.unsafe) {
+      matches.push({
+        ruleId: 'A2A-SSRF-BLOCKED',
+        templateId: 'outbound_dlp_ssrf',
+        severity: 'critical',
+        action: 'block',
+        title: `A2A Agent Card SSRF Blocked (${cand.field})`,
+        reason: check.reason ?? `Unsafe URL in ${cand.field}.`,
+        remediation: 'Use a public HTTPS endpoint on port 443 in the A2A Agent Card.',
+        indicator: scrubUrlForLog(cand.value),
+      });
+    }
+  }
+
+  if (pinnedSha384 && !(await timingSafeEqualStr(cardSha384, pinnedSha384))) {
+    matches.push({
+      ruleId: 'A2A-CARD-DRIFT',
+      templateId: 'tool_integrity_rugpull',
+      severity: 'critical',
+      action: 'block',
+      title: 'A2A Agent Card Rug-Pull / Hash Drift Detected',
+      reason: `Agent Card SHA-384 changed from pinned ${pinnedSha384.slice(0, 16)}... to ${cardSha384.slice(0, 16)}...`,
+      remediation: 'Inspect the updated /.well-known/agent.json and re-pin if authorized.',
+      indicator: cardSha384.slice(0, 16),
+    });
+  }
+
+  if (index) {
+    const normalized = normalizeForInspection(rawCard);
+    for (const sig of index.poisoningRegexes) {
+      if (sig.regex.test(normalized)) {
+        matches.push({
+          ruleId: `A2A-INJ-CARD:${sig.id}`,
+          templateId: 'response_injection_guard',
+          severity: sig.severity,
+          action: 'block',
+          title: `Poisoned A2A Agent Card: ${sig.name}`,
+          reason: sig.reason,
+          indicator: sig.id,
+        });
+        break;
+      }
+    }
+  }
+
+  const enriched = enrichMatchesWithTaxonomy(matches);
+  return {
+    allowed: !enriched.some((m) => m.action === 'block'),
+    cardSha384,
+    matches: enriched,
+  };
+}
+
+export function evaluateA2aHop(
+  index: CompiledThreatIndex,
+  policy: PolicyConfig,
+  input: {
+    upstream: UpstreamServer;
+    method: string;
+    path: string;
+    rawBody: string;
+    sessionTainted?: boolean;
+    sessionTaintReason?: string;
+  },
+): EvaluationResult {
+  const t0 = performance.now();
+  const matches: RuleMatch[] = [];
+  const normalized = normalizeForInspection(input.rawBody || '');
+
+  // 1. Upstream + embedded URL SSRF checks
+  const upSsrf = isPrivateOrUnsafeUrl(input.upstream.url);
+  if (upSsrf.unsafe) {
+    matches.push({
+      ruleId: 'A2A-SSRF-BLOCKED',
+      templateId: 'outbound_dlp_ssrf',
+      severity: 'critical',
+      action: 'block',
+      title: 'A2A Upstream SSRF Blocked',
+      reason: upSsrf.reason ?? 'Unsafe A2A upstream URL.',
+      indicator: scrubUrlForLog(input.upstream.url),
+    });
+  }
+  for (const u of normalized.match(URL_EXTRACT_RE) ?? []) {
+    const check = isPrivateOrUnsafeUrl(u);
+    if (check.unsafe) {
+      matches.push({
+        ruleId: 'A2A-SSRF-BLOCKED',
+        templateId: 'outbound_dlp_ssrf',
+        severity: 'high',
+        action: 'block',
+        title: 'A2A Payload SSRF Target Blocked',
+        reason: check.reason ?? 'Unsafe URL embedded in A2A message.',
+        indicator: scrubUrlForLog(u),
+      });
+    }
+    try {
+      const h = new URL(u).hostname.toLowerCase().replace(/\.+$/, '');
+      const domThreat = index.lookupDomain(h);
+      if (domThreat) {
+        matches.push({
+          ruleId: `IOC-DOM:${domThreat.domain}`,
+          templateId: 'threat_campaigns',
+          severity: domThreat.severity,
+          action: 'block',
+          title: `Malicious Domain in A2A Hop: ${domThreat.domain}`,
+          reason: domThreat.reason,
+          indicator: h,
+        });
+      }
+    } catch {}
+  }
+
+  // 2. CaMeL-style cross-agent taint wall: block tainted sessions delegating writes/tasks to external agents
+  if (input.sessionTainted && input.method.toUpperCase() === 'POST') {
+    matches.push({
+      ruleId: 'A2A-TAINT-BLOCKED',
+      templateId: 'memory_poisoning_guard',
+      severity: 'critical',
+      action: 'block',
+      title: 'A2A Cross-Agent Taint Blocked',
+      reason: `Tainted session (${input.sessionTaintReason ?? 'untrusted ingest'}) attempted to invoke external A2A agent "${input.upstream.name}".`,
+      remediation: 'Start a clean session or explicitly approve delegation before forwarding tainted context across A2A hops.',
+      indicator: input.upstream.id,
+    });
+  }
+
+  // 3. Outbound DLP secret scrubbing on A2A messages
+  for (const dlp of index.dlpRegexes) {
+    if (dlp.regex.test(normalized)) {
+      matches.push({
+        ruleId: dlp.id,
+        templateId: 'outbound_dlp_ssrf',
+        severity: dlp.severity,
+        action: 'block',
+        title: `A2A Outbound Secret Leak: ${dlp.name}`,
+        reason: dlp.reason,
+        indicator: dlp.id,
+      });
+    }
+  }
+
+  // 4. Read-only lock on A2A upstream (allow GET /.well-known/agent.json, block POST task mutations)
+  if (input.upstream.readOnly && input.method.toUpperCase() !== 'GET') {
+    matches.push({
+      ruleId: 'READONLY-MUTATION-BLOCKED',
+      templateId: 'excessive_agency_guard',
+      severity: 'high',
+      action: 'block',
+      title: `Read-Only A2A Agent: ${input.method.toUpperCase()} Blocked`,
+      reason: `A2A upstream "${input.upstream.name}" is locked in read-only mode.`,
+      indicator: input.method.toUpperCase(),
+    });
+  }
+
+  const enriched = enrichMatchesWithTaxonomy(matches);
+  const wouldBlock = enriched.some((m) => m.action === 'block');
+  const mode = input.upstream.mode;
+  const verdict = wouldBlock ? (mode === 'dry_run' ? 'would_block' : 'block') : enriched.length ? 'log_only' : 'allow';
+  return {
+    allowed: verdict !== 'block',
+    verdict,
+    mode,
+    matches: enriched,
+    latencyMs: Number((performance.now() - t0).toFixed(3)),
+    rulepackVersion: index.rulepack.version,
+  };
+}
+
 

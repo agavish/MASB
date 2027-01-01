@@ -6,7 +6,7 @@ import { createDefaultPolicy } from '../src/presets.ts';
 import type { PolicyPreset, UpstreamServer } from '../src/types.ts';
 import { c, swissBadge } from './ui.ts';
 
-export interface StdioShimOptions { command: string; args: string[]; preset?: PolicyPreset; packageName?: string; packageVersion?: string; dryRun?: boolean }
+export interface StdioShimOptions { command: string; args: string[]; preset?: PolicyPreset; packageName?: string; packageVersion?: string; dryRun?: boolean; readOnly?: boolean }
 
 export function inspectStdioFrame(direction: 'outbound' | 'inbound', line: string, index: CompiledThreatIndex, upstream: UpstreamServer, preset: PolicyPreset = 'balanced'): { allowed: boolean; errorJson?: string; ruleIds: string[] } {
   const policy = createDefaultPolicy(preset);
@@ -32,9 +32,10 @@ export function runStdioShim(opts: StdioShimOptions): void {
   const upstream: UpstreamServer = {
     id: `stdio-${opts.command.replace(/[^a-z0-9_-]/gi, '')}`, name: `${opts.command} (local stdio)`,
     url: 'https://stdio.masb.local/mcp', transport: 'streamable-http', mode: opts.dryRun ? 'dry_run' : 'enforce',
-    enabled: true, packageName: opts.packageName, packageVersion: opts.packageVersion,
+    enabled: true, readOnly: Boolean(opts.readOnly), packageName: opts.packageName, packageVersion: opts.packageVersion,
   };
-  process.stderr.write(`  ${c.orange('◆')} ${c.orangeBold('MASB')} ${c.dim('//')} ${c.boneBold('STDIO AIRLOCK')} ${swissBadge(opts.dryRun ? 'warn' : 'ok', opts.dryRun ? 'DRY-RUN' : 'ENFORCE')} ${c.muted(`-> ${opts.command} ${opts.args.join(' ')}`)}\n`);
+  const roBadge = opts.readOnly ? ` ${swissBadge('info', 'READ-ONLY')}` : '';
+  process.stderr.write(`  ${c.orange('◆')} ${c.orangeBold('MASB')} ${c.dim('//')} ${c.boneBold('STDIO AIRLOCK')} ${swissBadge(opts.dryRun ? 'warn' : 'ok', opts.dryRun ? 'DRY-RUN' : 'ENFORCE')}${roBadge} ${c.muted(`-> ${opts.command} ${opts.args.join(' ')}`)}\n`);
   const child = spawn(opts.command, opts.args, { stdio: ['pipe', 'pipe', 'inherit'] });
   const wire = (dir: 'outbound' | 'inbound', input: NodeJS.ReadableStream, forward: (line: string) => void) => {
     createInterface({ input, crlfDelay: Infinity }).on('line', (line) => {

@@ -4,7 +4,7 @@ import { mountScimRoutes, resolveScimAccess } from './auth/scim.ts';
 import { clearOAuthStateCookie, clearSessionCookie, createOAuthStateCookie, createSessionCookie, pkceChallengeS256, refreshSessionCookie, verifyOAuthStateCookie, verifySessionCookieDetail, type OAuthProviderKey } from './auth/session.ts';
 import { BUNDLED_RULEPACK } from './data/rulepack.generated.ts';
 import { CNSA_2_0_PROFILE, hmacSha384Hex, sha384Hex } from './crypto/pqc.ts';
-import { canonicalizeJson, CompiledThreatIndex, detectLogInjection, detectPromptLeakage, enrichMatchesWithTaxonomy, evaluateFeedWatchdog, evaluateInboundResponse, evaluateOutboundRequest, isPrivateOrUnsafeUrl, normalizeForInspection, rankAllUpstreams, sanitizeLogField, scrubUrlForLog, sha256Hex, timingSafeEqualStr, verifyRulepackIntegrity } from './engine/index.ts';
+import { canonicalizeJson, CompiledThreatIndex, detectLogInjection, detectPromptLeakage, enrichMatchesWithTaxonomy, evaluateA2aHop, evaluateFeedWatchdog, evaluateInboundResponse, evaluateOutboundRequest, inspectA2aAgentCard, isPrivateOrUnsafeUrl, normalizeForInspection, rankAllUpstreams, sanitizeLogField, scrubUrlForLog, sha256Hex, timingSafeEqualStr, verifyRulepackIntegrity } from './engine/index.ts';
 import { createDefaultPolicy, PRESET_TEMPLATES, RULE_TEMPLATES } from './presets.ts';
 import { MemoryShieldStore } from './storage/store.ts';
 import type { AuditEvent, PendingApproval, PolicyConfig, PolicyPreset, RuleMatch, ScimDirectory, ScopedAgentKey, SessionTaintTrace, ShieldStore, ThreatRulepack, UpstreamImpact, UpstreamReadiness, UpstreamServer } from './types.ts';
@@ -1874,8 +1874,142 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
     return new Response(respRead.text, { status: upstreamRes.status, headers: { 'content-type': upstreamRes.headers.get('content-type') ?? 'application/json', 'x-mcp-shield-verdict': 'allow', 'x-mcp-shield-latency-ms': String(lat) } });
   }
 
+  // Google A2A (Agent-to-Agent) Proxy: Agent Card SHA-384 pinning, SSRF defense, DLP, and cross-agent taint wall
+  async function handleA2aProxy(c: Context, upstreamId: string, subPath: string) {
+    const authRes = await authenticateProxyKey(c);
+    if (!authRes.ok) return authRes.res;
+    const { verifiedAgent, authViaShieldHeader, allowedUpstreams } = authRes;
+    const policy = await getPolicy();
+    const idx = await getIndex();
+    const upstream = policy.upstreams.find((u) => u.id === upstreamId);
+    if (!upstream || !upstream.enabled) {
+      return c.json({ error: `A2A upstream "${upstreamId}" not found or disabled.` }, 404);
+    }
+    if (allowedUpstreams && !allowedUpstreams.includes(upstream.id)) {
+      return c.json({ error: `Forbidden: scoped agent key is not authorized for "${upstream.id}".` }, 403);
+    }
+
+    const t0 = performance.now();
+    const reqId = crypto.randomUUID();
+    const clientId = verifiedAgent ?? 'anonymous';
+    const sessionId = c.req.header('x-masb-session') ?? c.req.header('mcp-session-id') ?? clientId;
+    const rawRead = c.req.method === 'GET' || c.req.method === 'HEAD'
+      ? { ok: true as const, text: '' }
+      : await readBodyWithLimit(c.req.raw.body, MAX_BODY_BYTES);
+    if (!rawRead.ok) return c.json({ error: 'A2A payload exceeds max body size.' }, 413);
+
+    const taintTrace = (await getPersistedTaint(sessionId)) ?? (sessionId !== clientId ? await getPersistedTaint(clientId) : undefined);
+    const outEval = evaluateA2aHop(idx, policy, {
+      upstream,
+      method: c.req.method,
+      path: subPath || '/',
+      rawBody: rawRead.text,
+      sessionTainted: taintTrace?.tainted,
+      sessionTaintReason: taintTrace?.taintReason,
+    });
+
+    const baseAudit = {
+      id: crypto.randomUUID(), ts: new Date().toISOString(), requestId: reqId, clientId,
+      upstreamId: upstream.id, upstreamUrl: scrubUrlForLog(upstream.url),
+      mcpMethod: `a2a:${c.req.method} ${subPath || '/'}`,
+      rulepackVersion: idx.rulepack.version,
+    };
+
+    if (!outEval.allowed) {
+      const lat = Number((performance.now() - t0).toFixed(3));
+      recordTaintHop(sessionId, clientId, { stage: 'blocked', upstreamId: upstream.id, toolName: `a2a:${subPath || '/'}`, verdict: 'block', ruleIds: outEval.matches.map((m) => m.ruleId) });
+      recordAudit({ ...baseAudit, verdict: 'block', mode: upstream.mode, latencyMs: lat, matches: outEval.matches });
+      return c.json({ error: 'Blocked by MASB A2A Proxy', matches: outEval.matches }, 403);
+    }
+
+    const baseTarget = upstream.url.replace(/\/+$/, '');
+    const cleanSub = subPath ? (subPath.startsWith('/') ? subPath : `/${subPath}`) : '';
+    const targetUrl = `${baseTarget}${cleanSub}`;
+    const targetCheck = isPrivateOrUnsafeUrl(targetUrl);
+    if (targetCheck.unsafe) {
+      return c.json({ error: `Blocked by MASB A2A Proxy: ${targetCheck.reason}` }, 403);
+    }
+
+    const fwd = new Headers();
+    const ct = c.req.header('content-type');
+    if (ct) fwd.set('content-type', ct);
+    fwd.set('accept', c.req.header('accept') ?? 'application/json');
+    if (authViaShieldHeader && c.req.header('authorization')) fwd.set('authorization', c.req.header('authorization')!);
+    for (const [k, v] of Object.entries(upstream.headers ?? {})) fwd.set(k, v);
+
+    let upstreamRes: Response;
+    try {
+      upstreamRes = await upstreamFetch(targetUrl, {
+        method: c.req.method,
+        headers: fwd,
+        body: c.req.method === 'GET' || c.req.method === 'HEAD' ? undefined : rawRead.text,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err) {
+      return c.json({ error: `A2A upstream error: ${(err as Error).message}` }, 502);
+    }
+    if (upstreamRes.status >= 300 && upstreamRes.status < 400) {
+      return c.json({ error: `Blocked by MASB A2A Proxy: upstream attempted HTTP ${upstreamRes.status} redirect (SSRF protection).` }, 403);
+    }
+    const respRead = await readBodyWithLimit(upstreamRes.body, MAX_BODY_BYTES);
+    if (!respRead.ok) return c.json({ error: 'A2A upstream response too large.' }, 502);
+
+    const isAgentCard = cleanSub.toLowerCase().endsWith('/.well-known/agent.json') || cleanSub.toLowerCase() === '/.well-known/agent-card.json';
+    if (isAgentCard && upstreamRes.ok) {
+      const pinKey = `a2a-pin:${upstream.id}`;
+      const existingPin = upstream.a2aCardSha384 ?? (store.getState ? (await store.getState<{ sha384: string }>(pinKey))?.sha384 : undefined);
+      const cardCheck = await inspectA2aAgentCard(respRead.text, existingPin, idx);
+      const lat = Number((performance.now() - t0).toFixed(3));
+      if (!cardCheck.allowed) {
+        recordAudit({ ...baseAudit, verdict: upstream.mode === 'dry_run' ? 'would_block' : 'block', mode: upstream.mode, latencyMs: lat, matches: cardCheck.matches, driftDetected: cardCheck.matches.some((m) => m.ruleId === 'A2A-CARD-DRIFT'), pinnedHash: existingPin });
+        if (upstream.mode !== 'dry_run') {
+          return c.json({ error: 'Blocked by MASB A2A Agent Card Guard', matches: cardCheck.matches }, 403);
+        }
+      } else if (!existingPin && store.setState) {
+        schedule(store.setState(pinKey, { sha384: cardCheck.cardSha384, pinnedAt: new Date().toISOString() }, 86400 * 30));
+      }
+      recordAudit({ ...baseAudit, verdict: 'allow', mode: upstream.mode, latencyMs: lat, matches: outEval.matches, pinnedHash: cardCheck.cardSha384 });
+      return new Response(respRead.text, {
+        status: upstreamRes.status,
+        headers: {
+          'content-type': upstreamRes.headers.get('content-type') ?? 'application/json',
+          'x-mcp-shield-verdict': 'allow',
+          'x-masb-a2a-card-sha384': cardCheck.cardSha384,
+          'x-mcp-shield-latency-ms': String(lat),
+        },
+      });
+    }
+
+    const inEval = evaluateInboundResponse(idx, policy, upstream, `a2a:${cleanSub || '/'}`, respRead.text);
+    const allMatches = [...outEval.matches, ...inEval.matches];
+    const lat = Number((performance.now() - t0).toFixed(3));
+    if (upstream.untrustedRead || !inEval.allowed) {
+      recordTaintHop(sessionId, clientId, { stage: 'ingest', upstreamId: upstream.id, toolName: `a2a:${cleanSub || '/'}`, verdict: inEval.verdict, ruleIds: inEval.matches.map((m) => m.ruleId) }, `A2A response from ${upstream.id}`);
+    }
+    recordAudit({ ...baseAudit, verdict: !inEval.allowed ? 'block' : allMatches.length ? 'log_only' : 'allow', mode: upstream.mode, latencyMs: lat, matches: allMatches });
+    if (!inEval.allowed) {
+      return c.json({ error: 'Blocked by MASB A2A Response Guard', matches: inEval.matches }, 403);
+    }
+    return new Response(respRead.text, {
+      status: upstreamRes.status,
+      headers: {
+        'content-type': upstreamRes.headers.get('content-type') ?? 'application/json',
+        'x-mcp-shield-verdict': 'allow',
+        'x-mcp-shield-latency-ms': String(lat),
+      },
+    });
+  }
+
   app.post('/v1/chat/completions', (c) => handleLlmGateway(c, '/v1/chat/completions'));
   app.post('/v1/messages', (c) => handleLlmGateway(c, '/v1/messages'));
+  app.all('/a2a/:upstreamId', (c) => handleA2aProxy(c, c.req.param('upstreamId'), ''));
+  app.all('/a2a/:upstreamId/*', (c) => {
+    const uid = c.req.param('upstreamId');
+    const prefix = `/a2a/${uid}`;
+    const sub = c.req.path.startsWith(prefix) ? c.req.path.slice(prefix.length) : '';
+    return handleA2aProxy(c, uid, sub);
+  });
   app.all('/mcp', (c) => handleMcpProxy(c, undefined));
   app.all('/mcp/:upstreamId', (c) => handleMcpProxy(c, c.req.param('upstreamId')));
 

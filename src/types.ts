@@ -49,7 +49,7 @@ export interface ThreatRulepack {
 
 export interface UpstreamServer {
   id: string; name: string; url: string; transport: 'streamable-http' | 'rest-api'; mode: UpstreamMode;
-  packageName?: string; packageVersion?: string; developer?: string; enabled: boolean; tags?: string[];
+  packageName?: string; packageVersion?: string; developer?: string; enabled: boolean; readOnly?: boolean; a2aCardSha384?: string; tags?: string[];
   headers?: Record<string, string>; autoDiscovered?: boolean; allowPrivateNetwork?: boolean; untrustedRead?: boolean; discoveredServerName?: string; discoveredServerVersion?: string; discoveredClients?: string[]; lastSeenAt?: string;
 }
 export interface UpstreamRiskFactor {

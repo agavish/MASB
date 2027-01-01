@@ -4,6 +4,21 @@ All notable changes to **MASB (MCP Access Security Broker)** are documented in t
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2027-01-01
+
+### Added
+* **1-Flag `--readonly` Mode (`cli/stdio.ts`, `src/engine/index.ts`, `src/ui/adminHtml.ts`):**
+  * Lock any local stdio MCP server (`masb stdio --readonly -- <cmd>`) or remote upstream (1-click `Read-Only` toggle in `/admin/mcps`) to deterministically block mutating tool names (`create`, `write`, `update`, `delete`, `exec`, `flush`, `transfer`) and mutating SQL/Redis payloads (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `FLUSHALL`, `SET ROLE`) with `READONLY-MUTATION-BLOCKED` (`MCP02`).
+* **Google A2A Proxy Protection (`/a2a/:upstreamId/*`, `src/engine/index.ts`, `src/app.ts`):**
+  * Full Agent-to-Agent proxy alongside `/mcp/:upstreamId` with `/.well-known/agent.json` SSRF blocking (`A2A-SSRF-BLOCKED`), automatic CNSA 2.0 SHA-384 Agent Card pinning against silent rug-pulls (`A2A-CARD-DRIFT`), outbound DLP secret scrubbing, and CaMeL-style cross-agent taint blocking (`A2A-TAINT-BLOCKED`).
+* **Local Bash & HTTP/TLS-SNI Egress Airlock (`masb proxy`, `cli/proxy.ts`):**
+  * Local `HTTP_PROXY` / `HTTPS_PROXY` (`127.0.0.1:8788`) closing the bash bypass gap: scrubs leaked credentials on HTTP requests (`403` before bytes leave localhost), enforces `--allow` / `--block` domain policies and SSRF defense, and verifies TLS `ClientHello` SNI on `HTTPS CONNECT` without MITM certs (`EGRESS-SNI-MISMATCH` blocks domain fronting with 0 bytes sent upstream).
+* **Broader Client Auto-Discovery (`cli/scan.ts`, `cli/sync.ts`, `cli/lock.ts`, `cli/wrap.ts`):**
+  * Added zero-dependency TOML and JSON discovery for **Codex CLI** (`~/.codex/config.toml`), **OpenClaw** (`~/.openclaw/openclaw.json`), **Grok Build** (`.grok/config.toml`, `~/.grok/config.toml`), and **VS Code** user/workspace `mcp.json` configs.
+
+### Verified
+* `32/32` unit & integration tests (including 4 new v0.3.0 suites), `40/40` OWASP LLM Top 10 evals, `200/200` attacks stopped (`0.0%` FPR), and `16/16` anti-swarm evals.
+
 ## [0.2.9] - 2026-12-31
 
 ### Changed

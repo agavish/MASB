@@ -15,8 +15,8 @@ export function classifyMcpTaxonomy(
     return { owaspMcpId: 'MCP01', weaknessTag: 'TOKEN-LEAK', cweId: 'CWE-798', mitreAttackId: 'T1552', mitreAtlasId: 'AML.T0057' };
   }
 
-  // SSRF (Web-classic on MCP HTTP)
-  if (id.startsWith('SSRF') || id.startsWith('LLM05-')) {
+  // SSRF (Web-classic on MCP HTTP & Google A2A Agent Cards)
+  if (id.startsWith('SSRF') || id.startsWith('LLM05-') || id.startsWith('A2A-SSRF')) {
     return { owaspMcpId: 'MCP05', weaknessTag: 'SSRF', cweId: 'CWE-918', mitreAttackId: 'T1090', mitreAtlasId: 'AML.T0051' };
   }
 
@@ -28,14 +28,17 @@ export function classifyMcpTaxonomy(
       : { owaspMcpId: 'MCP05', weaknessTag: 'INJ-CMD', cweId: 'CWE-78', mitreAttackId: 'T1059', mitreAtlasId: 'AML.T0051' };
   }
 
-  // MCP02: Privilege Escalation via Scope Creep / HITL / Destructive Tools
-  if (id.startsWith('LLM06-') || id.startsWith('HITL-') || id.startsWith('DENY-TOOL')) {
+  // MCP02: Privilege Escalation via Scope Creep / HITL / Destructive Tools / Read-Only Enforcement
+  if (id.startsWith('LLM06-') || id.startsWith('HITL-') || id.startsWith('DENY-TOOL') || id.startsWith('READONLY-')) {
     return { owaspMcpId: 'MCP02', weaknessTag: 'AUTHZ-MISS', cweId: 'CWE-285', mitreAttackId: 'T1078', mitreAtlasId: 'AML.T0048' };
   }
 
-  // MCP03: Tool Poisoning & Silent Rug-Pulls
-  if (id.startsWith('POISON-') || id.startsWith('RUGPULL-')) {
+  // MCP03: Tool Poisoning, Silent Rug-Pulls & A2A Agent Card Drift
+  if (id.startsWith('POISON-') || id.startsWith('RUGPULL-') || id.startsWith('A2A-CARD-DRIFT')) {
     return { owaspMcpId: 'MCP03', weaknessTag: 'DATA-EXFIL', cweId: 'CWE-74', mitreAttackId: 'T1195.002', mitreAtlasId: 'AML.T0051.001' };
+  }
+  if (id.startsWith('A2A-TAINT') || id.startsWith('A2A-INJ')) {
+    return { owaspMcpId: 'MCP06', weaknessTag: 'DATA-EXFIL', cweId: 'CWE-74', mitreAttackId: 'T1059', mitreAtlasId: 'AML.T0051.001' };
   }
   if (id.startsWith('LLM09-')) {
     return { owaspMcpId: 'MCP03', weaknessTag: 'PARSER-DIFF', cweId: 'CWE-20', mitreAttackId: 'T1059', mitreAtlasId: 'AML.T0048' };

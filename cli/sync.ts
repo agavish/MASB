@@ -6,7 +6,7 @@ import { BUNDLED_RULEPACK } from '../src/data/rulepack.generated.ts';
 import { CompiledThreatIndex, computeUpstreamRiskRank, isPrivateOrUnsafeUrl } from '../src/engine/index.ts';
 import { createDefaultPolicy } from '../src/presets.ts';
 import type { PolicyConfig, UpstreamRiskRank, UpstreamServer } from '../src/types.ts';
-import { DEFAULT_MCP_CONFIG_PATHS, extractPackageSpec, safeReadRegularFile, type McpServerEntry } from './scan.ts';
+import { DEFAULT_MCP_CONFIG_PATHS, extractPackageSpec, parseMcpConfigText, safeReadRegularFile } from './scan.ts';
 
 export interface DiscoveredLocalMcp {
   sourceFile: string;
@@ -27,9 +27,8 @@ export function discoverAndRankLocalMcps(explicitPaths: string[] = []): Discover
   for (const file of files) {
     const raw = safeReadRegularFile(file);
     if (!raw) continue;
-    let parsed: { mcpServers?: Record<string, McpServerEntry>; servers?: Record<string, McpServerEntry> };
-    try { parsed = JSON.parse(raw) as typeof parsed; } catch { continue; }
-    for (const [serverName, cfg] of Object.entries(parsed.mcpServers ?? parsed.servers ?? {})) {
+    const servers = parseMcpConfigText(file, raw);
+    for (const [serverName, cfg] of Object.entries(servers)) {
       if (!cfg || typeof cfg !== 'object') continue;
       const slug = serverName.toLowerCase().replace(/[^a-z0-9-_]+/g, '-').replace(/^-|-$/g, '') || 'mcp-server';
       const dedupeKey = `${slug}:${cfg.url ?? cfg.command ?? ''}`;

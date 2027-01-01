@@ -1011,12 +1011,13 @@ const pkgLabel = (u.packageName || u.discoveredServerName)
 return \`
 <tr><td>\${rank ? pillForRisk(rank.riskLevel, rank.riskScore) : '<span class="pill">—</span>'}</td><td><strong>\${esc(u.name)}</strong><div class="mono" style="color:var(--muted);">/mcp/\${esc(u.id)}</div></td><td>
 <span class="pill \${src.pillClass}">\${esc(src.label)}</span><div class="mono" style="color:var(--muted);font-size:10.5px;margin-top:3px;">\${esc(src.via)}</div></td>
-<td>\${u.mode === 'enforce' ? '<span class="pill green">ENFORCED</span>' : '<span class="pill amber">DRY-RUN</span>'}</td><td class="mono">
+<td>\${u.mode === 'enforce' ? '<span class="pill green">ENFORCED</span>' : '<span class="pill amber">DRY-RUN</span>'}\${u.readOnly ? ' <span class="pill blue">READ-ONLY</span>' : ''}</td><td class="mono">
 \${esc(u.url)}
 <div style="color:var(--muted);">\${pkgLabel}</div>
 \${(u.discoveredClients && u.discoveredClients.length) ? '<div style="color:var(--accent);font-size:11px;">Agents: ' + esc(u.discoveredClients.join(', ')) + '</div>' : ''}
 </td><td><div style="display:flex;gap:6px;flex-wrap:nowrap;align-items:center;">
 <button class="btn sm" data-action="set-mode" data-id="\${esc(u.id)}" data-mode="\${u.mode === 'enforce' ? 'dry_run' : 'enforce'}">\${u.mode === 'enforce' ? 'Dry-Run' : 'Enforce'}</button>
+<button class="btn sm" data-action="toggle-readonly" data-id="\${esc(u.id)}">\${u.readOnly ? 'Allow Writes' : 'Read-Only'}</button>
 <button class="btn sm" data-action="copy-mcp" data-id="\${esc(u.id)}">Copy Config</button><button class="btn danger sm" data-action="delete-upstream" data-id="\${esc(u.id)}">Remove</button></div></td></tr>
 \`;
 }).join('')}
@@ -1611,6 +1612,14 @@ const mode = btn.dataset.mode;
 const upstreams = state.policy.upstreams.map(u => u.id === id ? { ...u, mode } : u);
 await api('/api/admin/policy', { method: 'PUT', body: JSON.stringify({ upstreams }) });
 toast(id + ' switched to ' + mode.toUpperCase());
+await loadAll();
+} else if (action === 'toggle-readonly') {
+const id = btn.dataset.id;
+const cur = state.policy.upstreams.find(u => u.id === id);
+const nextRo = !(cur && cur.readOnly);
+const upstreams = state.policy.upstreams.map(u => u.id === id ? { ...u, readOnly: nextRo } : u);
+await api('/api/admin/policy', { method: 'PUT', body: JSON.stringify({ upstreams }) });
+toast(id + (nextRo ? ' locked to READ-ONLY' : ' writes re-enabled'));
 await loadAll();
 } else if (action === 'copy-mcp') {
 const id = btn.dataset.id;

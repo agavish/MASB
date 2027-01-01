@@ -21,11 +21,15 @@ export interface McpServerEntry { command?: string; args?: string[]; url?: strin
 
 export const DEFAULT_MCP_CONFIG_PATHS = (home: string, cwd: string): string[] => [
   join(cwd, 'mcp.json'), join(cwd, '.mcp.json'), join(cwd, '.cursor', 'mcp.json'), join(cwd, '.vscode', 'mcp.json'),
+  join(cwd, '.grok', 'config.toml'),
   join(home, '.claude.json'), join(home, '.cursor', 'mcp.json'), join(home, '.codeium', 'windsurf', 'mcp_config.json'),
+  join(home, '.codex', 'config.toml'), join(home, '.openclaw', 'openclaw.json'), join(home, '.grok', 'config.toml'),
   join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json'), join(home, '.config', 'Claude', 'claude_desktop_config.json'),
+  join(home, 'Library', 'Application Support', 'Code', 'User', 'mcp.json'), join(home, '.config', 'Code', 'User', 'mcp.json'),
 ];
 const DEFAULT_SKILL_DIRS = (home: string, cwd: string): string[] => [
   join(cwd, '.agents', 'skills'), join(cwd, '.claude', 'skills'), join(home, '.claude', 'skills'), join(home, '.cursor', 'skills'),
+  join(home, '.codex', 'skills'), join(home, '.openclaw', 'skills'),
 ];
 
 export function safeReadRegularFile(file: string): string | null {
@@ -33,6 +37,71 @@ export function safeReadRegularFile(file: string): string | null {
     const st = lstatSync(file);
     return !st.isSymbolicLink() && st.isFile() && st.size <= MAX_SCAN_FILE_BYTES ? readFileSync(file, 'utf8') : null;
   } catch { return null; }
+}
+
+function unquoteToml(v: string): string {
+  const t = v.trim();
+  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) return t.slice(1, -1);
+  return t;
+}
+
+/**
+ * Parses MCP server definitions from JSON (Claude, Cursor, Windsurf, VS Code, OpenClaw)
+ * or TOML (Codex CLI ~/.codex/config.toml, Grok Build .grok/config.toml).
+ */
+export function parseMcpConfigText(filePath: string, raw: string): Record<string, McpServerEntry> {
+  if (filePath.toLowerCase().endsWith('.toml')) {
+    const out: Record<string, McpServerEntry> = {};
+    let currentServer: string | null = null;
+    let inEnv = false;
+    for (const rawLine of raw.split(/\r?\n/)) {
+      const line = rawLine.replace(/\s+#.*$/, '').trim();
+      if (!line || line.startsWith('#')) continue;
+      const sectionMatch = line.match(/^\[mcp_servers\.["']?([A-Za-z0-9_:-]+)["']?(?:\.(env))?\]$/);
+      if (sectionMatch) {
+        currentServer = sectionMatch[1]!;
+        inEnv = sectionMatch[2] === 'env';
+        if (!out[currentServer]) out[currentServer] = {};
+        if (inEnv && !out[currentServer]!.env) out[currentServer]!.env = {};
+        continue;
+      }
+      if (line.startsWith('[')) {
+        currentServer = null;
+        inEnv = false;
+        continue;
+      }
+      if (!currentServer) continue;
+      const kv = line.match(/^([A-Za-z0-9_-]+)\s*=\s*(.+)$/);
+      if (!kv) continue;
+      const key = kv[1]!;
+      const val = kv[2]!.trim();
+      const entry = out[currentServer]!;
+      if (inEnv) {
+        entry.env = { ...(entry.env ?? {}), [key]: unquoteToml(val) };
+      } else if (key === 'command') {
+        entry.command = unquoteToml(val);
+      } else if (key === 'url' || key === 'server_url') {
+        entry.url = unquoteToml(val);
+      } else if (key === 'args' && val.startsWith('[') && val.endsWith(']')) {
+        const inner = val.slice(1, -1).trim();
+        entry.args = inner
+          ? inner.split(',').map((s) => unquoteToml(s)).filter(Boolean)
+          : [];
+      }
+    }
+    return out;
+  }
+
+  try {
+    const parsed = JSON.parse(raw) as {
+      mcpServers?: Record<string, McpServerEntry>;
+      servers?: Record<string, McpServerEntry>;
+      mcp?: { servers?: Record<string, McpServerEntry> };
+    };
+    return parsed.mcpServers ?? parsed.servers ?? parsed.mcp?.servers ?? {};
+  } catch {
+    return {};
+  }
 }
 
 export function extractPackageSpec(entry: McpServerEntry): { name?: string; version?: string } {
@@ -76,9 +145,9 @@ export function scanTargets(explicitPaths: string[] = []): ScanReport {
         const found: string[] = [];
         walkSkillFiles(full, found);
         found.forEach((s) => skillFiles.add(s));
-        for (const cand of ['mcp.json', '.mcp.json']) { const p = join(full, cand); if (existsSync(p)) mcpFiles.add(p); }
+        for (const cand of ['mcp.json', '.mcp.json', '.grok/config.toml']) { const p = join(full, cand); if (existsSync(p)) mcpFiles.add(p); }
       } else if (st.isFile() && basename(full).toUpperCase() === 'SKILL.MD') skillFiles.add(full);
-      else if (st.isFile() && full.endsWith('.json')) mcpFiles.add(full);
+      else if (st.isFile() && (full.endsWith('.json') || full.endsWith('.toml'))) mcpFiles.add(full);
     }
   } else {
     DEFAULT_MCP_CONFIG_PATHS(home, cwd).filter((p) => existsSync(p)).forEach((p) => mcpFiles.add(p));
@@ -91,9 +160,8 @@ export function scanTargets(explicitPaths: string[] = []): ScanReport {
   for (const file of mcpFiles) {
     const raw = safeReadRegularFile(file);
     if (raw === null) continue;
-    let parsed: { mcpServers?: Record<string, McpServerEntry>; servers?: Record<string, McpServerEntry> };
-    try { parsed = JSON.parse(raw) as typeof parsed; } catch { continue; }
-    for (const [serverName, cfg] of Object.entries(parsed.mcpServers ?? parsed.servers ?? {})) {
+    const servers = parseMcpConfigText(file, raw);
+    for (const [serverName, cfg] of Object.entries(servers)) {
       if (!cfg || typeof cfg !== 'object') continue;
       mcpServersChecked++;
       const spec = extractPackageSpec(cfg);

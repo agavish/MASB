@@ -1,6 +1,6 @@
 {
   "name": "masb-cli",
-  "version": "0.2.9",
+  "version": "0.3.0",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -53,7 +53,7 @@
     "dev:vercel": "vercel dev",
     "deploy:vercel": "vercel --prod",
     "intel:compile": "node --experimental-strip-types scripts/compile-intel.ts",
-    "test": "node --experimental-strip-types --test tests/firewall.test.ts",
+    "test": "node --experimental-strip-types --test tests/firewall.test.ts tests/v030-nullplane-upgrades.test.ts",
     "eval:owasp": "node --experimental-strip-types evals/owasp-llm.eval.ts",
     "eval:200": "node --experimental-strip-types evals/owasp-200-attacks.eval.ts",
     "eval:swarm": "node --experimental-strip-types evals/anti-swarm.eval.ts",

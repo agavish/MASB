@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { canonicalizeJson } from '../src/engine/index.ts';
 import { discoverAndRankLocalMcps } from './sync.ts';
+import { parseMcpConfigText } from './scan.ts';
 import { c, swissBadge, swissBanner, swissKv } from './ui.ts';
 
 export interface MasbLockEntry {
@@ -29,15 +30,11 @@ function digestHex(alg: 'sha256' | 'sha384', input: string): string {
 }
 
 function collectEntriesFromFile(configPath: string): MasbLockEntry[] {
-  const raw = JSON.parse(readFileSync(configPath, 'utf8')) as {
-    mcpServers?: Record<string, Record<string, unknown>>;
-    servers?: Record<string, Record<string, unknown>>;
-  };
-  const servers = raw.mcpServers ?? raw.servers ?? {};
+  const servers = parseMcpConfigText(configPath, readFileSync(configPath, 'utf8'));
   const entries: MasbLockEntry[] = [];
   for (const [name, cfg] of Object.entries(servers)) {
     if (!cfg || typeof cfg !== 'object') continue;
-    const url = typeof cfg.url === 'string' ? cfg.url : typeof cfg.serverUrl === 'string' ? cfg.serverUrl : undefined;
+    const url = typeof cfg.url === 'string' ? cfg.url : undefined;
     const cmd = typeof cfg.command === 'string' ? cfg.command : undefined;
     const args = Array.isArray(cfg.args) ? cfg.args.filter((a): a is string => typeof a === 'string') : [];
     const target = url ?? [cmd ?? '', ...args].filter(Boolean).join(' ');

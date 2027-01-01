@@ -23,12 +23,16 @@ export function wrapMcpConfigFile(
     throw new Error(`Config file not found: ${abs}`);
   }
   const cleanOrigin = masbOrigin.replace(/\/+$/, '');
+  if (abs.toLowerCase().endsWith('.toml')) {
+    return { filePath: abs, wrappedCount: 0, skippedCount: 0 };
+  }
   const raw = readFileSync(abs, 'utf8');
   const parsed = JSON.parse(raw) as {
     mcpServers?: Record<string, { url?: string; headers?: Record<string, string>; [k: string]: unknown }>;
     servers?: Record<string, { url?: string; headers?: Record<string, string>; [k: string]: unknown }>;
+    mcp?: { servers?: Record<string, { url?: string; headers?: Record<string, string>; [k: string]: unknown }> };
   };
-  const map = parsed.mcpServers ?? parsed.servers;
+  const map = parsed.mcpServers ?? parsed.servers ?? parsed.mcp?.servers;
   if (!map || typeof map !== 'object') {
     return { filePath: abs, wrappedCount: 0, skippedCount: 0 };
   }

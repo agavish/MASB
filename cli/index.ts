@@ -10,6 +10,7 @@ import { homedir } from 'node:os';
 import { detectConfiguredAuthProviders, runAuthWizard } from './auth.ts';
 import { printWhy, runDoctor, runStatus } from './inspect.ts';
 import { runLockCommand } from './lock.ts';
+import { runEgressProxyCli } from './proxy.ts';
 import { runRedTeam } from './redteam.ts';
 import { DEFAULT_MCP_CONFIG_PATHS, scanTargets } from './scan.ts';
 import { runSecRsiLoop } from './secrsi.ts';
@@ -20,8 +21,8 @@ import { wrapMcpConfigFile } from './wrap.ts';
 
 const PKG_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI_VERSION = (() => {
-  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.2.9'; }
-  catch { return '0.2.9'; }
+  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.3.0'; }
+  catch { return '0.3.0'; }
 })();
 
 const printHelp = () => {
@@ -35,12 +36,13 @@ const printHelp = () => {
     ${c.boneBold('masb status')} [--url <https://...>] [--json]             Inspect rulepack version, feed freshness watchdog & auth
     ${c.boneBold('masb why')} <ruleId|cve|package|domain> [--json]          Explain why an MCP server, domain, or rule was blocked
     ${c.boneBold('masb lock')} [--path <mcp.json>] [--out masb.lock]        Pin MCP configs to a Git-committable CNSA 2.0 SHA-384 lockfile
-    ${c.boneBold('masb scan')} [--path <dir|file>] [--json]                 Audit local mcp.json & SKILL.md files
+    ${c.boneBold('masb scan')} [--path <dir|file>] [--json]                 Audit local mcp.json, Codex/Grok TOML & SKILL.md files
     ${c.boneBold('masb redteam')} [--url <https://...>] [--key <KEY>]       Run 10/10 OWASP LLM Top 10 red-team scorecard
     ${c.boneBold('masb secrsi')} [--json] [--fail-on-bypass]                Run SecRSI adversarial mutation fuzzer & bypass hunter
     ${c.boneBold('masb sync')} [--url <https://...>] [--token <TOKEN>]      Auto-discover, risk-rank & sync local MCPs
     ${c.boneBold('masb wrap')} [mcp.json] --proxy <URL> [--key <KEY>]       Wrap remote MCPs with MASB (creates .masb.bak)
-    ${c.boneBold('masb stdio')} [--dry-run] -- <cmd> [args...]              Run a local stdio MCP behind the MASB airlock
+    ${c.boneBold('masb stdio')} [--readonly] [--dry-run] -- <cmd> [args...] Run a local stdio MCP behind the MASB airlock
+    ${c.boneBold('masb proxy')} [--port 8788] [--allow d1,d2] [--dry-run]   Run local HTTP/TLS-SNI egress airlock for bash & agents
     ${c.boneBold('masb --version | --help')}                                Show version or help
 `);
 };
@@ -417,8 +419,27 @@ async function main() {
 
   if (cmd === 'stdio') {
     const sep = args.indexOf('--'), parts = sep > -1 ? args.slice(sep + 1) : args.slice(1).filter((a) => !a.startsWith('-'));
-    if (!parts.length) { console.error('Usage: masb stdio [--dry-run] -- <command> [args...]'); process.exit(1); }
-    runStdioShim({ command: parts[0]!, args: parts.slice(1), dryRun: args.includes('--dry-run') });
+    if (!parts.length) { console.error('Usage: masb stdio [--readonly] [--dry-run] -- <command> [args...]'); process.exit(1); }
+    runStdioShim({
+      command: parts[0]!,
+      args: parts.slice(1),
+      dryRun: args.includes('--dry-run'),
+      readOnly: args.includes('--readonly') || args.includes('--read-only'),
+    });
+    return;
+  }
+
+  if (cmd === 'proxy') {
+    const portRaw = opt('--port');
+    const port = portRaw ? Number(portRaw) : 8788;
+    const allowDomains = (opt('--allow') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    const blockDomains = (opt('--block') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    runEgressProxyCli({
+      port: Number.isFinite(port) && port > 0 ? port : 8788,
+      allowDomains,
+      blockDomains,
+      dryRun: args.includes('--dry-run'),
+    });
     return;
   }
 
