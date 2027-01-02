@@ -323,7 +323,7 @@ test('v0.3.1: Public GET / landing page serves live traffic SVG + agent metadata
   const csp = rootRes.headers.get('content-security-policy') ?? '';
   assert.match(csp, /https:\/\/raw\.githubusercontent\.com/);
   const html = await rootRes.text();
-  assert.match(html, /Live Traffic &amp; Attack Surface/);
+  assert.match(html, /A firewall for your AI agents\./);
   assert.match(html, /id="traffic-svg"/);
   assert.match(html, /class="npm-badge"/);
   assert.match(html, /id="shot-img"/);

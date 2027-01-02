@@ -4,6 +4,15 @@ All notable changes to **MASB (MCP Access Security Broker)** are documented in t
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] - 2027-01-02
+
+### Changed
+* **Unified Calm Daylight Design System (`src/ui/landingHtml.ts`, `src/ui/loginHtml.ts`, `src/ui/adminHtml.ts`):**
+  * Replaced the multi-accent dark theme across the entire product (landing page, login page, and dashboard) with one calm, high-clarity daylight editorial palette (`#FAFAF8` paper, `#FFFFFF` cards, `#111113` ink primary actions, `#15803D` safe green, `#B91C1C` blocked crimson).
+  * Simplified the landing page so anyone understands MASB in 3 seconds: centered plain-English hero ("A firewall for your AI agents."), 5-second interactive 3-node firewall visual (`Protected by MASB` vs `Without MASB`), 3-step `How it works`, matching daylight Control Plane screenshots (`For Humans`), and clean CLI visuals + copyable agent prompt (`For AI Agents`).
+* **Expanded Live Threat-Intel Coverage (`scripts/compile-intel.ts`):**
+  * Added `openclaw`, `langflow`, `ruflo`, `mcp-shell`, and `github.com/modelcontextprotocol/go-sdk` to the 30-minute live OSV/NVD/GHSA compiler with fair round-robin sampling (expanding live tracked CVEs from 63 to 111).
+
 ## [0.4.0] - 2027-01-02
 
 ### Added

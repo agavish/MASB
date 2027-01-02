@@ -34,36 +34,36 @@ export function renderLoginHtml(opts: LoginHtmlOptions): string {
 <meta property="og:type" content="website" /><meta property="og:title" content="MASB: MCP Access Security Broker" /><meta property="og:description" content="Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP on Cloudflare, Vercel & Docker." /><meta property="og:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
 <meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="MASB: MCP Access Security Broker" /><meta name="twitter:description" content="Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP." /><meta name="twitter:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" /><style>
-:root{color-scheme:dark;--bg:#09090b;--surface:#111114;--surface-2:#18181d;--border:#242429;--border-hi:#383842;--text:#f4f4f0;--muted:#8c8c96;--accent:#ff4d00;--accent-hover:#e04400;--green:#00e599;--red:#ef4444;--mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,monospace;--sans:-apple-system,BlinkMacSystemFont,"Inter","Helvetica Neue",sans-serif}
+:root{color-scheme:light;--bg:#fafaf8;--surface:#ffffff;--surface-2:#f3f3ef;--border:#e5e5df;--border-hi:#cecec6;--text:#111113;--muted:#64646e;--accent:#111113;--accent-hover:#27272c;--green:#15803d;--red:#b91c1c;--mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,monospace;--sans:-apple-system,BlinkMacSystemFont,"Inter","Helvetica Neue",sans-serif}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background-color:var(--bg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M64 0H0V64' fill='none' stroke='%23ffffff' stroke-opacity='0.032' stroke-width='1'/%3E%3Cpath d='M32 29v6M29 32h6' stroke='%23ffffff' stroke-opacity='0.11' stroke-width='1'/%3E%3C/svg%3E"),radial-gradient(circle at 80% 10%,rgba(255,77,0,0.08),transparent 45%);background-size:64px 64px,100% 100%;color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
-.card{width:100%;max-width:410px;background:var(--surface);border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:6px;padding:28px 26px 24px;box-shadow:0 24px 64px rgba(0,0,0,0.6)}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background-color:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+.card{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:28px 26px 24px;box-shadow:0 12px 32px rgba(17,17,19,0.06)}
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:20px}
-.brand-title{font-size:22px;font-weight:900;letter-spacing:-0.03em;line-height:1.1}
-.brand-sub{font-family:var(--mono);font-size:10px;letter-spacing:0.12em;color:var(--muted);text-transform:uppercase;margin-top:2px}
-h1{margin:0 0 6px;font-size:16px;font-weight:700}
-.lead{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.45}
-.err{background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.42);color:#fca5a5;padding:10px 12px;border-radius:5px;font-size:12.5px;margin-bottom:14px}
+.brand-title{font-size:20px;font-weight:700;letter-spacing:-0.03em;line-height:1.1}
+.brand-sub{font-size:12px;color:var(--muted);margin-top:2px}
+h1{margin:0 0 6px;font-size:16px;font-weight:650}
+.lead{margin:0 0 18px;color:var(--muted);font-size:13.5px;line-height:1.5}
+.err{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:10px 12px;border-radius:6px;font-size:12.5px;margin-bottom:14px}
 .oauth-stack{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
-.oauth-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:10px 14px;background:var(--surface-2);border:1px solid var(--border-hi);border-radius:5px;color:var(--text);text-decoration:none;font-size:13.5px;font-weight:600;transition:border-color 140ms ease,background 140ms ease,transform 120ms ease}
-.oauth-btn:hover{border-color:var(--text);background:#1f1f26;transform:translateY(-1px)}
+.oauth-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:10px 14px;background:var(--surface);border:1px solid var(--border-hi);border-radius:6px;color:var(--text);text-decoration:none;font-size:13.5px;font-weight:600;transition:border-color 140ms ease,background 140ms ease}
+.oauth-btn:hover{border-color:var(--text);background:var(--surface-2)}
 .divider{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--muted);font-family:var(--mono);font-size:10px;letter-spacing:0.1em}
 .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--border)}
-label{display:block;font-family:var(--mono);font-size:11px;letter-spacing:0.06em;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
-input{width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border-hi);border-radius:5px;color:var(--text);font-family:var(--mono);font-size:16px;outline:none;margin-bottom:12px}
-input:focus{border-color:var(--accent)}
-.primary-btn{width:100%;padding:11px 14px;background:var(--accent);color:#09090b;border:none;border-radius:5px;font-size:13.5px;font-weight:800;cursor:pointer;transition:background 140ms ease,transform 120ms ease}
-.primary-btn:hover{background:var(--accent-hover);transform:translateY(-1px)}
-.note{font-size:12.5px;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);border-radius:5px;padding:12px;line-height:1.5}
-.foot{margin-top:18px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+input{width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border-hi);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:16px;outline:none;margin-bottom:12px}
+input:focus{border-color:var(--text);background:var(--surface)}
+.primary-btn{width:100%;padding:11px 14px;background:var(--accent);color:#ffffff;border:none;border-radius:6px;font-size:13.5px;font-weight:600;cursor:pointer;transition:background 140ms ease}
+.primary-btn:hover{background:var(--accent-hover)}
+.note{font-size:12.5px;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:12px;line-height:1.5}
+.foot{margin-top:18px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:11px;color:var(--muted)}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:6px}
 </style></head><body><div class="card">
-<div class="brand"><svg width="38" height="38" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="10" fill="#09090B" stroke="#27272A" stroke-width="2"/><polygon points="32,8 52,18 52,36 44,48 32,56 20,48 12,36 12,18" stroke="#F4F4F0" stroke-width="2.6" stroke-linejoin="miter"/><line x1="12" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="52" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="12" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="52" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="20" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="44" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><circle cx="12" cy="18" r="4" fill="#F4F4F0"/><circle cx="52" cy="18" r="4" fill="#F4F4F0"/><circle cx="12" cy="36" r="4" fill="#F4F4F0"/><circle cx="52" cy="36" r="4" fill="#F4F4F0"/><circle cx="20" cy="48" r="4" fill="#F4F4F0"/><circle cx="44" cy="48" r="4" fill="#F4F4F0"/><circle cx="32" cy="32" r="5.5" fill="#FF4D00"/></svg><div><div class="brand-title">MASB<span style="color:var(--accent);">.</span></div><div class="brand-sub">Trust No Tool // Edge Airlock</div></div></div>
-<h1>Admin Control Plane</h1>
-<p class="lead">Sign in to manage MCP servers, threat rules, and audit logs. Sessions use signed <code>HttpOnly</code> cookies and are never stored in browser JS storage.</p>
+<div class="brand"><svg width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#111113"/><polygon points="32,11 50,20 50,36 42,47 32,54 22,47 14,36 14,20" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="miter"/><circle cx="32" cy="32" r="5" fill="#FFFFFF"/></svg><div><div class="brand-title">MASB</div><div class="brand-sub">AI Agent Firewall</div></div></div>
+<h1>Sign in to Dashboard</h1>
+<p class="lead">Manage your AI tools, rules, and activity logs. Sessions use signed <code>HttpOnly</code> cookies.</p>
 ${opts.error ? `<div class="err" role="alert">${esc(opts.error)}</div>` : ''}
 ${buttons ? `<div class="oauth-stack">${buttons}</div>` : ''}
 ${tokenForm}
-<div class="foot"><span><i class="dot"></i>HttpOnly · SameSite=Strict</span><span>8h session</span></div>
+<div class="foot"><span><i class="dot"></i>HttpOnly · SameSite=Strict</span><a href="/" style="color:var(--text);text-decoration:none;">← Home</a></div>
 </div></body></html>`;
 }

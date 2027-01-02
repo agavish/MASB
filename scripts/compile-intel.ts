@@ -5,15 +5,18 @@ import type { CveRecord, DomainThreatRecord, FeedHealthRecord, MaliciousPackageR
 
 type CuratedInput = Pick<ThreatRulepack, 'sources' | 'cves' | 'maliciousPackages' | 'maliciousDomains' | 'riskyDevelopers' | 'campaigns' | 'poisoningSignatures' | 'dlpPatterns'>;
 
-const WATCHED_OSV: Array<[string, 'npm' | 'PyPI', 'npm' | 'pypi']> = [
+const WATCHED_OSV: Array<[string, 'npm' | 'PyPI' | 'Go', 'npm' | 'pypi' | 'http-mcp']> = [
   ['@modelcontextprotocol/sdk', 'npm', 'npm'], ['@modelcontextprotocol/inspector', 'npm', 'npm'],
   ['@modelcontextprotocol/server-filesystem', 'npm', 'npm'], ['@modelcontextprotocol/server-postgres', 'npm', 'npm'],
-  ['mcp-remote', 'npm', 'npm'], ['flowise', 'npm', 'npm'], ['n8n', 'npm', 'npm'], ['langchain', 'npm', 'npm'], ['@langchain/core', 'npm', 'npm'],
-  ['mcp', 'PyPI', 'pypi'], ['fastmcp', 'PyPI', 'pypi'], ['litellm', 'PyPI', 'pypi'], ['langchain', 'PyPI', 'pypi'],
-  ['langchain-core', 'PyPI', 'pypi'], ['langchain-community', 'PyPI', 'pypi'], ['llama-index-core', 'PyPI', 'pypi'],
+  ['mcp-remote', 'npm', 'npm'], ['openclaw', 'npm', 'npm'], ['ruflo', 'npm', 'npm'], ['mcp-shell', 'npm', 'npm'],
+  ['flowise', 'npm', 'npm'], ['n8n', 'npm', 'npm'], ['langchain', 'npm', 'npm'], ['@langchain/core', 'npm', 'npm'],
+  ['mcp', 'PyPI', 'pypi'], ['fastmcp', 'PyPI', 'pypi'], ['litellm', 'PyPI', 'pypi'], ['langflow', 'PyPI', 'pypi'],
+  ['mcp-shell', 'PyPI', 'pypi'], ['langchain', 'PyPI', 'pypi'], ['langchain-core', 'PyPI', 'pypi'],
+  ['langchain-community', 'PyPI', 'pypi'], ['llama-index-core', 'PyPI', 'pypi'],
   ['open-webui', 'PyPI', 'pypi'], ['gradio', 'PyPI', 'pypi'], ['vllm', 'PyPI', 'pypi'], ['crewai', 'PyPI', 'pypi'], ['mcp-server-git', 'PyPI', 'pypi'],
+  ['github.com/modelcontextprotocol/go-sdk', 'Go', 'http-mcp'],
 ];
-const AI_MCP_RE = /\b(mcp|model[- ]context[- ]protocol|litellm|langchain|llamaindex|fastmcp|open-webui|flowise|vllm|ollama|agentic|anthropic|openai)\b/i;
+const AI_MCP_RE = /\b(mcp|model[- ]context[- ]protocol|litellm|langchain|llamaindex|fastmcp|open-webui|flowise|langflow|n8n|openclaw|clawdbot|ruflo|mcp-shell|quarkus-mcp|vllm|ollama|agentic|anthropic|openai)\b/i;
 const SHARED_HOST_SUFFIXES = ['.github.io', '.githubusercontent.com', '.googleapis.com', '.cloudflare.com', '.amazonaws.com', '.vercel.app', '.workers.dev'];
 const isLive = () => process.argv.includes('--live');
 const normSev = (s?: string): Severity => { const u = (s ?? '').toUpperCase(); return u === 'CRITICAL' ? 'critical' : u === 'LOW' ? 'low' : u === 'MODERATE' || u === 'MEDIUM' ? 'medium' : 'high'; };
@@ -38,13 +41,21 @@ async function fetchOsvCves(kevIds: Set<string>): Promise<CveRecord[]> {
     });
     if (!batchRes.ok) return [];
     const batch = (await batchRes.json()) as { results?: Array<{ vulns?: Array<{ id?: string }> }> };
-    const vulnToPkg = new Map<string, [string, 'npm' | 'pypi']>();
-    (batch.results ?? []).forEach((r, i) => {
-      const pkg = WATCHED_OSV[i];
-      if (!pkg) return;
-      for (const v of (r.vulns ?? []).slice(0, 8)) if (v.id && !vulnToPkg.has(v.id)) vulnToPkg.set(v.id, [pkg[0], pkg[2]]);
-    });
-    const ids = Array.from(vulnToPkg.keys()).slice(0, 60);
+    const vulnToPkg = new Map<string, [string, 'npm' | 'pypi' | 'http-mcp']>();
+    // Round-robin newest vulns across every watched package so no single package starves others
+    const perPkgLists = (batch.results ?? []).map((r, i) => ({
+      pkg: WATCHED_OSV[i],
+      vulns: [...(r.vulns ?? [])].reverse().slice(0, 6),
+    }));
+    for (let slot = 0; slot < 6; slot++) {
+      for (const entry of perPkgLists) {
+        const v = entry.vulns[slot];
+        if (entry.pkg && v?.id && !vulnToPkg.has(v.id)) {
+          vulnToPkg.set(v.id, [entry.pkg[0], entry.pkg[2]]);
+        }
+      }
+    }
+    const ids = Array.from(vulnToPkg.keys()).slice(0, 120);
     const settled = await Promise.allSettled(ids.map((id) => fetch(`https://api.osv.dev/v1/vulns/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.json() : null))));
     const out: CveRecord[] = [];
     settled.forEach((s, i) => {
