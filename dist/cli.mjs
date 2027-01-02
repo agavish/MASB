@@ -9247,8 +9247,8 @@ footer { border-top: 1px solid var(--border); padding: 28px 0 44px; font-size: 1
         </svg>
         <span>MASB</span>
       </a>
-      <a class="npm-badge" href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer" aria-label="masb-cli on npm v0.4.1">
-        <strong>npm</strong><span class="npm-ver-text">\xB7 masb-cli@0.4.1</span>
+      <a class="npm-badge" href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer" aria-label="masb-cli on npm" style="border:none;padding:0;background:transparent;border-radius:4px;overflow:hidden;display:inline-flex;align-items:center;">
+        <img src="https://img.shields.io/npm/v/masb-cli?style=flat-square&logo=npm&logoColor=white&label=npm&color=CB3837" alt="npm version" height="22" style="display:block;border-radius:4px;" />
       </a>
     </div>
     <nav class="nav-links" aria-label="Primary">
@@ -10624,7 +10624,7 @@ function createShieldApp(options = {}) {
   app.get("/", async (c2) => {
     const [idx, session] = await Promise.all([getIndex(), resolveBrowserSession(c2)]);
     c2.header("Cache-Control", "no-store");
-    c2.header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://raw.githubusercontent.com; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none';");
+    c2.header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://raw.githubusercontent.com https://img.shields.io; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none';");
     return c2.html(renderLandingHtml({
       rulepackVersion: idx.rulepack.version,
       cveCount: idx.rulepack.stats.cves,

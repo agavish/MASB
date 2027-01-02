@@ -205,8 +205,8 @@ footer { border-top: 1px solid var(--border); padding: 28px 0 44px; font-size: 1
         </svg>
         <span>MASB</span>
       </a>
-      <a class="npm-badge" href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer" aria-label="masb-cli on npm v0.4.1">
-        <strong>npm</strong><span class="npm-ver-text">· masb-cli@0.4.1</span>
+      <a class="npm-badge" href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer" aria-label="masb-cli on npm" style="border:none;padding:0;background:transparent;border-radius:4px;overflow:hidden;display:inline-flex;align-items:center;">
+        <img src="https://img.shields.io/npm/v/masb-cli?style=flat-square&logo=npm&logoColor=white&label=npm&color=CB3837" alt="npm version" height="22" style="display:block;border-radius:4px;" />
       </a>
     </div>
     <nav class="nav-links" aria-label="Primary">

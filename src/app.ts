@@ -770,7 +770,7 @@ export function createShieldApp(options: ShieldAppOptions = {}) {
   app.get('/', async (c) => {
     const [idx, session] = await Promise.all([getIndex(), resolveBrowserSession(c)]);
     c.header('Cache-Control', 'no-store');
-    c.header('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://raw.githubusercontent.com; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none';");
+    c.header('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://raw.githubusercontent.com https://img.shields.io; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none';");
     return c.html(renderLandingHtml({
       rulepackVersion: idx.rulepack.version,
       cveCount: idx.rulepack.stats.cves,
