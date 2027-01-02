@@ -22,7 +22,7 @@ export function renderLandingHtml(opts: LandingHtmlOptions): string {
     url: 'https://github.com/agavish/MASB',
     downloadUrl: 'https://www.npmjs.com/package/masb-cli',
     codeRepository: 'https://github.com/agavish/MASB',
-    softwareVersion: '0.3.2',
+    softwareVersion: '0.4.0',
     license: 'https://opensource.org/licenses/MIT',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   });
@@ -217,9 +217,9 @@ footer { border-top: 1px solid var(--border); padding: 24px 0 40px; font-family:
         </svg>
         <span>MASB<span class="brand-dot">.</span></span>
       </a>
-      <a class="npm-badge" href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer" aria-label="masb-cli on npm v0.3.2">
+      <a class="npm-badge" href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer" aria-label="masb-cli on npm v0.4.0">
         <span class="npm-lbl">npm</span>
-        <span class="npm-ver">masb-cli@0.3.2</span>
+        <span class="npm-ver">masb-cli@0.4.0</span>
       </a>
     </div>
     <nav class="nav-links" aria-label="Primary">

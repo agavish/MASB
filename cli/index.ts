@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { detectConfiguredAuthProviders, runAuthWizard } from './auth.ts';
+import { auditProjectDependencies, runSafeInstall } from './deps.ts';
 import { printWhy, runDoctor, runStatus } from './inspect.ts';
+import { loadLatestThreatIndex } from './intel.ts';
 import { runLockCommand } from './lock.ts';
 import { runEgressProxyCli } from './proxy.ts';
 import { runRedTeam } from './redteam.ts';
@@ -21,8 +23,8 @@ import { wrapMcpConfigFile } from './wrap.ts';
 
 const PKG_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI_VERSION = (() => {
-  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.3.0'; }
-  catch { return '0.3.0'; }
+  try { return (JSON.parse(readFileSync(join(PKG_ROOT, 'package.json'), 'utf8')) as { version?: string }).version ?? '0.4.0'; }
+  catch { return '0.4.0'; }
 })();
 
 const printHelp = () => {
@@ -36,7 +38,10 @@ const printHelp = () => {
     ${c.boneBold('masb status')} [--url <https://...>] [--json]             Inspect rulepack version, feed freshness watchdog & auth
     ${c.boneBold('masb why')} <ruleId|cve|package|domain> [--json]          Explain why an MCP server, domain, or rule was blocked
     ${c.boneBold('masb lock')} [--path <mcp.json>] [--out masb.lock]        Pin MCP configs to a Git-committable CNSA 2.0 SHA-384 lockfile
-    ${c.boneBold('masb scan')} [--path <dir|file>] [--json]                 Audit local mcp.json, Codex/Grok TOML & SKILL.md files
+    ${c.boneBold('masb scan')} [--path <dir|file>] [--offline] [--json]     Audit MCP configs, Codex/Grok TOML, SKILL.md & bundled scripts
+    ${c.boneBold('masb check-skill')} <dir|file> [--offline] [--json]       Deep-audit a skill folder (SKILL.md + scripts/*.sh|py|js)
+    ${c.boneBold('masb audit-deps')} [--path <dir>] [--offline] [--json]    Audit package.json/requirements.txt + install hooks (Intel + OSV)
+    ${c.boneBold('masb safe-install')} <npm|pip|uv> <pkg...> [--dry-run]    Pre-flight packages against MASB Intel + OSV before installing
     ${c.boneBold('masb redteam')} [--url <https://...>] [--key <KEY>]       Run 10/10 OWASP LLM Top 10 red-team scorecard
     ${c.boneBold('masb secrsi')} [--json] [--fail-on-bypass]                Run SecRSI adversarial mutation fuzzer & bypass hunter
     ${c.boneBold('masb sync')} [--url <https://...>] [--token <TOKEN>]      Auto-discover, risk-rank & sync local MCPs
@@ -301,22 +306,49 @@ async function main() {
     return;
   }
 
-  if (cmd === 'scan') {
+  if (cmd === 'scan' || cmd === 'check-skill') {
     const paths: string[] = [];
     for (let i = 1; i < args.length; i++) {
       const a = args[i]!;
-      if (a === '--json' || a === '--fail-on-critical') continue;
+      if (a === '--json' || a === '--fail-on-critical' || a === '--offline') continue;
       if (a === '--path' && args[i + 1]) paths.push(args[++i]!);
       else if (!a.startsWith('-')) paths.push(a);
     }
+    if (cmd === 'check-skill' && !paths.length) {
+      console.error('Usage: masb check-skill <skill-dir|SKILL.md> [--offline] [--json] [--fail-on-critical]');
+      process.exit(1);
+    }
     const isJson = args.includes('--json');
-    const sp = isJson ? null : startSpinner('Scanning local MCP configs & SKILL.md manifests...');
-    const report = scanTargets(paths);
-    sp?.succeed(`Scanned ${report.scannedFiles.length} file(s) · ${report.mcpServersChecked} MCP(s) · ${report.skillsChecked} SKILL.md`);
+    const offline = args.includes('--offline');
+    const sp = isJson ? null : startSpinner(cmd === 'check-skill' ? 'Deep-scanning skill directory (SKILL.md + bundled scripts)...' : 'Scanning local MCP configs, SKILL.md & bundled scripts...');
+    const intel = await loadLatestThreatIndex({ offline });
+    const report = scanTargets(paths, intel.index);
+    sp?.succeed(`Scanned ${report.scannedFiles.length} file(s) · ${report.mcpServersChecked} MCP(s) · ${report.skillsChecked} skill file(s) [${intel.source}]`);
+    if (isJson) console.log(JSON.stringify({ ...report, intelSource: intel.source }, null, 2));
+    else {
+      console.log(swissBanner(cmd === 'check-skill' ? 'DEEP SKILL & SCRIPT AUDIT' : 'LOCAL MCP & SKILL AUDIT', `v${report.rulepackVersion} · ${intel.source.toUpperCase()}`));
+      if (!report.findings.length) console.log(`\n  ${swissBadge('ok', 'CLEAN')} No known CVEs, RCE backdoors, credential harvesters, malicious domains, or poisoned skills found.\n`);
+      else {
+        console.log(swissRule(`${report.findings.length} Finding(s)`));
+        report.findings.forEach((f) => console.log(`  ${swissBadge(f.severity === 'critical' || f.severity === 'high' ? 'block' : 'warn', f.severity)} ${c.boneBold(f.ruleId)}: ${f.title} ${c.muted(`(${f.target})`)}\n             ${c.muted(f.reason)}`));
+        console.log('');
+      }
+    }
+    if ((args.includes('--fail-on-critical') || cmd === 'check-skill') && report.summary.critical > 0) process.exit(1);
+    return;
+  }
+
+  if (cmd === 'audit-deps') {
+    const isJson = args.includes('--json');
+    const offline = args.includes('--offline');
+    const dir = opt('--path') ?? args.slice(1).find((a) => !a.startsWith('-')) ?? process.cwd();
+    const sp = isJson ? null : startSpinner('Auditing npm/Python dependencies & install hooks against MASB Intel + OSV.dev...');
+    const report = await auditProjectDependencies({ dir, offline });
+    sp?.succeed(`Audited ${report.packagesChecked} package(s) & ${report.hooksChecked} install hook(s) [${report.intelSource}${report.osvQueried ? ' + OSV' : ''}]`);
     if (isJson) console.log(JSON.stringify(report, null, 2));
     else {
-      console.log(swissBanner('LOCAL MCP & SKILL AUDIT', `v${report.rulepackVersion}`));
-      if (!report.findings.length) console.log(`\n  ${swissBadge('ok', 'CLEAN')} No known CVEs, compromised packages, hardcoded secrets, or poisoned skills found.\n`);
+      console.log(swissBanner('NPM & PYTHON SUPPLY-CHAIN AUDIT', `v${report.rulepackVersion} · ${report.intelSource.toUpperCase()}`));
+      if (!report.findings.length) console.log(`\n  ${swissBadge('ok', 'CLEAN')} 0 malicious packages, CVEs, or install-hook backdoors across ${report.packagesChecked} package(s).\n`);
       else {
         console.log(swissRule(`${report.findings.length} Finding(s)`));
         report.findings.forEach((f) => console.log(`  ${swissBadge(f.severity === 'critical' || f.severity === 'high' ? 'block' : 'warn', f.severity)} ${c.boneBold(f.ruleId)}: ${f.title} ${c.muted(`(${f.target})`)}\n             ${c.muted(f.reason)}`));
@@ -325,6 +357,37 @@ async function main() {
     }
     if (args.includes('--fail-on-critical') && report.summary.critical > 0) process.exit(1);
     return;
+  }
+
+  if (cmd === 'safe-install') {
+    const isJson = args.includes('--json');
+    const offline = args.includes('--offline');
+    const dryRun = args.includes('--dry-run');
+    const force = args.includes('--force');
+    const positional = args.slice(1).filter((a) => !a.startsWith('-'));
+    const manager = positional[0] as 'npm' | 'pip' | 'uv' | undefined;
+    const pkgs = positional.slice(1);
+    if (!manager || !['npm', 'pip', 'uv'].includes(manager) || !pkgs.length) {
+      console.error('Usage: masb safe-install <npm|pip|uv> <pkg...> [--dry-run] [--offline] [--json]');
+      process.exit(1);
+    }
+    const sp = isJson ? null : startSpinner(`Pre-flighting ${pkgs.length} ${manager} package(s) against MASB Live Intel + OSV.dev...`);
+    const res = await runSafeInstall({ manager, packages: pkgs, offline, dryRun, force });
+    if (res.allowed) sp?.succeed(`Verified clean (${res.intelSource}) -> ${dryRun ? 'DRY-RUN' : res.command}`);
+    else sp?.fail(`Blocked malicious/compromised package(s) before install`);
+    if (isJson) console.log(JSON.stringify(res, null, 2));
+    else {
+      console.log(swissBanner('SAFE PACKAGE INSTALL GUARD', res.allowed ? (dryRun ? 'DRY-RUN' : 'ALLOWED') : 'BLOCKED'));
+      console.log(swissKv('Intel DB', c.bone(`v${res.rulepackVersion} (${res.intelSource}) + OSV.dev`)));
+      console.log(swissKv('Command', c.boneBold(res.command)));
+      if (!res.findings.length) console.log(`\n  ${swissBadge('ok', 'CLEAN')} 0 malware or critical CVEs matched.\n`);
+      else {
+        console.log(swissRule(`${res.findings.length} Threat(s) Detected`));
+        res.findings.forEach((f) => console.log(`  ${swissBadge('block', f.severity)} ${c.boneBold(f.ruleId)}: ${f.title}\n             ${c.muted(f.reason)}`));
+        console.log('');
+      }
+    }
+    process.exit(res.exitCode);
   }
 
   if (cmd === 'redteam') {

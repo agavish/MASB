@@ -4,6 +4,20 @@ All notable changes to **MASB (MCP Access Security Broker)** are documented in t
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2027-01-02
+
+### Added
+* **Live Threat-Intel Sync for CLI (`cli/intel.ts`):**
+  * `masb scan`, `masb check-skill`, `masb audit-deps`, and `masb safe-install` now automatically pull MASB's ongoing 30-minute updated threat-intel DB (with SHA-256 integrity verification, 30-minute local cache in `~/.masb/rulepack-cache.json`, and instant `--offline` fallback).
+* **Deep Skill & Bundled Script Scanner (`cli/scan.ts`, `masb check-skill`):**
+  * Scans both `SKILL.md` and all bundled executable scripts (`*.sh`, `*.py`, `*.js`, `*.ts`, `*.ps1`, `*.rb`) inside skill directories for `curl|sh` RCE backdoors (`SKILL-RCE-PIPE-SH`), obfuscated `base64`/`eval` staging (`SKILL-RCE-OBFUSCATED`), SSH/AWS/Keychain credential harvesting (`SKILL-CRED-HARVEST`), OOB webhooks (`SKILL-OOB-EXFIL`), hardcoded secrets (`DLP-*`), and live threat-intel IOC domains (`IOC-DOM:*`).
+* **npm & Python Supply-Chain Guard (`cli/deps.ts`, `masb audit-deps`, `masb safe-install`):**
+  * Audits `package.json`, `package-lock.json`, `requirements.txt`, `pyproject.toml`, `setup.py`, and npm install lifecycle hooks (`preinstall`, `install`, `postinstall`) against both MASB's live threat-intel DB and the keyless **OSV.dev** batch API (`MAL-*` malware + CVEs).
+  * `masb safe-install <npm|pip|uv> <pkg...>` pre-flights packages before installation, blocks `MAL-*` malware and critical compromises, and runs npm installs with `--ignore-scripts` to neutralize malicious `postinstall` hooks.
+
+### Verified
+* `36/36` unit & integration tests (including 3 new v0.4.0 skill + npm/Python suites), `40/40` OWASP LLM Top 10 evals, `200/200` attacks stopped (`0.0%` FPR), and `16/16` anti-swarm evals.
+
 ## [0.3.2] - 2027-01-01
 
 ### Changed

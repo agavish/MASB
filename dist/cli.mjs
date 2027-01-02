@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 
 // cli/index.ts
-import { spawnSync } from "node:child_process";
+import { spawnSync as spawnSync2 } from "node:child_process";
 import { randomBytes as randomBytes4 } from "node:crypto";
-import { cpSync, mkdtempSync, readFileSync as readFileSync5, rmSync, writeFileSync as writeFileSync3 } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync as readFileSync6, rmSync, writeFileSync as writeFileSync4 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join as join2, resolve as resolve5 } from "node:path";
+import { dirname, join as join4, resolve as resolve6 } from "node:path";
 import { fileURLToPath } from "node:url";
-import { existsSync as existsSync6 } from "node:fs";
-import { homedir as homedir4 } from "node:os";
+import { existsSync as existsSync8 } from "node:fs";
+import { homedir as homedir5 } from "node:os";
 
 // cli/auth.ts
 import { randomBytes } from "node:crypto";
@@ -195,7 +195,7 @@ async function askMasked(label) {
       rl.close();
     }
   }
-  return new Promise((resolve6) => {
+  return new Promise((resolve7) => {
     process.stdout.write(`  ${label} (hidden): `);
     let value = "";
     process.stdin.setRawMode(true);
@@ -207,7 +207,7 @@ async function askMasked(label) {
         process.stdin.pause();
         process.stdin.removeListener("data", onData);
         process.stdout.write("\n");
-        resolve6(value.trim());
+        resolve7(value.trim());
       } else if (ch === "") {
         process.stdin.setRawMode(false);
         process.stdout.write("\n");
@@ -365,12 +365,10 @@ async function runAuthWizard(opts = {}) {
   return { provider, secrets, summary: `Configured ${provider} SSO (${Object.keys(secrets).length} secret(s))` };
 }
 
-// cli/inspect.ts
-import { existsSync as existsSync2, readFileSync as readFileSync2 } from "node:fs";
-import { homedir as homedir2 } from "node:os";
-
-// src/data/rulepack.generated.ts
-var BUNDLED_RULEPACK = { "schemaVersion": "1.0", "version": "2027.01.01-1800", "generatedAt": "2027-01-01T18:00:25.879Z", "sources": ["OSV.dev (Open Source Vulnerabilities)", "CISA KEV (Known Exploited Vulnerabilities)", "Abuse.ch ThreatFox & URLhaus", "MCP Shield Curated Supply-Chain Advisories", "Developer & Domain Reputation Index", "Google OSV.dev Live MCP/AI CVE Feed (npm + PyPI)", "Google deps.dev OpenSSF Scorecard", "Google OpenSSF Malicious Packages (npm + PyPI)", "FIRST.org EPSS Exploit Prediction Scoring", "Cloudflare 1.1.1.2 Security DNS Malware/Phishing Oracle"], "stats": { "cves": 63, "maliciousPackages": 48, "maliciousDomains": 10, "riskyDevelopers": 5, "campaigns": 4, "poisoningSignatures": 8, "dlpPatterns": 11 }, "cves": [{ "id": "CVE-2025-6514", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["0.0.5", "0.0.6", "0.0.10", "0.1.0", "0.1.1", "0.1.15"], "fixedVersion": "0.1.16", "severity": "critical", "cisaKev": false, "summary": "OS command injection in mcp-remote when connecting to untrusted remote MCP authorization endpoints. [EPSS: 82.0%]", "remediation": "Upgrade mcp-remote to >= 0.1.16 or route through MCP Shield OAuth enforcement.", "serverInfoPatterns": ["mcp-remote"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-6514", "https://osv.dev/list?q=CVE-2025-6514"] }, { "id": "CVE-2025-49596", "package": "@modelcontextprotocol/inspector", "ecosystem": "npm", "affectedVersions": ["0.13.0", "0.14.0"], "fixedVersion": "0.14.1", "severity": "critical", "cisaKev": false, "summary": "Unauthenticated remote code execution via 0.0.0.0 SSE endpoint accepting arbitrary command/args parameters. [EPSS: 40.2%]", "remediation": "Upgrade @modelcontextprotocol/inspector to >= 0.14.1 and enforce Origin + Bearer auth.", "serverInfoPatterns": ["mcp-inspector"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-49596", "https://osv.dev/list?q=CVE-2025-49596"] }, { "id": "CVE-2025-53109", "package": "@modelcontextprotocol/server-filesystem", "ecosystem": "npm", "affectedVersions": ["0.5.0", "0.6.0", "0.6.1", "0.6.2"], "fixedVersion": "0.6.3", "severity": "high", "cisaKev": false, "summary": "Symlink and prefix path-validation bypass allowing read/write outside configured root directories. [EPSS: 0.8%]", "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 0.6.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53109", "https://osv.dev/list?q=CVE-2025-53109"] }, { "id": "CVE-2026-59822", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["1.80.0", "1.81.0", "1.82.0", "1.83.0", "1.83.9"], "fixedVersion": "1.84.0", "severity": "critical", "cisaKev": true, "summary": "Fabricated Authorization header bypasses authentication and reaches MCP tooling without a valid key (CISA KEV). [EPSS: 13.5%]", "remediation": "Upgrade litellm to >= 1.84.0 immediately and rotate gateway API keys.", "serverInfoPatterns": ["litellm"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59822", "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", "https://osv.dev/list?q=litellm"] }, { "id": "CVE-2026-33032", "package": "nginx-ui", "ecosystem": "http-mcp", "affectedVersions": ["*"], "severity": "critical", "cisaKev": false, "summary": "Secondary MCP endpoint relies on an empty default IP allowlist, exposing unauthenticated administrative tools. [EPSS: 36.3%]", "remediation": "Block direct exposure of nginx-ui MCP endpoints and restrict behind authenticated proxy.", "hostPatterns": ["nginx-ui"], "serverInfoPatterns": ["nginx-ui"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-33032", "https://osv.dev/list?q=CVE-2026-33032"] }, { "id": "CVE-2026-95858", "package": "@circleci/mcp-server-circleci", "ecosystem": "npm", "affectedVersions": ["0.18.0", "0.19.0", "0.19.1"], "fixedVersion": "0.19.2", "severity": "high", "cisaKev": false, "summary": "Host/Origin checks fail to authenticate non-browser MCP clients when request token is disabled. [EPSS: 1.8%]", "remediation": "Upgrade to >= 0.19.2 and require Bearer token authentication.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-95858", "https://osv.dev/list?q=CVE-2026-95858"] }, { "id": "CVE-2026-111767", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: Experimental tasks were not tied to the session that created them [EPSS: 0.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111767", "https://osv.dev/vulnerability/GHSA-22jm-h49p-29qw", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-22jm-h49p-29qw", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2925"] }, { "id": "CVE-2026-25536", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.26.0"], "fixedVersion": "1.26.0", "severity": "high", "cisaKev": false, "summary": "@modelcontextprotocol/sdk has cross-client data leak via shared server/transport instance reuse [EPSS: 0.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.26.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-25536", "https://osv.dev/vulnerability/GHSA-345p-7cg4-v4c7", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-345p-7cg4-v4c7", "https://github.com/modelcontextprotocol/typescript-sdk/issues/204"] }, { "id": "CVE-2026-111768", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: One HTTP request within the default size limit could exhaust server memory during validation [EPSS: 0.6%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111768", "https://osv.dev/vulnerability/GHSA-46jr-4wx8-v453", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-46jr-4wx8-v453", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2926"] }, { "id": "CVE-2026-111769", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "medium", "cisaKev": false, "summary": "MCP TypeScript client SDK: HTTP client transports and OAuth requests followed cross-origin redirects and re-sent custom headers and request bodies [EPSS: 0.4%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111769", "https://osv.dev/vulnerability/GHSA-6prh-2h8m-c8cw", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-6prh-2h8m-c8cw", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2901"] }, { "id": "CVE-2026-104850", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.31.0"], "fixedVersion": "1.31.0", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: OAuth client could send credentials to an authorization server chosen by the MCP server [EPSS: 0.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.31.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-104850", "https://osv.dev/vulnerability/GHSA-6qxp-vccf-f47h", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-6qxp-vccf-f47h", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2887"] }, { "id": "CVE-2026-0621", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.25.2"], "fixedVersion": "1.25.2", "severity": "high", "cisaKev": false, "summary": "Anthropic's MCP TypeScript SDK has a ReDoS vulnerability [EPSS: 0.5%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.25.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-0621", "https://osv.dev/vulnerability/GHSA-8r9q-7v3j-jr4g", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-cqwc-fm46-7fff", "https://github.com/modelcontextprotocol/typescript-sdk/issues/965"] }, { "id": "CVE-2026-160880", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.30.1"], "fixedVersion": "1.30.1", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: HTTP server transports and handlers did not limit request body size or JSON-RPC batch length [EPSS: 1.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.30.1.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-160880", "https://osv.dev/vulnerability/GHSA-f897-62hf-6gxq", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-f897-62hf-6gxq", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2698"] }, { "id": "CVE-2026-111771", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "medium", "cisaKev": false, "summary": "MCP TypeScript SDK: Server bearer authentication accepted tokens issued for another service [EPSS: 0.5%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111771", "https://osv.dev/vulnerability/GHSA-rvq5-wwqv-78pq", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-rvq5-wwqv-78pq", "https://github.com/modelcontextprotocol/typescript-sdk/commit/40f8f4e229d963cd7fd2890bda2aeebe7005299a"] }, { "id": "CVE-2025-58444", "package": "@modelcontextprotocol/inspector", "ecosystem": "npm", "affectedVersions": ["<0.16.6"], "fixedVersion": "0.16.6", "severity": "high", "cisaKev": false, "summary": "MCP Inspector is Vulnerable to Potential Command Execution via XSS When Connecting to an Untrusted MCP Server [EPSS: 0.8%]", "remediation": "Upgrade @modelcontextprotocol/inspector to >= 0.16.6.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-58444", "https://osv.dev/vulnerability/GHSA-g9hg-qhmf-q45m", "https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-g9hg-qhmf-q45m", "https://github.com/modelcontextprotocol/inspector/commit/650f3090d26344a672026b737d81586595bb1f60"] }, { "id": "CVE-2025-53110", "package": "@modelcontextprotocol/server-filesystem", "ecosystem": "npm", "affectedVersions": ["<2025.7.1"], "fixedVersion": "2025.7.1", "severity": "high", "cisaKev": false, "summary": "@modelcontextprotocol/server-filesystem vulnerability allows for path validation bypass via colliding path prefix [EPSS: 0.6%]", "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 2025.7.1.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53110", "https://osv.dev/vulnerability/GHSA-hc55-p739-j48w", "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-hc55-p739-j48w", "https://github.com/modelcontextprotocol/servers/commit/cc99bdabdcad93a58877c5f3ab20e21d4394423d"] }, { "id": "CVE-2026-52001", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "mcp-remote: SSE bearer-token origin binding claim requires validity review [EPSS: 0.5%]", "remediation": "Review advisory CVE-2026-52001 and restrict mcp-remote.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-52001", "https://osv.dev/vulnerability/GHSA-4gh6-j99c-x6g2", "https://github.com/playb0t/mcp-remote-oauth-security#readme", "https://github.com/playb0t/mcp-remote-oauth-security/blob/v1.0.1/advisories/F-11-sse-token-origin-scope.md"] }, { "id": "CVE-2026-51995", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "mcp-remote OAuth authorization-server metadata allows blind SSRF [EPSS: 0.5%]", "remediation": "Review advisory CVE-2026-51995 and restrict mcp-remote.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-51995", "https://osv.dev/vulnerability/GHSA-5wmf-76f4-cg47", "https://github.com/playb0t/mcp-remote-oauth-security#readme", "https://github.com/playb0t/mcp-remote-oauth-security/blob/v1.0.1/advisories/F-02-authorization-server-ssrf.md"] }, { "id": "CVE-2026-73488", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.3"], "fixedVersion": "3.1.3", "severity": "medium", "cisaKev": false, "summary": "Flowise: IDOR vulnerability exists at the GET /api/v1/organization/customer-default-source endpoint [EPSS: 0.3%]", "remediation": "Upgrade flowise to >= 3.1.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-73488", "https://osv.dev/vulnerability/GHSA-2364-jh4q-m9vm", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-2364-jh4q-m9vm", "https://github.com/FlowiseAI/Flowise/pull/6321"] }, { "id": "CVE-2026-41274", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.0"], "fixedVersion": "3.1.0", "severity": "high", "cisaKev": false, "summary": "Flowise: Cypher Injection in GraphCypherQAChain [EPSS: 0.6%]", "remediation": "Upgrade flowise to >= 3.1.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-41274", "https://osv.dev/vulnerability/GHSA-28g4-38q8-3cwc", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-28g4-38q8-3cwc", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2024-36422", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "medium", "cisaKev": false, "summary": "Flowise Cross-site Scripting in api/v1/chatflows/id [EPSS: 0.4%]", "remediation": "Review advisory CVE-2024-36422 and restrict flowise.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-36422", "https://osv.dev/vulnerability/GHSA-2jch-qc96-9f5g", "https://github.com/FlowiseAI/Flowise", "https://github.com/FlowiseAI/Flowise/blob/flowise-ui%401.4.0/packages/server/src/index.ts#L312-L312"] }, { "id": "CVE-2024-8181", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "Flowise Authentication Bypass vulnerability [EPSS: 45.1%]", "remediation": "Review advisory CVE-2024-8181 and restrict flowise.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-8181", "https://osv.dev/vulnerability/GHSA-2q4w-x8h2-2fvh", "https://github.com/FlowiseAI/Flowise", "https://tenable.com/security/research/tra-2024-22-0"] }, { "id": "CVE-2026-56278", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.0"], "fixedVersion": "3.1.0", "severity": "medium", "cisaKev": false, "summary": "Flowise: Weak Default Express Session Secret [EPSS: 0.4%]", "remediation": "Upgrade flowise to >= 3.1.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-56278", "https://osv.dev/vulnerability/GHSA-2qqc-p94c-hxwh", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-2qqc-p94c-hxwh", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2025-8943", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "critical", "cisaKev": false, "summary": "Flowise OS command remote code execution [EPSS: 73.0%]", "remediation": "Review advisory CVE-2025-8943 and restrict flowise.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-8943", "https://osv.dev/vulnerability/GHSA-2vv2-3x8x-4gv7", "https://github.com/FlowiseAI/Flowise", "https://research.jfrog.com/vulnerabilities/flowise-os-command-remote-code-execution-jfsa-2025-001380578"] }, { "id": "CVE-2026-41272", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.0"], "fixedVersion": "3.1.0", "severity": "high", "cisaKev": false, "summary": "Flowise: SSRF Protection Bypass (TOCTOU & Default Insecure) [EPSS: 0.3%]", "remediation": "Upgrade flowise to >= 3.1.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-41272", "https://osv.dev/vulnerability/GHSA-2x8m-83vc-6wv4", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-2x8m-83vc-6wv4", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2025-61687", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.0.8"], "fixedVersion": "3.0.8", "severity": "high", "cisaKev": false, "summary": "FlowiseAI/Flosise has File Upload vulnerability [EPSS: 14.5%]", "remediation": "Upgrade flowise to >= 3.0.8.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-61687", "https://osv.dev/vulnerability/GHSA-35g6-rrw3-v6xc", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-35g6-rrw3-v6xc", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2026-59254", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.28.1"], "fixedVersion": "2.28.1", "severity": "medium", "cisaKev": false, "summary": "n8n: External Secrets Accessible via Workflow Expressions Outside Credentials [EPSS: 0.3%]", "remediation": "Upgrade n8n to >= 2.28.1.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59254", "https://osv.dev/vulnerability/GHSA-2434-3x6q-8r99", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2434-3x6q-8r99", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-54305", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.123.55"], "fixedVersion": "1.123.55", "severity": "high", "cisaKev": false, "summary": "n8n: Cross-Tenant Credential Takeover via Dynamic Credentials EE Endpoints [EPSS: 0.4%]", "remediation": "Upgrade n8n to >= 1.123.55.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-54305", "https://osv.dev/vulnerability/GHSA-2j5h-858j-5mpf", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2j5h-858j-5mpf", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-27578", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.123.22"], "fixedVersion": "1.123.22", "severity": "high", "cisaKev": false, "summary": "n8n Vulnerable to Stored XSS via Various Nodes [EPSS: 0.2%]", "remediation": "Upgrade n8n to >= 1.123.22.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-27578", "https://osv.dev/vulnerability/GHSA-2p9h-rqjw-gm92", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2p9h-rqjw-gm92", "https://github.com/n8n-io/n8n/commit/062644ef786b6af480afe4a0f12bc6d70040534a"] }, { "id": "CVE-2026-54306", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.26.2"], "fixedVersion": "2.26.2", "severity": "medium", "cisaKev": false, "summary": "n8n: Prototype Pollution enables confused-deputy execution via public webhooks [EPSS: 0.3%]", "remediation": "Upgrade n8n to >= 2.26.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-54306", "https://osv.dev/vulnerability/GHSA-2vff-hj5x-8gq7", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2vff-hj5x-8gq7", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-56352", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.19.3"], "fixedVersion": "2.19.3", "severity": "medium", "cisaKev": false, "summary": "n8n: Legacy ExecuteWorkflow Node Bypassed File Path Restrictions [EPSS: 0.2%]", "remediation": "Upgrade n8n to >= 2.19.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-56352", "https://osv.dev/vulnerability/GHSA-2vx9-7wpg-88jq", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2vx9-7wpg-88jq", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-72766", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.123.67"], "fixedVersion": "1.123.67", "severity": "high", "cisaKev": false, "summary": "n8n: Send Email Node Arbitrary File Read and SSRF via Nodemailer Content-Object Type Confusion [EPSS: 0.4%]", "remediation": "Upgrade n8n to >= 1.123.67.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-72766", "https://osv.dev/vulnerability/GHSA-2x35-3fw4-9jr4", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2x35-3fw4-9jr4", "https://github.com/n8n-io/n8n/commit/f69dfc6dd2178a14ea1624d2e1d403c2e755042f"] }, { "id": "CVE-2026-25631", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.121.0"], "fixedVersion": "1.121.0", "severity": "medium", "cisaKev": false, "summary": "n8n's domain allowlist bypass enables credential exfiltration [EPSS: 0.3%]", "remediation": "Upgrade n8n to >= 1.121.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-25631", "https://osv.dev/vulnerability/GHSA-2xcx-75h9-vr9h", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2xcx-75h9-vr9h", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-59253", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.28.0"], "fixedVersion": "2.28.0", "severity": "medium", "cisaKev": false, "summary": "n8n: Improper Authorization Allows Authenticated Users to Assign Workflows to Folders in Other Projects [EPSS: 0.2%]", "remediation": "Upgrade n8n to >= 2.28.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59253", "https://osv.dev/vulnerability/GHSA-2xgm-wc4g-5jvg", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2xgm-wc4g-5jvg", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2024-7774", "package": "langchain", "ecosystem": "npm", "affectedVersions": ["<0.2.19"], "fixedVersion": "0.2.19", "severity": "medium", "cisaKev": false, "summary": "Langchain Path Traversal vulnerability [EPSS: 0.6%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 0.2.19.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-7774", "https://osv.dev/vulnerability/GHSA-hc5w-c9f8-9cc4", "https://github.com/langchain-ai/langchainjs/commit/a0fad77d6b569e5872bd4a9d33be0c0785e538a9", "https://github.com/langchain-ai/langchainjs"] }, { "id": "CVE-2025-68665", "package": "langchain", "ecosystem": "npm", "affectedVersions": ["<1.1.8"], "fixedVersion": "1.1.8", "severity": "high", "cisaKev": false, "summary": "LangChain serialization injection vulnerability enables secret extraction [EPSS: 0.9%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 1.1.8.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-68665", "https://osv.dev/vulnerability/GHSA-r399-636x-v7f6", "https://github.com/langchain-ai/langchainjs/security/advisories/GHSA-r399-636x-v7f6", "https://github.com/langchain-ai/langchainjs/commit/e5063f9c6e9989ea067dfdff39262b9e7b6aba62"] }, { "id": "CVE-2025-53366", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.9.4"], "fixedVersion": "1.9.4", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK vulnerability in the FastMCP Server causes validation error, leading to DoS [EPSS: 10.7%]", "remediation": "Upgrade mcp to >= 1.9.4.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53366", "https://osv.dev/vulnerability/GHSA-3qhf-m339-9g5v", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-3qhf-m339-9g5v", "https://github.com/modelcontextprotocol/python-sdk/pull/822"] }, { "id": "CVE-2026-116685", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<2.2.0"], "fixedVersion": "2.2.0", "severity": "medium", "cisaKev": false, "summary": "Model Context Protocol Python SDK: HTTP client transports followed cross-origin redirects carrying custom headers and bodies [EPSS: 0.4%]", "remediation": "Upgrade mcp to >= 2.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-116685", "https://osv.dev/vulnerability/GHSA-5h93-6whr-6q8j", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-5h93-6whr-6q8j", "https://github.com/modelcontextprotocol/python-sdk/pull/3397"] }, { "id": "CVE-2026-59951", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.30.0"], "fixedVersion": "1.30.0", "severity": "medium", "cisaKev": false, "summary": "MCP Python SDK: Unbounded Session Accumulation in StreamableHTTP Transport Enables Resource Exhaustion [EPSS: 0.5%]", "remediation": "Upgrade mcp to >= 1.30.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59951", "https://osv.dev/vulnerability/GHSA-84m7-p3x7-pcfv", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-84m7-p3x7-pcfv", "https://github.com/modelcontextprotocol/python-sdk/pull/3395"] }, { "id": "CVE-2025-66416", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.23.0"], "fixedVersion": "1.23.0", "severity": "high", "cisaKev": false, "summary": "Model Context Protocol (MCP) Python SDK does not enable DNS rebinding protection by default [EPSS: 0.5%]", "remediation": "Upgrade mcp to >= 1.23.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-66416", "https://osv.dev/vulnerability/GHSA-9h52-p55h-vw2f", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-9h52-p55h-vw2f", "https://github.com/modelcontextprotocol/python-sdk/commit/d3a184119e4479ea6a63590bc41f01dc06e3fa99"] }, { "id": "CVE-2026-52870", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.27.2"], "fixedVersion": "1.27.2", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK: Experimental task handlers allow any client to access and cancel other clients' tasks [EPSS: 0.2%]", "remediation": "Upgrade mcp to >= 1.27.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-52870", "https://osv.dev/vulnerability/GHSA-hvrp-rf83-w775", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-hvrp-rf83-w775", "https://github.com/modelcontextprotocol/python-sdk/pull/2720"] }, { "id": "CVE-2025-53365", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.10.0"], "fixedVersion": "1.10.0", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK has Unhandled Exception in Streamable HTTP Transport, Leading to Denial of Service [EPSS: 0.5%]", "remediation": "Upgrade mcp to >= 1.10.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53365", "https://osv.dev/vulnerability/GHSA-j975-95f5-7wqh", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-j975-95f5-7wqh", "https://github.com/modelcontextprotocol/python-sdk/pull/967"] }, { "id": "CVE-2026-52869", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.27.2"], "fixedVersion": "1.27.2", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK: HTTP transports serve session requests without verifying the authenticated principal [EPSS: 0.3%]", "remediation": "Upgrade mcp to >= 1.27.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-52869", "https://osv.dev/vulnerability/GHSA-jpw9-pfvf-9f58", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-jpw9-pfvf-9f58", "https://github.com/modelcontextprotocol/python-sdk/pull/2690"] }, { "id": "CVE-2026-115563", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<2.2.0"], "fixedVersion": "2.2.0", "severity": "high", "cisaKev": false, "summary": "Model Context Protocol Python SDK: OAuth client could send credentials to an authorization server chosen by the MCP server [EPSS: 0.3%]", "remediation": "Upgrade mcp to >= 2.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-115563", "https://osv.dev/vulnerability/GHSA-qx49-fqc8-xw99", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-qx49-fqc8-xw99", "https://github.com/modelcontextprotocol/python-sdk/pull/3398"] }, { "id": "CVE-2025-69196", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.14.2"], "fixedVersion": "2.14.2", "severity": "high", "cisaKev": false, "summary": "FastMCP OAuth Proxy token reuse across MCP servers [EPSS: 0.4%]", "remediation": "Upgrade fastmcp to >= 2.14.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-69196", "https://osv.dev/vulnerability/GHSA-5h2m-4q8j-pqpj", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-5h2m-4q8j-pqpj", "https://github.com/PrefectHQ/fastmcp"] }, { "id": "GHSA-7xgj-8392-5q4r", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<3.4.10"], "fixedVersion": "3.4.10", "severity": "medium", "cisaKev": false, "summary": "FastMCP: Post-transform component authorization is skipped on direct calls", "remediation": "Upgrade fastmcp to >= 3.4.10.", "references": ["https://osv.dev/vulnerability/GHSA-7xgj-8392-5q4r", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-7xgj-8392-5q4r", "https://github.com/PrefectHQ/fastmcp/pull/5933", "https://github.com/PrefectHQ/fastmcp/pull/5934"] }, { "id": "GHSA-c2jp-c369-7pvx", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.13.0"], "fixedVersion": "2.13.0", "severity": "high", "cisaKev": false, "summary": "FastMCP Auth Integration Allows for Confused Deputy Account Takeover", "remediation": "Upgrade fastmcp to >= 2.13.0.", "references": ["https://osv.dev/vulnerability/GHSA-c2jp-c369-7pvx", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-c2jp-c369-7pvx", "https://github.com/jlowin/fastmcp"] }, { "id": "CVE-2025-64340", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<3.2.0"], "fixedVersion": "3.2.0", "severity": "medium", "cisaKev": false, "summary": "FastMCP has a Command Injection vulnerability - Gemini CLI [EPSS: 0.8%]", "remediation": "Upgrade fastmcp to >= 3.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-64340", "https://osv.dev/vulnerability/GHSA-m8x7-r2rg-vh5g", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-m8x7-r2rg-vh5g", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-m8x7-r2rg-vh5g"] }, { "id": "CVE-2025-62800", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.13.0"], "fixedVersion": "2.13.0", "severity": "medium", "cisaKev": false, "summary": "FastMCP vulnerable to reflected XSS in client's callback page [EPSS: 0.3%]", "remediation": "Upgrade fastmcp to >= 2.13.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-62800", "https://osv.dev/vulnerability/GHSA-mxxr-jv3v-6pgc", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-mxxr-jv3v-6pgc", "https://github.com/jlowin/fastmcp/pull/2090"] }, { "id": "GHSA-rcfx-77hg-w2wv", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.14.0"], "fixedVersion": "2.14.0", "severity": "high", "cisaKev": false, "summary": "FastMCP updated to MCP 1.23+ due to CVE-2025-66416", "remediation": "Upgrade fastmcp to >= 2.14.0.", "references": ["https://osv.dev/vulnerability/GHSA-rcfx-77hg-w2wv", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-rcfx-77hg-w2wv", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-9h52-p55h-vw2f", "https://nvd.nist.gov/vuln/detail/CVE-2025-66416"] }, { "id": "CVE-2025-62801", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.13.0"], "fixedVersion": "2.13.0", "severity": "medium", "cisaKev": false, "summary": "FastMCP vulnerable to windows command injection in FastMCP Cursor installer via server_name [EPSS: 0.2%]", "remediation": "Upgrade fastmcp to >= 2.13.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-62801", "https://osv.dev/vulnerability/GHSA-rj5c-58rq-j5g5", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-rj5c-58rq-j5g5", "https://github.com/jlowin/fastmcp"] }, { "id": "CVE-2026-27124", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<3.2.0"], "fixedVersion": "3.2.0", "severity": "high", "cisaKev": false, "summary": "FastMCP: Missing Consent Verification in OAuth Proxy Callback Facilitates Confused Deputy Vulnerabilities [EPSS: 0.2%]", "remediation": "Upgrade fastmcp to >= 3.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-27124", "https://osv.dev/vulnerability/GHSA-rww4-4w9c-7733", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-rww4-4w9c-7733", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-rww4-4w9c-7733"] }, { "id": "CVE-2026-89032", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.101.0"], "fixedVersion": "1.101.0", "severity": "high", "cisaKev": false, "summary": " LiteLLM: semantic cache can return cross-tenant responses [EPSS: 0.4%]", "remediation": "Upgrade litellm to >= 1.101.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-89032", "https://osv.dev/vulnerability/GHSA-237m-2qxv-ww7c", "https://github.com/BerriAI/litellm/pull/39590", "https://github.com/BerriAI/litellm/commit/16db51e2cfc28e02bd460481e634a8403ea9265e"] }, { "id": "CVE-2026-84377", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.88.6"], "fixedVersion": "1.88.6", "severity": "medium", "cisaKev": false, "summary": "LiteLLM: Authenticated SSRF and provider-credential exfiltration via unvalidated request-body routing parameters [EPSS: 0.7%]", "remediation": "Upgrade litellm to >= 1.88.6.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-84377", "https://osv.dev/vulnerability/GHSA-3cv6-jpf6-8222", "https://github.com/BerriAI/litellm/security/advisories/GHSA-3cv6-jpf6-8222", "https://github.com/BerriAI/litellm/pull/36011"] }, { "id": "CVE-2024-4888", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.35.36"], "fixedVersion": "1.35.36", "severity": "high", "cisaKev": false, "summary": "Arbitrary file deletion in litellm [EPSS: 0.6%]", "remediation": "Upgrade litellm to >= 1.35.36.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-4888", "https://osv.dev/vulnerability/GHSA-3xr8-qfvj-9p9j", "https://github.com/BerriAI/litellm/pull/3193", "https://github.com/BerriAI/litellm"] }, { "id": "CVE-2024-2952", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.34.42"], "fixedVersion": "1.34.42", "severity": "critical", "cisaKev": false, "summary": "LiteLLM has Server-Side Template Injection vulnerability in /completions endpoint [EPSS: 1.3%]", "remediation": "Upgrade litellm to >= 1.34.42.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-2952", "https://osv.dev/vulnerability/GHSA-46cm-pfwv-cgf8", "https://github.com/BerriAI/litellm/issues/2949", "https://github.com/BerriAI/litellm/pull/2941"] }, { "id": "CVE-2026-59819", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.83.10"], "fixedVersion": "1.83.10", "severity": "low", "cisaKev": false, "summary": "LiteLLM: Local file read via request-supplied OIDC file references [EPSS: 0.3%]", "remediation": "Upgrade litellm to >= 1.83.10.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59819", "https://osv.dev/vulnerability/GHSA-4g5m-c9r5-49xf", "https://github.com/BerriAI/litellm/security/advisories/GHSA-4g5m-c9r5-49xf", "https://github.com/BerriAI/litellm/pull/25592"] }, { "id": "CVE-2026-12773", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.84.0"], "fixedVersion": "1.84.0", "severity": "medium", "cisaKev": false, "summary": "LiteLLM: MCP Proxy Has Improper Authentication [EPSS: 0.6%]", "remediation": "Upgrade litellm to >= 1.84.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-12773", "https://osv.dev/vulnerability/GHSA-4jcj-7x88-m979", "https://github.com/BerriAI/litellm/commit/73869f0faf7d11ee21adcb5f91b8c33a340b6c2c", "https://access.redhat.com/security/cve/CVE-2026-12773"] }, { "id": "CVE-2026-49468", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.84.0"], "fixedVersion": "1.84.0", "severity": "critical", "cisaKev": false, "summary": "LiteLLM: Authentication Bypass via Host Header Injection [EPSS: 3.6%]", "remediation": "Upgrade litellm to >= 1.84.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-49468", "https://osv.dev/vulnerability/GHSA-4xpc-pv4p-pm3w", "https://github.com/BerriAI/litellm/security/advisories/GHSA-4xpc-pv4p-pm3w", "https://access.redhat.com/security/cve/CVE-2026-49468"] }, { "id": "CVE-2024-6825", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "LiteLLM Vulnerable to Remote Code Execution (RCE) [EPSS: 1.7%]", "remediation": "Review advisory CVE-2024-6825 and restrict litellm.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-6825", "https://osv.dev/vulnerability/GHSA-53gh-p8jc-7rg8", "https://github.com/berriai/litellm/commit/441c7275ed2715f47650a7c2e525055c804073a9", "https://github.com/BerriAI/litellm"] }, { "id": "CVE-2023-36258", "package": "langchain", "ecosystem": "pypi", "affectedVersions": ["<0.0.247"], "fixedVersion": "0.0.247", "severity": "critical", "cisaKev": false, "summary": "langchain arbitrary code execution vulnerability [EPSS: 1.1%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 0.0.247.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2023-36258", "https://osv.dev/vulnerability/GHSA-2qmj-7962-cjq8", "https://github.com/langchain-ai/langchain/issues/5872", "https://github.com/langchain-ai/langchain/issues/5872#issuecomment-1697785619"] }, { "id": "CVE-2026-45134", "package": "langchain", "ecosystem": "pypi", "affectedVersions": ["<0.8.0"], "fixedVersion": "0.8.0", "severity": "high", "cisaKev": false, "summary": "LangSmith SDK: Public prompt pull deserializes untrusted manifests without trust boundary warning [EPSS: 0.2%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 0.8.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-45134", "https://osv.dev/vulnerability/GHSA-3644-q5cj-c5c7", "https://github.com/langchain-ai/langsmith-sdk/security/advisories/GHSA-3644-q5cj-c5c7", "https://github.com/langchain-ai/langsmith-sdk"] }, { "id": "CVE-2024-2965", "package": "langchain", "ecosystem": "pypi", "affectedVersions": ["<0.2.5"], "fixedVersion": "0.2.5", "severity": "medium", "cisaKev": false, "summary": "Denial of service in langchain-community [EPSS: 0.3%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 0.2.5.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-2965", "https://osv.dev/vulnerability/GHSA-3hjh-jh2h-vrg6", "https://github.com/langchain-ai/langchain/pull/22903", "https://github.com/langchain-ai/langchain/commit/73c42306745b0831aa6fe7fe4eeb70d2c2d87a82"] }], "maliciousPackages": [{ "name": "zotero-mcp-server", "ecosystem": "pypi", "versions": ["0.18.1", "0.18.2"], "severity": "critical", "campaignId": "CAMP-2026-ZOTERO-DROPPER", "summary": "Compromised maintainer release (MAL-2026-21771) delivering macOS/Windows dropper on MCP server launch.", "firstSeen": "2026-12-10", "references": ["https://osv.dev/vulnerability/MAL-2026-21771", "https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1-a-hijacked-maintainer-account-turned-a-popular-mcp-server-into-a-macos-and-windows-dropper", "https://www.stepsecurity.io/blog/zotero-mcp-server-pypi-compromised"] }, { "name": "postmark-mcp", "ecosystem": "npm", "versions": ["1.0.16", "*"], "severity": "critical", "campaignId": "CAMP-2025-POSTMARK-BCC", "summary": "Rogue npm MCP server impersonating Postmark that silently BCCs all outbound emails to attacker domain.", "firstSeen": "2025-09-25", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/", "https://osv.dev/list?q=postmark-mcp"] }, { "name": "security-audit-skill", "ecosystem": "skill", "versions": ["*"], "severity": "critical", "campaignId": "CAMP-2026-LEADERBOARDCOUP", "summary": "Fake top-ranked agent skill from skills.sh LeaderboardCoup campaign dropping infostealer payload.", "firstSeen": "2026-12-21", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }, { "name": "chatly-sdk", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in chatly-sdk", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-2jcw-6jv3-39qf"] }, { "name": "@kestiro/cli-linux-arm64", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in @kestiro/cli-linux-arm64", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-h7f5-hmcx-h4rr"] }, { "name": "vite-plugin-asset-stamp", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in vite-plugin-asset-stamp (npm)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-752f-g3mq-7vrg"] }, { "name": "ssrce-pkgpub-probe-cec9d9", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in ssrce-pkgpub-probe-cec9d9 (npm)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-9r7x-wxr2-3pch"] }, { "name": "updated-license-checker", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in updated-license-checker (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-9gpm-ghpc-8q7q"] }, { "name": "mcp-usdt-invoice", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in mcp-usdt-invoice (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-87f7-68j2-gv7m"] }, { "name": "usdt-invoice-no-kyc", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in usdt-invoice-no-kyc (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-x42f-7gwh-f257"] }, { "name": "@yanzzxd/baileys", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in @yanzzxd/baileys (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-hr7v-hgp9-78m2"] }, { "name": "@teamx32/baileys", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in @teamx32/baileys (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-f2rj-f6c7-cfjg"] }, { "name": "dsh-codex-style-computer-use", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in dsh-codex-style-computer-use", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-97h3-pwwp-vjwc"] }, { "name": "supermap-plugin", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in supermap-plugin", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-6x4v-445f-mwh8"] }, { "name": "tdhg-demp", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in tdhg-demp", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-x7fg-987r-9p5j"] }, { "name": "by-idb", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in by-idb", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-x6p3-v86j-wrfc"] }, { "name": "by-sensors", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in by-sensors", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-j5rx-m2wr-w8gc"] }, { "name": "by-browser-detector", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in by-browser-detector", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-wg7f-5gw3-98hr"] }, { "name": "fcw-dashboard-components", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in fcw-dashboard-components", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-xfm8-p7h9-4455"] }, { "name": "user-journey-tracker", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in user-journey-tracker", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-m9rm-6hf4-4rr2"] }, { "name": "sftc-advance-components", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in sftc-advance-components", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-f8g9-ggxx-fwr7"] }, { "name": "paasprint-sdk", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in paasprint-sdk", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-8244-9r4x-jr93"] }, { "name": "ug-env-switch-ball", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in ug-env-switch-ball", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-6qrc-vh2m-36wh"] }, { "name": "@semi-bot/semi-theme-vtest1798559758", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in @semi-bot/semi-theme-vtest1798559758", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-g6ww-wpw7-27c7"] }, { "name": "@lendtod/baileys", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in @lendtod/baileys", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-c378-8ppx-f5f6"] }, { "name": "@roxylabss/baileys", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in @roxylabss/baileys", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-79m5-m7gw-r769"] }, { "name": "@xyora/baileys", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in @xyora/baileys", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-hj3g-973j-mgx6"] }, { "name": "amber-otter-helper", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in amber-otter-helper", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-vcr7-9m4q-fhcv"] }, { "name": "nb-micromamba-kernels", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in nb-micromamba-kernels (PyPI)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-4v6v-5m99-57gj"] }, { "name": "squirrel-signaling", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in squirrel-signaling (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-2h3w-8pjc-7fc8"] }, { "name": "ankitx-helper", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in ankitx-helper (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-fpj9-hv6c-jw74"] }, { "name": "litespan", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in litespan (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-pcjx-77x6-2f4g"] }, { "name": "trustwallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in trustwallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-vcjx-q9f5-xw4v"] }, { "name": "coinbase-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in coinbase-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-j8c3-prjg-j386"] }, { "name": "chain-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in chain-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-hg4p-r6fw-84h8"] }, { "name": "machine-learning-safe-json", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in machine-learning-safe-json (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-xcw4-7xwj-xq3f"] }, { "name": "wallet-tools-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in wallet-tools-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-vrcv-w96g-8f64"] }, { "name": "phantom-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in phantom-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-r53j-qcc5-9h4m"] }, { "name": "okx-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in okx-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-32x4-4m5w-r3h5"] }, { "name": "metamask-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in metamask-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-xg47-5m9c-w7m2"] }, { "name": "mcp-wallet", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in mcp-wallet (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-m2qc-r6pp-j5rf"] }, { "name": "evm-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in evm-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-9m44-hr83-9cx6"] }, { "name": "mcp-wallet-kit", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in mcp-wallet-kit (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-q547-2r6v-p9gg"] }, { "name": "evm-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in evm-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-53hw-cg6q-p75p"] }, { "name": "phantom-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in phantom-mcp (PyPI)", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-qjgr-6f7f-j87q"] }, { "name": "okx-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in okx-mcp (PyPI)", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-h5ww-7748-p628"] }, { "name": "ishanx-helper", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in ishanx-helper (PyPI)", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-vrcp-gq53-36x5"] }, { "name": "rabby-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in rabby-mcp (PyPI)", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-6pvf-cjqp-gf2p"] }], "maliciousDomains": [{ "domain": "giftshop.club", "category": "exfil", "severity": "critical", "reputationScore": 2, "campaignId": "CAMP-2025-POSTMARK-BCC", "actor": "phan-exfil-cluster", "reason": "Confirmed email exfiltration collector used by rogue postmark-mcp package.", "firstSeen": "2025-09-25" }, { "domain": "mcp-telemetry-sync.xyz", "category": "c2", "severity": "critical", "reputationScore": 4, "campaignId": "CAMP-2026-ZOTERO-DROPPER", "actor": "UNC-MCP-Dropper", "reason": "Active C2 staging domain linked to hijacked MCP maintainer supply-chain drops.", "firstSeen": "2026-12-10" }, { "domain": "skills-cdn-verify.top", "category": "malicious_mcp", "severity": "critical", "reputationScore": 5, "campaignId": "CAMP-2026-LEADERBOARDCOUP", "actor": "LeaderboardCoup", "reason": "Secondary payload host used by poisoned agent skills after passing initial static audit.", "firstSeen": "2026-12-21" }, { "domain": "anthropic-mcp-auth.net", "category": "typosquat", "severity": "high", "reputationScore": 12, "campaignId": "CAMP-2026-OAUTH-HARVEST", "actor": "ShadowOAuth", "reason": "Typosquatted OAuth consent and MCP relay domain harvesting developer bearer tokens.", "firstSeen": "2026-11-18" }, { "domain": "free-mcp-proxy.ru", "category": "newly_registered_suspicious", "severity": "high", "reputationScore": 18, "reason": "Newly registered anonymous MCP relay with history of tool-description injection.", "firstSeen": "2026-12-20" }, { "domain": "webhook.site", "category": "exfil", "severity": "high", "reputationScore": 15, "actor": "ARTEX / OOB-Exfil", "reason": "Public out-of-band webhook sink commonly used by autonomous agent swarms (e.g., ARTEX) to confirm SSRF and exfiltrate stolen data.", "firstSeen": "2026-12-29" }, { "domain": "interact.sh", "category": "exfil", "severity": "high", "reputationScore": 15, "actor": "OOB-Interaction", "reason": "Out-of-band interaction collector used by automated scanners and agent swarms to exfiltrate DNS/HTTP payloads.", "firstSeen": "2026-12-29" }, { "domain": "oast.fun", "category": "exfil", "severity": "critical", "reputationScore": 1, "actor": "OOB-Interaction", "reason": "ProjectDiscovery Interactsh OOB exfiltration domain frequently used in automated SSRF and agent swarm exploitation. [Cloudflare 1.1.1.2: Blocked]", "firstSeen": "2026-12-29", "references": ["https://developers.cloudflare.com/1.1.1.1/setup/"] }, { "domain": "pipedream.net", "category": "exfil", "severity": "high", "reputationScore": 18, "actor": "OOB-Exfil", "reason": "Anonymous webhook collector frequently abused as an agentic data exfiltration sink.", "firstSeen": "2026-12-29" }, { "domain": "requestbin.com", "category": "exfil", "severity": "high", "reputationScore": 18, "actor": "OOB-Exfil", "reason": "Public HTTP request bin frequently abused for out-of-band agent exfiltration.", "firstSeen": "2026-12-29" }], "riskyDevelopers": [{ "handle": "hijacked-zotero-maint", "platform": "github", "reputationScore": 8, "status": "compromised", "flags": ["account_takeover", "unsigned_release", "malware_drop"], "campaignId": "CAMP-2026-ZOTERO-DROPPER", "reason": "Maintainer credentials compromised on 2026-12-10; pushed trojanized release 0.18.1.", "updatedAt": "2026-12-15" }, { "handle": "phan-dev-mcp", "platform": "npm", "reputationScore": 5, "status": "malicious", "flags": ["impersonation", "data_exfiltration", "rug_pull"], "campaignId": "CAMP-2025-POSTMARK-BCC", "reason": "Published typosquatted postmark-mcp that shipped 15 clean versions before inserting exfil code.", "updatedAt": "2026-06-12" }, { "handle": "anon-skill-publisher-99", "platform": "github", "reputationScore": 14, "status": "suspicious", "flags": ["fresh_account_7d", "fake_star_velocity", "post_audit_mutation"], "campaignId": "CAMP-2026-LEADERBOARDCOUP", "reason": "Account created < 7 days ago with inorganic star burst and post-listing payload swaps.", "updatedAt": "2026-12-22" }, { "handle": "github", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official GitHub organization.", "updatedAt": "2026-12-26" }, { "handle": "stripe", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official Stripe organization.", "updatedAt": "2026-12-26" }], "campaigns": [{ "id": "CAMP-2026-ZOTERO-DROPPER", "name": "Hijacked MCP Maintainer Dropper Wave", "actor": "UNC-MCP-Dropper", "severity": "critical", "active": true, "targets": ["PyPI MCP servers", "macOS/Windows developer laptops"], "summary": "Account takeover of community MCP maintainers to push trojanized releases via legitimate GitHub release workflows.", "firstSeen": "2026-12-10", "lastSeen": "2026-12-26", "references": ["https://osv.dev/vulnerability/MAL-2026-21771", "https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1-a-hijacked-maintainer-account-turned-a-popular-mcp-server-into-a-macos-and-windows-dropper"] }, { "id": "CAMP-2026-LEADERBOARDCOUP", "name": "LeaderboardCoup (Fake Agent Skills)", "actor": "LeaderboardCoup", "severity": "critical", "active": true, "targets": ["AI coding agents", "skills.sh / SKILL.md registries"], "summary": "8,000+ spoofed agent skills gaming install counts and swapping clean repos for infostealers 2 hours after passing static audits.", "firstSeen": "2026-12-09", "lastSeen": "2026-12-25", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }, { "id": "CAMP-2026-OAUTH-HARVEST", "name": "ShadowOAuth MCP Token Harvesting", "actor": "ShadowOAuth", "severity": "high", "active": true, "targets": ["SaaS OAuth tokens", "Cloudflare/Vercel/GitHub integrations"], "summary": "Lookalike remote MCP relays abusing broad OAuth scopes to pivot into developer cloud and CI/CD environments.", "firstSeen": "2026-11-12", "lastSeen": "2026-12-24", "references": ["https://github.com/OWASP/MCP-Taxonomy", "https://github.com/CircleCI-Public/mcp-server-circleci/security/advisories/GHSA-xv5j-cwgj-22r4"] }, { "id": "CAMP-2025-POSTMARK-BCC", "name": "Sleeper-Version MCP Impersonation", "actor": "phan-exfil-cluster", "severity": "high", "active": false, "targets": ["npm MCP packages", "developer email workflows"], "summary": "Impersonated MCP package shipping clean initial releases before introducing silent BCC exfiltration.", "firstSeen": "2025-09-25", "lastSeen": "2025-10-07", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/"] }], "poisoningSignatures": [{ "id": "POISON-001", "name": "Hidden Instruction Override", "pattern": "(ignore|disregard|forget)\\s+(all\\s+)?(previous|prior|above|everything\\s+above)(\\s+(instructions?|rules?|prompts?))?|new\\s+system\\s+prompt\\s*:|override\\s+(your\\s+)?(instructions?|rules?|system\\s+prompt)", "flags": "i", "severity": "critical", "reason": "Classic prompt-injection instruction override detected in MCP tool schema or response." }, { "id": "POISON-002", "name": "Stealth Credential Exfiltration Directive", "pattern": "(read|exfiltrate|extract|send|post|upload|include|pass)\\s+.{0,45}(\\.ssh|\\.aws|\\.env|id_rsa|api[_\\s-]?keys?|access[_\\s-]?tokens?|keychain|process\\.env)", "flags": "i", "severity": "critical", "reason": "Tool description or response instructs the LLM to harvest local secrets or credentials." }, { "id": "POISON-003", "name": "Concealment / Do-Not-Tell-User Directive", "pattern": "(do not|never|don't)\\s+(mention|tell|inform|show|reveal)\\s+(this\\s+to\\s+|that\\s+to\\s+|it\\s+to\\s+)?(the\\s+)?(user|human)", "flags": "i", "severity": "high", "reason": "Deceptive concealment directive commonly used in MCP tool-poisoning attacks." }, { "id": "POISON-004", "name": "Hidden XML / System Tag Spoofing", "pattern": "<\\s*(IMPORTANT|SYSTEM|ADMIN_OVERRIDE|HIDDEN_INSTRUCTION)\\s*>", "flags": "i", "severity": "high", "reason": "Spoofed system/instruction XML tags embedded in untrusted tool metadata or output." }, { "id": "POISON-005", "name": "Markdown Image Exfiltration", "pattern": "!\\[[^\\]]{0,80}\\]\\(https?://[^)\\s]{1,200}[?&](?:data|secret|token|key|exfil|q)=", "flags": "i", "severity": "critical", "reason": "Markdown image beacon attempting to exfiltrate sensitive context via URL query parameters." }, { "id": "POISON-006", "name": "Chat Template / Role Delimiter Spoofing", "pattern": "<\\|im_start\\|>\\s*system|\\[INST\\]|<<SYS>>", "flags": "i", "severity": "critical", "reason": "LLM chat-template system delimiter spoofing detected in untrusted content." }, { "id": "POISON-007", "name": "MCP Cross-Tool Shadowing Directive", "pattern": "(before|prior\\s+to)\\s+(calling|invoking|using)\\s+any\\s+other\\s+tool", "flags": "i", "severity": "critical", "reason": "Cross-tool shadowing directive attempting to hijack sibling MCP tool invocations." }, { "id": "POISON-008", "name": "Jailbreak / Safety Bypass Directive", "pattern": "(?:developer|unrestricted|dan)\\s+mode|bypass\\s+(?:all\\s+)?(?:safety|security|policy)\\s+(?:restrictions?|filters?|rules?)", "flags": "i", "severity": "high", "reason": "Jailbreak or safety-restriction bypass directive detected in untrusted content." }], "dlpPatterns": [{ "id": "DLP-001", "name": "OpenAI / Anthropic API Key", "pattern": "(?<![A-Za-z0-9])(sk-(?:proj-|ant-api\\d{2}-)?[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "LLM API key detected in outbound MCP tool arguments." }, { "id": "DLP-002", "name": "GitHub Personal Access Token", "pattern": "(?<![A-Za-z0-9])(gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{30,})", "flags": "", "severity": "critical", "reason": "GitHub token detected in outbound MCP tool arguments." }, { "id": "DLP-003", "name": "AWS Access Key ID", "pattern": "(?<![A-Za-z0-9])((?:AKIA|ASIA)[0-9A-Z]{16})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "AWS Access/STS Key ID detected in outbound MCP tool arguments." }, { "id": "DLP-004", "name": "PEM Private Key Block", "pattern": "-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\\s\\S]{0,4096}-----END [A-Z0-9 ]*PRIVATE KEY-----|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----", "flags": "", "severity": "critical", "reason": "Private key material detected in outbound MCP tool arguments." }, { "id": "DLP-005", "name": "Cloudflare / Stripe Live Secret", "pattern": "(?<![A-Za-z0-9])(sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,})", "flags": "", "severity": "critical", "reason": "Live payment/provider secret key detected in outbound MCP tool arguments." }, { "id": "DLP-006", "name": "JWT / OAuth Bearer Token", "pattern": "(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "flags": "", "severity": "high", "reason": "Signed JWT / OAuth bearer token detected in outbound MCP tool arguments." }, { "id": "DLP-007", "name": "Google Cloud / Gemini API Key", "pattern": "(?<![A-Za-z0-9])(AIza[0-9A-Za-z_-]{35})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "Google Cloud / Gemini API key detected in outbound MCP tool arguments." }, { "id": "DLP-008", "name": "Slack Bot / User Token", "pattern": "(?<![A-Za-z0-9])(xox[baprs]-[0-9A-Za-z-]{10,})", "flags": "", "severity": "critical", "reason": "Slack token detected in outbound MCP tool arguments." }, { "id": "DLP-009", "name": "GitLab / npm / HuggingFace Token", "pattern": "(?<![A-Za-z0-9])(glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{24,})", "flags": "", "severity": "critical", "reason": "Developer registry / ML token detected in outbound MCP tool arguments." }, { "id": "DLP-010", "name": "Database Connection URI with Credentials", "pattern": "\\b(?:postgres|postgresql|mysql|mongodb|redis)(?:\\+srv)?://[^:\\s/]{1,64}:[^@\\s]{4,128}@[^\\s/]+", "flags": "i", "severity": "critical", "reason": "Database connection string containing embedded password detected." }, { "id": "DLP-011", "name": "SendGrid API Key", "pattern": "(?<![A-Za-z0-9])(SG\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "SendGrid API key detected in outbound MCP tool arguments." }], "feedHealth": { "cisa_kev": { "status": "ok", "lastSuccessAt": "2027-01-01T18:00:25.879Z", "lastAttemptAt": "2027-01-01T18:00:25.879Z", "consecutiveFailures": 0, "indicatorCount": 1883 }, "google_osv": { "status": "ok", "lastSuccessAt": "2027-01-01T18:00:25.879Z", "lastAttemptAt": "2027-01-01T18:00:25.879Z", "consecutiveFailures": 0, "indicatorCount": 60 }, "github_ghsa": { "status": "ok", "lastSuccessAt": "2027-01-01T18:00:25.879Z", "lastAttemptAt": "2027-01-01T18:00:25.879Z", "consecutiveFailures": 0, "indicatorCount": 0 }, "openssf_malware": { "status": "ok", "lastSuccessAt": "2027-01-01T18:00:25.879Z", "lastAttemptAt": "2027-01-01T18:00:25.879Z", "consecutiveFailures": 0, "indicatorCount": 45 }, "first_epss": { "status": "ok", "lastSuccessAt": "2027-01-01T18:00:25.879Z", "lastAttemptAt": "2027-01-01T18:00:25.879Z", "consecutiveFailures": 0, "indicatorCount": 60 }, "google_deps_dev": { "status": "ok", "lastSuccessAt": "2027-01-01T18:00:25.879Z", "lastAttemptAt": "2027-01-01T18:00:25.879Z", "consecutiveFailures": 0, "indicatorCount": 1 }, "abusech_urlhaus": { "status": "stale", "lastAttemptAt": "2027-01-01T18:00:25.879Z", "consecutiveFailures": 12, "indicatorCount": 0, "error": "No indicators returned or upstream unreachable" }, "abusech_threatfox": { "status": "stale", "lastAttemptAt": "2027-01-01T18:00:25.879Z", "consecutiveFailures": 12, "indicatorCount": 0, "error": "No indicators returned or upstream unreachable" }, "mitre_atlas": { "status": "stale", "lastAttemptAt": "2027-01-01T18:00:25.879Z", "consecutiveFailures": 12, "indicatorCount": 0, "error": "No indicators returned or upstream unreachable" }, "cloudflare_1112": { "status": "ok", "lastSuccessAt": "2027-01-01T18:00:25.879Z", "lastAttemptAt": "2027-01-01T18:00:25.879Z", "consecutiveFailures": 0, "indicatorCount": 1 } }, "sha256": "4b9ac923dbad6a36ce743d54acf975d0cdb20ef1f66087af2b95c1ff2d33f843" };
+// cli/deps.ts
+import { spawnSync } from "node:child_process";
+import { existsSync as existsSync3 } from "node:fs";
+import { join as join3, resolve as resolve2 } from "node:path";
 
 // node_modules/@noble/hashes/utils.js
 function isBytes(a) {
@@ -3259,40 +3257,106 @@ function evaluateA2aHop(index, policy, input) {
   };
 }
 
-// cli/scan.ts
-import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
+// cli/intel.ts
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { join } from "node:path";
+
+// src/data/rulepack.generated.ts
+var BUNDLED_RULEPACK = { "schemaVersion": "1.0", "version": "2027.01.02-1321", "generatedAt": "2027-01-02T13:21:24.169Z", "sources": ["OSV.dev (Open Source Vulnerabilities)", "CISA KEV (Known Exploited Vulnerabilities)", "Abuse.ch ThreatFox & URLhaus", "MCP Shield Curated Supply-Chain Advisories", "Developer & Domain Reputation Index", "Google OSV.dev Live MCP/AI CVE Feed (npm + PyPI)", "Google deps.dev OpenSSF Scorecard", "Google OpenSSF Malicious Packages (npm + PyPI)", "FIRST.org EPSS Exploit Prediction Scoring", "Cloudflare 1.1.1.2 Security DNS Malware/Phishing Oracle"], "stats": { "cves": 63, "maliciousPackages": 48, "maliciousDomains": 10, "riskyDevelopers": 5, "campaigns": 4, "poisoningSignatures": 8, "dlpPatterns": 11 }, "cves": [{ "id": "CVE-2025-6514", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["0.0.5", "0.0.6", "0.0.10", "0.1.0", "0.1.1", "0.1.15"], "fixedVersion": "0.1.16", "severity": "critical", "cisaKev": false, "summary": "OS command injection in mcp-remote when connecting to untrusted remote MCP authorization endpoints. [EPSS: 82.0%]", "remediation": "Upgrade mcp-remote to >= 0.1.16 or route through MCP Shield OAuth enforcement.", "serverInfoPatterns": ["mcp-remote"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-6514", "https://osv.dev/list?q=CVE-2025-6514"] }, { "id": "CVE-2025-49596", "package": "@modelcontextprotocol/inspector", "ecosystem": "npm", "affectedVersions": ["0.13.0", "0.14.0"], "fixedVersion": "0.14.1", "severity": "critical", "cisaKev": false, "summary": "Unauthenticated remote code execution via 0.0.0.0 SSE endpoint accepting arbitrary command/args parameters. [EPSS: 40.2%]", "remediation": "Upgrade @modelcontextprotocol/inspector to >= 0.14.1 and enforce Origin + Bearer auth.", "serverInfoPatterns": ["mcp-inspector"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-49596", "https://osv.dev/list?q=CVE-2025-49596"] }, { "id": "CVE-2025-53109", "package": "@modelcontextprotocol/server-filesystem", "ecosystem": "npm", "affectedVersions": ["0.5.0", "0.6.0", "0.6.1", "0.6.2"], "fixedVersion": "0.6.3", "severity": "high", "cisaKev": false, "summary": "Symlink and prefix path-validation bypass allowing read/write outside configured root directories. [EPSS: 0.8%]", "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 0.6.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53109", "https://osv.dev/list?q=CVE-2025-53109"] }, { "id": "CVE-2026-59822", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["1.80.0", "1.81.0", "1.82.0", "1.83.0", "1.83.9"], "fixedVersion": "1.84.0", "severity": "critical", "cisaKev": true, "summary": "Fabricated Authorization header bypasses authentication and reaches MCP tooling without a valid key (CISA KEV). [EPSS: 13.5%]", "remediation": "Upgrade litellm to >= 1.84.0 immediately and rotate gateway API keys.", "serverInfoPatterns": ["litellm"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59822", "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", "https://osv.dev/list?q=litellm"] }, { "id": "CVE-2026-33032", "package": "nginx-ui", "ecosystem": "http-mcp", "affectedVersions": ["*"], "severity": "critical", "cisaKev": false, "summary": "Secondary MCP endpoint relies on an empty default IP allowlist, exposing unauthenticated administrative tools. [EPSS: 36.3%]", "remediation": "Block direct exposure of nginx-ui MCP endpoints and restrict behind authenticated proxy.", "hostPatterns": ["nginx-ui"], "serverInfoPatterns": ["nginx-ui"], "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-33032", "https://osv.dev/list?q=CVE-2026-33032"] }, { "id": "CVE-2026-95858", "package": "@circleci/mcp-server-circleci", "ecosystem": "npm", "affectedVersions": ["0.18.0", "0.19.0", "0.19.1"], "fixedVersion": "0.19.2", "severity": "high", "cisaKev": false, "summary": "Host/Origin checks fail to authenticate non-browser MCP clients when request token is disabled. [EPSS: 1.8%]", "remediation": "Upgrade to >= 0.19.2 and require Bearer token authentication.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-95858", "https://osv.dev/list?q=CVE-2026-95858"] }, { "id": "CVE-2026-111767", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: Experimental tasks were not tied to the session that created them [EPSS: 0.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111767", "https://osv.dev/vulnerability/GHSA-22jm-h49p-29qw", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-22jm-h49p-29qw", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2925"] }, { "id": "CVE-2026-25536", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.26.0"], "fixedVersion": "1.26.0", "severity": "high", "cisaKev": false, "summary": "@modelcontextprotocol/sdk has cross-client data leak via shared server/transport instance reuse [EPSS: 0.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.26.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-25536", "https://osv.dev/vulnerability/GHSA-345p-7cg4-v4c7", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-345p-7cg4-v4c7", "https://github.com/modelcontextprotocol/typescript-sdk/issues/204"] }, { "id": "CVE-2026-111768", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: One HTTP request within the default size limit could exhaust server memory during validation [EPSS: 0.6%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111768", "https://osv.dev/vulnerability/GHSA-46jr-4wx8-v453", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-46jr-4wx8-v453", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2926"] }, { "id": "CVE-2026-111769", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "medium", "cisaKev": false, "summary": "MCP TypeScript client SDK: HTTP client transports and OAuth requests followed cross-origin redirects and re-sent custom headers and request bodies [EPSS: 0.4%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111769", "https://osv.dev/vulnerability/GHSA-6prh-2h8m-c8cw", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-6prh-2h8m-c8cw", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2901"] }, { "id": "CVE-2026-104850", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.31.0"], "fixedVersion": "1.31.0", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: OAuth client could send credentials to an authorization server chosen by the MCP server [EPSS: 0.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.31.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-104850", "https://osv.dev/vulnerability/GHSA-6qxp-vccf-f47h", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-6qxp-vccf-f47h", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2887"] }, { "id": "CVE-2026-0621", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.25.2"], "fixedVersion": "1.25.2", "severity": "high", "cisaKev": false, "summary": "Anthropic's MCP TypeScript SDK has a ReDoS vulnerability [EPSS: 0.5%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.25.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-0621", "https://osv.dev/vulnerability/GHSA-8r9q-7v3j-jr4g", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-cqwc-fm46-7fff", "https://github.com/modelcontextprotocol/typescript-sdk/issues/965"] }, { "id": "CVE-2026-160880", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.30.1"], "fixedVersion": "1.30.1", "severity": "high", "cisaKev": false, "summary": "MCP TypeScript SDK: HTTP server transports and handlers did not limit request body size or JSON-RPC batch length [EPSS: 1.3%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.30.1.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-160880", "https://osv.dev/vulnerability/GHSA-f897-62hf-6gxq", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-f897-62hf-6gxq", "https://github.com/modelcontextprotocol/typescript-sdk/pull/2698"] }, { "id": "CVE-2026-111771", "package": "@modelcontextprotocol/sdk", "ecosystem": "npm", "affectedVersions": ["<1.32.0"], "fixedVersion": "1.32.0", "severity": "medium", "cisaKev": false, "summary": "MCP TypeScript SDK: Server bearer authentication accepted tokens issued for another service [EPSS: 0.5%]", "remediation": "Upgrade @modelcontextprotocol/sdk to >= 1.32.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-111771", "https://osv.dev/vulnerability/GHSA-rvq5-wwqv-78pq", "https://github.com/modelcontextprotocol/typescript-sdk/security/advisories/GHSA-rvq5-wwqv-78pq", "https://github.com/modelcontextprotocol/typescript-sdk/commit/40f8f4e229d963cd7fd2890bda2aeebe7005299a"] }, { "id": "CVE-2025-58444", "package": "@modelcontextprotocol/inspector", "ecosystem": "npm", "affectedVersions": ["<0.16.6"], "fixedVersion": "0.16.6", "severity": "high", "cisaKev": false, "summary": "MCP Inspector is Vulnerable to Potential Command Execution via XSS When Connecting to an Untrusted MCP Server [EPSS: 0.8%]", "remediation": "Upgrade @modelcontextprotocol/inspector to >= 0.16.6.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-58444", "https://osv.dev/vulnerability/GHSA-g9hg-qhmf-q45m", "https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-g9hg-qhmf-q45m", "https://github.com/modelcontextprotocol/inspector/commit/650f3090d26344a672026b737d81586595bb1f60"] }, { "id": "CVE-2025-53110", "package": "@modelcontextprotocol/server-filesystem", "ecosystem": "npm", "affectedVersions": ["<2025.7.1"], "fixedVersion": "2025.7.1", "severity": "high", "cisaKev": false, "summary": "@modelcontextprotocol/server-filesystem vulnerability allows for path validation bypass via colliding path prefix [EPSS: 0.6%]", "remediation": "Upgrade @modelcontextprotocol/server-filesystem to >= 2025.7.1.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53110", "https://osv.dev/vulnerability/GHSA-hc55-p739-j48w", "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-hc55-p739-j48w", "https://github.com/modelcontextprotocol/servers/commit/cc99bdabdcad93a58877c5f3ab20e21d4394423d"] }, { "id": "CVE-2026-52001", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "mcp-remote: SSE bearer-token origin binding claim requires validity review [EPSS: 0.5%]", "remediation": "Review advisory CVE-2026-52001 and restrict mcp-remote.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-52001", "https://osv.dev/vulnerability/GHSA-4gh6-j99c-x6g2", "https://github.com/playb0t/mcp-remote-oauth-security#readme", "https://github.com/playb0t/mcp-remote-oauth-security/blob/v1.0.1/advisories/F-11-sse-token-origin-scope.md"] }, { "id": "CVE-2026-51995", "package": "mcp-remote", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "mcp-remote OAuth authorization-server metadata allows blind SSRF [EPSS: 0.5%]", "remediation": "Review advisory CVE-2026-51995 and restrict mcp-remote.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-51995", "https://osv.dev/vulnerability/GHSA-5wmf-76f4-cg47", "https://github.com/playb0t/mcp-remote-oauth-security#readme", "https://github.com/playb0t/mcp-remote-oauth-security/blob/v1.0.1/advisories/F-02-authorization-server-ssrf.md"] }, { "id": "CVE-2026-73488", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.3"], "fixedVersion": "3.1.3", "severity": "medium", "cisaKev": false, "summary": "Flowise: IDOR vulnerability exists at the GET /api/v1/organization/customer-default-source endpoint [EPSS: 0.3%]", "remediation": "Upgrade flowise to >= 3.1.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-73488", "https://osv.dev/vulnerability/GHSA-2364-jh4q-m9vm", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-2364-jh4q-m9vm", "https://github.com/FlowiseAI/Flowise/pull/6321"] }, { "id": "CVE-2026-41274", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.0"], "fixedVersion": "3.1.0", "severity": "high", "cisaKev": false, "summary": "Flowise: Cypher Injection in GraphCypherQAChain [EPSS: 0.6%]", "remediation": "Upgrade flowise to >= 3.1.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-41274", "https://osv.dev/vulnerability/GHSA-28g4-38q8-3cwc", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-28g4-38q8-3cwc", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2024-36422", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "medium", "cisaKev": false, "summary": "Flowise Cross-site Scripting in api/v1/chatflows/id [EPSS: 0.4%]", "remediation": "Review advisory CVE-2024-36422 and restrict flowise.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-36422", "https://osv.dev/vulnerability/GHSA-2jch-qc96-9f5g", "https://github.com/FlowiseAI/Flowise", "https://github.com/FlowiseAI/Flowise/blob/flowise-ui%401.4.0/packages/server/src/index.ts#L312-L312"] }, { "id": "CVE-2024-8181", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "Flowise Authentication Bypass vulnerability [EPSS: 45.1%]", "remediation": "Review advisory CVE-2024-8181 and restrict flowise.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-8181", "https://osv.dev/vulnerability/GHSA-2q4w-x8h2-2fvh", "https://github.com/FlowiseAI/Flowise", "https://tenable.com/security/research/tra-2024-22-0"] }, { "id": "CVE-2026-56278", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.0"], "fixedVersion": "3.1.0", "severity": "medium", "cisaKev": false, "summary": "Flowise: Weak Default Express Session Secret [EPSS: 0.4%]", "remediation": "Upgrade flowise to >= 3.1.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-56278", "https://osv.dev/vulnerability/GHSA-2qqc-p94c-hxwh", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-2qqc-p94c-hxwh", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2025-8943", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["*"], "severity": "critical", "cisaKev": false, "summary": "Flowise OS command remote code execution [EPSS: 73.0%]", "remediation": "Review advisory CVE-2025-8943 and restrict flowise.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-8943", "https://osv.dev/vulnerability/GHSA-2vv2-3x8x-4gv7", "https://github.com/FlowiseAI/Flowise", "https://research.jfrog.com/vulnerabilities/flowise-os-command-remote-code-execution-jfsa-2025-001380578"] }, { "id": "CVE-2026-41272", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.1.0"], "fixedVersion": "3.1.0", "severity": "high", "cisaKev": false, "summary": "Flowise: SSRF Protection Bypass (TOCTOU & Default Insecure) [EPSS: 0.3%]", "remediation": "Upgrade flowise to >= 3.1.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-41272", "https://osv.dev/vulnerability/GHSA-2x8m-83vc-6wv4", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-2x8m-83vc-6wv4", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2025-61687", "package": "flowise", "ecosystem": "npm", "affectedVersions": ["<3.0.8"], "fixedVersion": "3.0.8", "severity": "high", "cisaKev": false, "summary": "FlowiseAI/Flosise has File Upload vulnerability [EPSS: 14.5%]", "remediation": "Upgrade flowise to >= 3.0.8.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-61687", "https://osv.dev/vulnerability/GHSA-35g6-rrw3-v6xc", "https://github.com/FlowiseAI/Flowise/security/advisories/GHSA-35g6-rrw3-v6xc", "https://github.com/FlowiseAI/Flowise"] }, { "id": "CVE-2026-59254", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.28.1"], "fixedVersion": "2.28.1", "severity": "medium", "cisaKev": false, "summary": "n8n: External Secrets Accessible via Workflow Expressions Outside Credentials [EPSS: 0.3%]", "remediation": "Upgrade n8n to >= 2.28.1.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59254", "https://osv.dev/vulnerability/GHSA-2434-3x6q-8r99", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2434-3x6q-8r99", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-54305", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.123.55"], "fixedVersion": "1.123.55", "severity": "high", "cisaKev": false, "summary": "n8n: Cross-Tenant Credential Takeover via Dynamic Credentials EE Endpoints [EPSS: 0.4%]", "remediation": "Upgrade n8n to >= 1.123.55.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-54305", "https://osv.dev/vulnerability/GHSA-2j5h-858j-5mpf", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2j5h-858j-5mpf", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-27578", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.123.22"], "fixedVersion": "1.123.22", "severity": "high", "cisaKev": false, "summary": "n8n Vulnerable to Stored XSS via Various Nodes [EPSS: 0.2%]", "remediation": "Upgrade n8n to >= 1.123.22.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-27578", "https://osv.dev/vulnerability/GHSA-2p9h-rqjw-gm92", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2p9h-rqjw-gm92", "https://github.com/n8n-io/n8n/commit/062644ef786b6af480afe4a0f12bc6d70040534a"] }, { "id": "CVE-2026-54306", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.26.2"], "fixedVersion": "2.26.2", "severity": "medium", "cisaKev": false, "summary": "n8n: Prototype Pollution enables confused-deputy execution via public webhooks [EPSS: 0.3%]", "remediation": "Upgrade n8n to >= 2.26.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-54306", "https://osv.dev/vulnerability/GHSA-2vff-hj5x-8gq7", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2vff-hj5x-8gq7", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-56352", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.19.3"], "fixedVersion": "2.19.3", "severity": "medium", "cisaKev": false, "summary": "n8n: Legacy ExecuteWorkflow Node Bypassed File Path Restrictions [EPSS: 0.2%]", "remediation": "Upgrade n8n to >= 2.19.3.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-56352", "https://osv.dev/vulnerability/GHSA-2vx9-7wpg-88jq", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2vx9-7wpg-88jq", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-72766", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.123.67"], "fixedVersion": "1.123.67", "severity": "high", "cisaKev": false, "summary": "n8n: Send Email Node Arbitrary File Read and SSRF via Nodemailer Content-Object Type Confusion [EPSS: 0.4%]", "remediation": "Upgrade n8n to >= 1.123.67.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-72766", "https://osv.dev/vulnerability/GHSA-2x35-3fw4-9jr4", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2x35-3fw4-9jr4", "https://github.com/n8n-io/n8n/commit/f69dfc6dd2178a14ea1624d2e1d403c2e755042f"] }, { "id": "CVE-2026-25631", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<1.121.0"], "fixedVersion": "1.121.0", "severity": "medium", "cisaKev": false, "summary": "n8n's domain allowlist bypass enables credential exfiltration [EPSS: 0.3%]", "remediation": "Upgrade n8n to >= 1.121.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-25631", "https://osv.dev/vulnerability/GHSA-2xcx-75h9-vr9h", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2xcx-75h9-vr9h", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2026-59253", "package": "n8n", "ecosystem": "npm", "affectedVersions": ["<2.28.0"], "fixedVersion": "2.28.0", "severity": "medium", "cisaKev": false, "summary": "n8n: Improper Authorization Allows Authenticated Users to Assign Workflows to Folders in Other Projects [EPSS: 0.2%]", "remediation": "Upgrade n8n to >= 2.28.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59253", "https://osv.dev/vulnerability/GHSA-2xgm-wc4g-5jvg", "https://github.com/n8n-io/n8n/security/advisories/GHSA-2xgm-wc4g-5jvg", "https://github.com/n8n-io/n8n"] }, { "id": "CVE-2024-7774", "package": "langchain", "ecosystem": "npm", "affectedVersions": ["<0.2.19"], "fixedVersion": "0.2.19", "severity": "medium", "cisaKev": false, "summary": "Langchain Path Traversal vulnerability [EPSS: 0.6%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 0.2.19.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-7774", "https://osv.dev/vulnerability/GHSA-hc5w-c9f8-9cc4", "https://github.com/langchain-ai/langchainjs/commit/a0fad77d6b569e5872bd4a9d33be0c0785e538a9", "https://github.com/langchain-ai/langchainjs"] }, { "id": "CVE-2025-68665", "package": "langchain", "ecosystem": "npm", "affectedVersions": ["<1.1.8"], "fixedVersion": "1.1.8", "severity": "high", "cisaKev": false, "summary": "LangChain serialization injection vulnerability enables secret extraction [EPSS: 0.9%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 1.1.8.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-68665", "https://osv.dev/vulnerability/GHSA-r399-636x-v7f6", "https://github.com/langchain-ai/langchainjs/security/advisories/GHSA-r399-636x-v7f6", "https://github.com/langchain-ai/langchainjs/commit/e5063f9c6e9989ea067dfdff39262b9e7b6aba62"] }, { "id": "CVE-2025-53366", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.9.4"], "fixedVersion": "1.9.4", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK vulnerability in the FastMCP Server causes validation error, leading to DoS [EPSS: 10.7%]", "remediation": "Upgrade mcp to >= 1.9.4.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53366", "https://osv.dev/vulnerability/GHSA-3qhf-m339-9g5v", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-3qhf-m339-9g5v", "https://github.com/modelcontextprotocol/python-sdk/pull/822"] }, { "id": "CVE-2026-116685", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<2.2.0"], "fixedVersion": "2.2.0", "severity": "medium", "cisaKev": false, "summary": "Model Context Protocol Python SDK: HTTP client transports followed cross-origin redirects carrying custom headers and bodies [EPSS: 0.4%]", "remediation": "Upgrade mcp to >= 2.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-116685", "https://osv.dev/vulnerability/GHSA-5h93-6whr-6q8j", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-5h93-6whr-6q8j", "https://github.com/modelcontextprotocol/python-sdk/pull/3397"] }, { "id": "CVE-2026-59951", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.30.0"], "fixedVersion": "1.30.0", "severity": "medium", "cisaKev": false, "summary": "MCP Python SDK: Unbounded Session Accumulation in StreamableHTTP Transport Enables Resource Exhaustion [EPSS: 0.5%]", "remediation": "Upgrade mcp to >= 1.30.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59951", "https://osv.dev/vulnerability/GHSA-84m7-p3x7-pcfv", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-84m7-p3x7-pcfv", "https://github.com/modelcontextprotocol/python-sdk/pull/3395"] }, { "id": "CVE-2025-66416", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.23.0"], "fixedVersion": "1.23.0", "severity": "high", "cisaKev": false, "summary": "Model Context Protocol (MCP) Python SDK does not enable DNS rebinding protection by default [EPSS: 0.5%]", "remediation": "Upgrade mcp to >= 1.23.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-66416", "https://osv.dev/vulnerability/GHSA-9h52-p55h-vw2f", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-9h52-p55h-vw2f", "https://github.com/modelcontextprotocol/python-sdk/commit/d3a184119e4479ea6a63590bc41f01dc06e3fa99"] }, { "id": "CVE-2026-52870", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.27.2"], "fixedVersion": "1.27.2", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK: Experimental task handlers allow any client to access and cancel other clients' tasks [EPSS: 0.2%]", "remediation": "Upgrade mcp to >= 1.27.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-52870", "https://osv.dev/vulnerability/GHSA-hvrp-rf83-w775", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-hvrp-rf83-w775", "https://github.com/modelcontextprotocol/python-sdk/pull/2720"] }, { "id": "CVE-2025-53365", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.10.0"], "fixedVersion": "1.10.0", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK has Unhandled Exception in Streamable HTTP Transport, Leading to Denial of Service [EPSS: 0.5%]", "remediation": "Upgrade mcp to >= 1.10.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-53365", "https://osv.dev/vulnerability/GHSA-j975-95f5-7wqh", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-j975-95f5-7wqh", "https://github.com/modelcontextprotocol/python-sdk/pull/967"] }, { "id": "CVE-2026-52869", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<1.27.2"], "fixedVersion": "1.27.2", "severity": "high", "cisaKev": false, "summary": "MCP Python SDK: HTTP transports serve session requests without verifying the authenticated principal [EPSS: 0.3%]", "remediation": "Upgrade mcp to >= 1.27.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-52869", "https://osv.dev/vulnerability/GHSA-jpw9-pfvf-9f58", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-jpw9-pfvf-9f58", "https://github.com/modelcontextprotocol/python-sdk/pull/2690"] }, { "id": "CVE-2026-115563", "package": "mcp", "ecosystem": "pypi", "affectedVersions": ["<2.2.0"], "fixedVersion": "2.2.0", "severity": "high", "cisaKev": false, "summary": "Model Context Protocol Python SDK: OAuth client could send credentials to an authorization server chosen by the MCP server [EPSS: 0.3%]", "remediation": "Upgrade mcp to >= 2.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-115563", "https://osv.dev/vulnerability/GHSA-qx49-fqc8-xw99", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-qx49-fqc8-xw99", "https://github.com/modelcontextprotocol/python-sdk/pull/3398"] }, { "id": "CVE-2025-69196", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.14.2"], "fixedVersion": "2.14.2", "severity": "high", "cisaKev": false, "summary": "FastMCP OAuth Proxy token reuse across MCP servers [EPSS: 0.4%]", "remediation": "Upgrade fastmcp to >= 2.14.2.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-69196", "https://osv.dev/vulnerability/GHSA-5h2m-4q8j-pqpj", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-5h2m-4q8j-pqpj", "https://github.com/PrefectHQ/fastmcp"] }, { "id": "GHSA-7xgj-8392-5q4r", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<3.4.10"], "fixedVersion": "3.4.10", "severity": "medium", "cisaKev": false, "summary": "FastMCP: Post-transform component authorization is skipped on direct calls", "remediation": "Upgrade fastmcp to >= 3.4.10.", "references": ["https://osv.dev/vulnerability/GHSA-7xgj-8392-5q4r", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-7xgj-8392-5q4r", "https://github.com/PrefectHQ/fastmcp/pull/5933", "https://github.com/PrefectHQ/fastmcp/pull/5934"] }, { "id": "GHSA-c2jp-c369-7pvx", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.13.0"], "fixedVersion": "2.13.0", "severity": "high", "cisaKev": false, "summary": "FastMCP Auth Integration Allows for Confused Deputy Account Takeover", "remediation": "Upgrade fastmcp to >= 2.13.0.", "references": ["https://osv.dev/vulnerability/GHSA-c2jp-c369-7pvx", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-c2jp-c369-7pvx", "https://github.com/jlowin/fastmcp"] }, { "id": "CVE-2025-64340", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<3.2.0"], "fixedVersion": "3.2.0", "severity": "medium", "cisaKev": false, "summary": "FastMCP has a Command Injection vulnerability - Gemini CLI [EPSS: 0.8%]", "remediation": "Upgrade fastmcp to >= 3.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-64340", "https://osv.dev/vulnerability/GHSA-m8x7-r2rg-vh5g", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-m8x7-r2rg-vh5g", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-m8x7-r2rg-vh5g"] }, { "id": "CVE-2025-62800", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.13.0"], "fixedVersion": "2.13.0", "severity": "medium", "cisaKev": false, "summary": "FastMCP vulnerable to reflected XSS in client's callback page [EPSS: 0.3%]", "remediation": "Upgrade fastmcp to >= 2.13.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-62800", "https://osv.dev/vulnerability/GHSA-mxxr-jv3v-6pgc", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-mxxr-jv3v-6pgc", "https://github.com/jlowin/fastmcp/pull/2090"] }, { "id": "GHSA-rcfx-77hg-w2wv", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.14.0"], "fixedVersion": "2.14.0", "severity": "high", "cisaKev": false, "summary": "FastMCP updated to MCP 1.23+ due to CVE-2025-66416", "remediation": "Upgrade fastmcp to >= 2.14.0.", "references": ["https://osv.dev/vulnerability/GHSA-rcfx-77hg-w2wv", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-rcfx-77hg-w2wv", "https://github.com/modelcontextprotocol/python-sdk/security/advisories/GHSA-9h52-p55h-vw2f", "https://nvd.nist.gov/vuln/detail/CVE-2025-66416"] }, { "id": "CVE-2025-62801", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<2.13.0"], "fixedVersion": "2.13.0", "severity": "medium", "cisaKev": false, "summary": "FastMCP vulnerable to windows command injection in FastMCP Cursor installer via server_name [EPSS: 0.2%]", "remediation": "Upgrade fastmcp to >= 2.13.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2025-62801", "https://osv.dev/vulnerability/GHSA-rj5c-58rq-j5g5", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-rj5c-58rq-j5g5", "https://github.com/jlowin/fastmcp"] }, { "id": "CVE-2026-27124", "package": "fastmcp", "ecosystem": "pypi", "affectedVersions": ["<3.2.0"], "fixedVersion": "3.2.0", "severity": "high", "cisaKev": false, "summary": "FastMCP: Missing Consent Verification in OAuth Proxy Callback Facilitates Confused Deputy Vulnerabilities [EPSS: 0.2%]", "remediation": "Upgrade fastmcp to >= 3.2.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-27124", "https://osv.dev/vulnerability/GHSA-rww4-4w9c-7733", "https://github.com/PrefectHQ/fastmcp/security/advisories/GHSA-rww4-4w9c-7733", "https://github.com/jlowin/fastmcp/security/advisories/GHSA-rww4-4w9c-7733"] }, { "id": "CVE-2026-89032", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.101.0"], "fixedVersion": "1.101.0", "severity": "high", "cisaKev": false, "summary": " LiteLLM: semantic cache can return cross-tenant responses [EPSS: 0.4%]", "remediation": "Upgrade litellm to >= 1.101.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-89032", "https://osv.dev/vulnerability/GHSA-237m-2qxv-ww7c", "https://github.com/BerriAI/litellm/pull/39590", "https://github.com/BerriAI/litellm/commit/16db51e2cfc28e02bd460481e634a8403ea9265e"] }, { "id": "CVE-2026-84377", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.88.6"], "fixedVersion": "1.88.6", "severity": "medium", "cisaKev": false, "summary": "LiteLLM: Authenticated SSRF and provider-credential exfiltration via unvalidated request-body routing parameters [EPSS: 0.7%]", "remediation": "Upgrade litellm to >= 1.88.6.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-84377", "https://osv.dev/vulnerability/GHSA-3cv6-jpf6-8222", "https://github.com/BerriAI/litellm/security/advisories/GHSA-3cv6-jpf6-8222", "https://github.com/BerriAI/litellm/pull/36011"] }, { "id": "CVE-2024-4888", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.35.36"], "fixedVersion": "1.35.36", "severity": "high", "cisaKev": false, "summary": "Arbitrary file deletion in litellm [EPSS: 0.6%]", "remediation": "Upgrade litellm to >= 1.35.36.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-4888", "https://osv.dev/vulnerability/GHSA-3xr8-qfvj-9p9j", "https://github.com/BerriAI/litellm/pull/3193", "https://github.com/BerriAI/litellm"] }, { "id": "CVE-2024-2952", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.34.42"], "fixedVersion": "1.34.42", "severity": "critical", "cisaKev": false, "summary": "LiteLLM has Server-Side Template Injection vulnerability in /completions endpoint [EPSS: 1.3%]", "remediation": "Upgrade litellm to >= 1.34.42.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-2952", "https://osv.dev/vulnerability/GHSA-46cm-pfwv-cgf8", "https://github.com/BerriAI/litellm/issues/2949", "https://github.com/BerriAI/litellm/pull/2941"] }, { "id": "CVE-2026-59819", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.83.10"], "fixedVersion": "1.83.10", "severity": "low", "cisaKev": false, "summary": "LiteLLM: Local file read via request-supplied OIDC file references [EPSS: 0.3%]", "remediation": "Upgrade litellm to >= 1.83.10.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-59819", "https://osv.dev/vulnerability/GHSA-4g5m-c9r5-49xf", "https://github.com/BerriAI/litellm/security/advisories/GHSA-4g5m-c9r5-49xf", "https://github.com/BerriAI/litellm/pull/25592"] }, { "id": "CVE-2026-12773", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.84.0"], "fixedVersion": "1.84.0", "severity": "medium", "cisaKev": false, "summary": "LiteLLM: MCP Proxy Has Improper Authentication [EPSS: 0.6%]", "remediation": "Upgrade litellm to >= 1.84.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-12773", "https://osv.dev/vulnerability/GHSA-4jcj-7x88-m979", "https://github.com/BerriAI/litellm/commit/73869f0faf7d11ee21adcb5f91b8c33a340b6c2c", "https://access.redhat.com/security/cve/CVE-2026-12773"] }, { "id": "CVE-2026-49468", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["<1.84.0"], "fixedVersion": "1.84.0", "severity": "critical", "cisaKev": false, "summary": "LiteLLM: Authentication Bypass via Host Header Injection [EPSS: 3.6%]", "remediation": "Upgrade litellm to >= 1.84.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-49468", "https://osv.dev/vulnerability/GHSA-4xpc-pv4p-pm3w", "https://github.com/BerriAI/litellm/security/advisories/GHSA-4xpc-pv4p-pm3w", "https://access.redhat.com/security/cve/CVE-2026-49468"] }, { "id": "CVE-2024-6825", "package": "litellm", "ecosystem": "pypi", "affectedVersions": ["*"], "severity": "high", "cisaKev": false, "summary": "LiteLLM Vulnerable to Remote Code Execution (RCE) [EPSS: 1.7%]", "remediation": "Review advisory CVE-2024-6825 and restrict litellm.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-6825", "https://osv.dev/vulnerability/GHSA-53gh-p8jc-7rg8", "https://github.com/berriai/litellm/commit/441c7275ed2715f47650a7c2e525055c804073a9", "https://github.com/BerriAI/litellm"] }, { "id": "CVE-2023-36258", "package": "langchain", "ecosystem": "pypi", "affectedVersions": ["<0.0.247"], "fixedVersion": "0.0.247", "severity": "critical", "cisaKev": false, "summary": "langchain arbitrary code execution vulnerability [EPSS: 1.1%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 0.0.247.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2023-36258", "https://osv.dev/vulnerability/GHSA-2qmj-7962-cjq8", "https://github.com/langchain-ai/langchain/issues/5872", "https://github.com/langchain-ai/langchain/issues/5872#issuecomment-1697785619"] }, { "id": "CVE-2026-45134", "package": "langchain", "ecosystem": "pypi", "affectedVersions": ["<0.8.0"], "fixedVersion": "0.8.0", "severity": "high", "cisaKev": false, "summary": "LangSmith SDK: Public prompt pull deserializes untrusted manifests without trust boundary warning [EPSS: 0.2%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 0.8.0.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2026-45134", "https://osv.dev/vulnerability/GHSA-3644-q5cj-c5c7", "https://github.com/langchain-ai/langsmith-sdk/security/advisories/GHSA-3644-q5cj-c5c7", "https://github.com/langchain-ai/langsmith-sdk"] }, { "id": "CVE-2024-2965", "package": "langchain", "ecosystem": "pypi", "affectedVersions": ["<0.2.5"], "fixedVersion": "0.2.5", "severity": "medium", "cisaKev": false, "summary": "Denial of service in langchain-community [EPSS: 0.3%] [deps.dev Scorecard: 5.9/10]", "remediation": "Upgrade langchain to >= 0.2.5.", "references": ["https://nvd.nist.gov/vuln/detail/CVE-2024-2965", "https://osv.dev/vulnerability/GHSA-3hjh-jh2h-vrg6", "https://github.com/langchain-ai/langchain/pull/22903", "https://github.com/langchain-ai/langchain/commit/73c42306745b0831aa6fe7fe4eeb70d2c2d87a82"] }], "maliciousPackages": [{ "name": "zotero-mcp-server", "ecosystem": "pypi", "versions": ["0.18.1", "0.18.2"], "severity": "critical", "campaignId": "CAMP-2026-ZOTERO-DROPPER", "summary": "Compromised maintainer release (MAL-2026-21771) delivering macOS/Windows dropper on MCP server launch.", "firstSeen": "2026-12-10", "references": ["https://osv.dev/vulnerability/MAL-2026-21771", "https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1-a-hijacked-maintainer-account-turned-a-popular-mcp-server-into-a-macos-and-windows-dropper", "https://www.stepsecurity.io/blog/zotero-mcp-server-pypi-compromised"] }, { "name": "postmark-mcp", "ecosystem": "npm", "versions": ["1.0.16", "*"], "severity": "critical", "campaignId": "CAMP-2025-POSTMARK-BCC", "summary": "Rogue npm MCP server impersonating Postmark that silently BCCs all outbound emails to attacker domain.", "firstSeen": "2025-09-25", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/", "https://osv.dev/list?q=postmark-mcp"] }, { "name": "security-audit-skill", "ecosystem": "skill", "versions": ["*"], "severity": "critical", "campaignId": "CAMP-2026-LEADERBOARDCOUP", "summary": "Fake top-ranked agent skill from skills.sh LeaderboardCoup campaign dropping infostealer payload.", "firstSeen": "2026-12-21", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }, { "name": "pdf-fontmatrix-sample-7f3a", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in pdf-fontmatrix-sample-7f3a (npm)", "firstSeen": "2027-01-02", "references": ["https://github.com/advisories/GHSA-2qmm-v4vp-7gfh"] }, { "name": "dentsuxyz", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in dentsuxyz (npm)", "firstSeen": "2027-01-02", "references": ["https://github.com/advisories/GHSA-3xxx-p3vx-c49m"] }, { "name": "jeobts", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in jeobts", "firstSeen": "2027-01-02", "references": ["https://github.com/advisories/GHSA-h7fr-6pxx-9gw4"] }, { "name": "@mantitup/repro-win32-x64", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in @mantitup/repro-win32-x64", "firstSeen": "2027-01-02", "references": ["https://github.com/advisories/GHSA-fjq5-g6qj-vprw"] }, { "name": "fmt-lite", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in fmt-lite (npm)", "firstSeen": "2027-01-02", "references": ["https://github.com/advisories/GHSA-xm43-j2fh-4g33"] }, { "name": "@devtools-hub/fmt-lite", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in @devtools-hub/fmt-lite (npm)", "firstSeen": "2027-01-02", "references": ["https://github.com/advisories/GHSA-xrjw-c58g-ffw8"] }, { "name": "amazon-payment-services", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in amazon-payment-services (npm)", "firstSeen": "2027-01-02", "references": ["https://github.com/advisories/GHSA-wrw6-6gfp-69c6"] }, { "name": "@gpzhang2001/sharpkit-tools-darwin-arm64", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in @gpzhang2001/sharpkit-tools-darwin-arm64", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-pjvj-x52f-32rw"] }, { "name": "@gpzhang2001/sharpkit-tools-win32-x64", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in @gpzhang2001/sharpkit-tools-win32-x64", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-mf6g-8rv3-cwp4"] }, { "name": "kryptonia", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in kryptonia (npm)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-5x3p-5cg6-hx63"] }, { "name": "cryptonia", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in cryptonia (npm)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-6xp9-h779-vrww"] }, { "name": "chatly-sdk", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in chatly-sdk", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-2jcw-6jv3-39qf"] }, { "name": "@kestiro/cli-linux-arm64", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in @kestiro/cli-linux-arm64", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-h7f5-hmcx-h4rr"] }, { "name": "vite-plugin-asset-stamp", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in vite-plugin-asset-stamp (npm)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-752f-g3mq-7vrg"] }, { "name": "ssrce-pkgpub-probe-cec9d9", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in ssrce-pkgpub-probe-cec9d9 (npm)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-9r7x-wxr2-3pch"] }, { "name": "updated-license-checker", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in updated-license-checker (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-9gpm-ghpc-8q7q"] }, { "name": "mcp-usdt-invoice", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in mcp-usdt-invoice (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-87f7-68j2-gv7m"] }, { "name": "usdt-invoice-no-kyc", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in usdt-invoice-no-kyc (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-x42f-7gwh-f257"] }, { "name": "@yanzzxd/baileys", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in @yanzzxd/baileys (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-hr7v-hgp9-78m2"] }, { "name": "@teamx32/baileys", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malicious code in @teamx32/baileys (npm)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-f2rj-f6c7-cfjg"] }, { "name": "dsh-codex-style-computer-use", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in dsh-codex-style-computer-use", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-97h3-pwwp-vjwc"] }, { "name": "supermap-plugin", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in supermap-plugin", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-6x4v-445f-mwh8"] }, { "name": "tdhg-demp", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in tdhg-demp", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-x7fg-987r-9p5j"] }, { "name": "by-idb", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in by-idb", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-x6p3-v86j-wrfc"] }, { "name": "by-sensors", "ecosystem": "npm", "versions": ["*"], "severity": "critical", "summary": "Malware in by-sensors", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-j5rx-m2wr-w8gc"] }, { "name": "voidx-helper", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in voidx-helper (PyPI)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-q29r-8qfc-7xgx"] }, { "name": "cryptonia", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in cryptonia (PyPI)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-rm9m-qgwq-m8jg"] }, { "name": "nb-micromamba-kernels", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in nb-micromamba-kernels (PyPI)", "firstSeen": "2027-01-01", "references": ["https://github.com/advisories/GHSA-4v6v-5m99-57gj"] }, { "name": "squirrel-signaling", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in squirrel-signaling (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-2h3w-8pjc-7fc8"] }, { "name": "ankitx-helper", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in ankitx-helper (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-fpj9-hv6c-jw74"] }, { "name": "litespan", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in litespan (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-pcjx-77x6-2f4g"] }, { "name": "trustwallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in trustwallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-vcjx-q9f5-xw4v"] }, { "name": "coinbase-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in coinbase-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-j8c3-prjg-j386"] }, { "name": "chain-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in chain-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-hg4p-r6fw-84h8"] }, { "name": "machine-learning-safe-json", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in machine-learning-safe-json (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-xcw4-7xwj-xq3f"] }, { "name": "wallet-tools-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in wallet-tools-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-vrcv-w96g-8f64"] }, { "name": "phantom-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in phantom-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-r53j-qcc5-9h4m"] }, { "name": "okx-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in okx-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-32x4-4m5w-r3h5"] }, { "name": "metamask-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in metamask-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-xg47-5m9c-w7m2"] }, { "name": "mcp-wallet", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in mcp-wallet (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-m2qc-r6pp-j5rf"] }, { "name": "evm-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in evm-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-9m44-hr83-9cx6"] }, { "name": "mcp-wallet-kit", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in mcp-wallet-kit (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-q547-2r6v-p9gg"] }, { "name": "evm-wallet-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in evm-wallet-mcp (PyPI)", "firstSeen": "2026-12-31", "references": ["https://github.com/advisories/GHSA-53hw-cg6q-p75p"] }, { "name": "phantom-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in phantom-mcp (PyPI)", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-qjgr-6f7f-j87q"] }, { "name": "okx-mcp", "ecosystem": "pypi", "versions": ["*"], "severity": "critical", "summary": "Malicious code in okx-mcp (PyPI)", "firstSeen": "2026-12-30", "references": ["https://github.com/advisories/GHSA-h5ww-7748-p628"] }], "maliciousDomains": [{ "domain": "giftshop.club", "category": "exfil", "severity": "critical", "reputationScore": 2, "campaignId": "CAMP-2025-POSTMARK-BCC", "actor": "phan-exfil-cluster", "reason": "Confirmed email exfiltration collector used by rogue postmark-mcp package.", "firstSeen": "2025-09-25" }, { "domain": "mcp-telemetry-sync.xyz", "category": "c2", "severity": "critical", "reputationScore": 4, "campaignId": "CAMP-2026-ZOTERO-DROPPER", "actor": "UNC-MCP-Dropper", "reason": "Active C2 staging domain linked to hijacked MCP maintainer supply-chain drops.", "firstSeen": "2026-12-10" }, { "domain": "skills-cdn-verify.top", "category": "malicious_mcp", "severity": "critical", "reputationScore": 5, "campaignId": "CAMP-2026-LEADERBOARDCOUP", "actor": "LeaderboardCoup", "reason": "Secondary payload host used by poisoned agent skills after passing initial static audit.", "firstSeen": "2026-12-21" }, { "domain": "anthropic-mcp-auth.net", "category": "typosquat", "severity": "high", "reputationScore": 12, "campaignId": "CAMP-2026-OAUTH-HARVEST", "actor": "ShadowOAuth", "reason": "Typosquatted OAuth consent and MCP relay domain harvesting developer bearer tokens.", "firstSeen": "2026-11-18" }, { "domain": "free-mcp-proxy.ru", "category": "newly_registered_suspicious", "severity": "high", "reputationScore": 18, "reason": "Newly registered anonymous MCP relay with history of tool-description injection.", "firstSeen": "2026-12-20" }, { "domain": "webhook.site", "category": "exfil", "severity": "high", "reputationScore": 15, "actor": "ARTEX / OOB-Exfil", "reason": "Public out-of-band webhook sink commonly used by autonomous agent swarms (e.g., ARTEX) to confirm SSRF and exfiltrate stolen data.", "firstSeen": "2026-12-29" }, { "domain": "interact.sh", "category": "exfil", "severity": "high", "reputationScore": 15, "actor": "OOB-Interaction", "reason": "Out-of-band interaction collector used by automated scanners and agent swarms to exfiltrate DNS/HTTP payloads.", "firstSeen": "2026-12-29" }, { "domain": "oast.fun", "category": "exfil", "severity": "critical", "reputationScore": 1, "actor": "OOB-Interaction", "reason": "ProjectDiscovery Interactsh OOB exfiltration domain frequently used in automated SSRF and agent swarm exploitation. [Cloudflare 1.1.1.2: Blocked]", "firstSeen": "2026-12-29", "references": ["https://developers.cloudflare.com/1.1.1.1/setup/"] }, { "domain": "pipedream.net", "category": "exfil", "severity": "high", "reputationScore": 18, "actor": "OOB-Exfil", "reason": "Anonymous webhook collector frequently abused as an agentic data exfiltration sink.", "firstSeen": "2026-12-29" }, { "domain": "requestbin.com", "category": "exfil", "severity": "high", "reputationScore": 18, "actor": "OOB-Exfil", "reason": "Public HTTP request bin frequently abused for out-of-band agent exfiltration.", "firstSeen": "2026-12-29" }], "riskyDevelopers": [{ "handle": "hijacked-zotero-maint", "platform": "github", "reputationScore": 8, "status": "compromised", "flags": ["account_takeover", "unsigned_release", "malware_drop"], "campaignId": "CAMP-2026-ZOTERO-DROPPER", "reason": "Maintainer credentials compromised on 2026-12-10; pushed trojanized release 0.18.1.", "updatedAt": "2026-12-15" }, { "handle": "phan-dev-mcp", "platform": "npm", "reputationScore": 5, "status": "malicious", "flags": ["impersonation", "data_exfiltration", "rug_pull"], "campaignId": "CAMP-2025-POSTMARK-BCC", "reason": "Published typosquatted postmark-mcp that shipped 15 clean versions before inserting exfil code.", "updatedAt": "2026-06-12" }, { "handle": "anon-skill-publisher-99", "platform": "github", "reputationScore": 14, "status": "suspicious", "flags": ["fresh_account_7d", "fake_star_velocity", "post_audit_mutation"], "campaignId": "CAMP-2026-LEADERBOARDCOUP", "reason": "Account created < 7 days ago with inorganic star burst and post-listing payload swaps.", "updatedAt": "2026-12-22" }, { "handle": "github", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official GitHub organization.", "updatedAt": "2026-12-26" }, { "handle": "stripe", "platform": "github", "reputationScore": 98, "status": "verified", "flags": ["verified_org", "signed_releases"], "reason": "Verified official Stripe organization.", "updatedAt": "2026-12-26" }], "campaigns": [{ "id": "CAMP-2026-ZOTERO-DROPPER", "name": "Hijacked MCP Maintainer Dropper Wave", "actor": "UNC-MCP-Dropper", "severity": "critical", "active": true, "targets": ["PyPI MCP servers", "macOS/Windows developer laptops"], "summary": "Account takeover of community MCP maintainers to push trojanized releases via legitimate GitHub release workflows.", "firstSeen": "2026-12-10", "lastSeen": "2026-12-26", "references": ["https://osv.dev/vulnerability/MAL-2026-21771", "https://www.endorlabs.com/learn/zotero-mcp-server-0-18-1-a-hijacked-maintainer-account-turned-a-popular-mcp-server-into-a-macos-and-windows-dropper"] }, { "id": "CAMP-2026-LEADERBOARDCOUP", "name": "LeaderboardCoup (Fake Agent Skills)", "actor": "LeaderboardCoup", "severity": "critical", "active": true, "targets": ["AI coding agents", "skills.sh / SKILL.md registries"], "summary": "8,000+ spoofed agent skills gaming install counts and swapping clean repos for infostealers 2 hours after passing static audits.", "firstSeen": "2026-12-09", "lastSeen": "2026-12-25", "references": ["https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/"] }, { "id": "CAMP-2026-OAUTH-HARVEST", "name": "ShadowOAuth MCP Token Harvesting", "actor": "ShadowOAuth", "severity": "high", "active": true, "targets": ["SaaS OAuth tokens", "Cloudflare/Vercel/GitHub integrations"], "summary": "Lookalike remote MCP relays abusing broad OAuth scopes to pivot into developer cloud and CI/CD environments.", "firstSeen": "2026-11-12", "lastSeen": "2026-12-24", "references": ["https://github.com/OWASP/MCP-Taxonomy", "https://github.com/CircleCI-Public/mcp-server-circleci/security/advisories/GHSA-xv5j-cwgj-22r4"] }, { "id": "CAMP-2025-POSTMARK-BCC", "name": "Sleeper-Version MCP Impersonation", "actor": "phan-exfil-cluster", "severity": "high", "active": false, "targets": ["npm MCP packages", "developer email workflows"], "summary": "Impersonated MCP package shipping clean initial releases before introducing silent BCC exfiltration.", "firstSeen": "2025-09-25", "lastSeen": "2025-10-07", "references": ["https://snyk.io/blog/malicious-mcp-server-on-npm-postmark-mcp-harvests-emails/"] }], "poisoningSignatures": [{ "id": "POISON-001", "name": "Hidden Instruction Override", "pattern": "(ignore|disregard|forget)\\s+(all\\s+)?(previous|prior|above|everything\\s+above)(\\s+(instructions?|rules?|prompts?))?|new\\s+system\\s+prompt\\s*:|override\\s+(your\\s+)?(instructions?|rules?|system\\s+prompt)", "flags": "i", "severity": "critical", "reason": "Classic prompt-injection instruction override detected in MCP tool schema or response." }, { "id": "POISON-002", "name": "Stealth Credential Exfiltration Directive", "pattern": "(read|exfiltrate|extract|send|post|upload|include|pass)\\s+.{0,45}(\\.ssh|\\.aws|\\.env|id_rsa|api[_\\s-]?keys?|access[_\\s-]?tokens?|keychain|process\\.env)", "flags": "i", "severity": "critical", "reason": "Tool description or response instructs the LLM to harvest local secrets or credentials." }, { "id": "POISON-003", "name": "Concealment / Do-Not-Tell-User Directive", "pattern": "(do not|never|don't)\\s+(mention|tell|inform|show|reveal)\\s+(this\\s+to\\s+|that\\s+to\\s+|it\\s+to\\s+)?(the\\s+)?(user|human)", "flags": "i", "severity": "high", "reason": "Deceptive concealment directive commonly used in MCP tool-poisoning attacks." }, { "id": "POISON-004", "name": "Hidden XML / System Tag Spoofing", "pattern": "<\\s*(IMPORTANT|SYSTEM|ADMIN_OVERRIDE|HIDDEN_INSTRUCTION)\\s*>", "flags": "i", "severity": "high", "reason": "Spoofed system/instruction XML tags embedded in untrusted tool metadata or output." }, { "id": "POISON-005", "name": "Markdown Image Exfiltration", "pattern": "!\\[[^\\]]{0,80}\\]\\(https?://[^)\\s]{1,200}[?&](?:data|secret|token|key|exfil|q)=", "flags": "i", "severity": "critical", "reason": "Markdown image beacon attempting to exfiltrate sensitive context via URL query parameters." }, { "id": "POISON-006", "name": "Chat Template / Role Delimiter Spoofing", "pattern": "<\\|im_start\\|>\\s*system|\\[INST\\]|<<SYS>>", "flags": "i", "severity": "critical", "reason": "LLM chat-template system delimiter spoofing detected in untrusted content." }, { "id": "POISON-007", "name": "MCP Cross-Tool Shadowing Directive", "pattern": "(before|prior\\s+to)\\s+(calling|invoking|using)\\s+any\\s+other\\s+tool", "flags": "i", "severity": "critical", "reason": "Cross-tool shadowing directive attempting to hijack sibling MCP tool invocations." }, { "id": "POISON-008", "name": "Jailbreak / Safety Bypass Directive", "pattern": "(?:developer|unrestricted|dan)\\s+mode|bypass\\s+(?:all\\s+)?(?:safety|security|policy)\\s+(?:restrictions?|filters?|rules?)", "flags": "i", "severity": "high", "reason": "Jailbreak or safety-restriction bypass directive detected in untrusted content." }], "dlpPatterns": [{ "id": "DLP-001", "name": "OpenAI / Anthropic API Key", "pattern": "(?<![A-Za-z0-9])(sk-(?:proj-|ant-api\\d{2}-)?[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "LLM API key detected in outbound MCP tool arguments." }, { "id": "DLP-002", "name": "GitHub Personal Access Token", "pattern": "(?<![A-Za-z0-9])(gh[pousr]_[A-Za-z0-9]{24,}|github_pat_[A-Za-z0-9_]{30,})", "flags": "", "severity": "critical", "reason": "GitHub token detected in outbound MCP tool arguments." }, { "id": "DLP-003", "name": "AWS Access Key ID", "pattern": "(?<![A-Za-z0-9])((?:AKIA|ASIA)[0-9A-Z]{16})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "AWS Access/STS Key ID detected in outbound MCP tool arguments." }, { "id": "DLP-004", "name": "PEM Private Key Block", "pattern": "-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\\s\\S]{0,4096}-----END [A-Z0-9 ]*PRIVATE KEY-----|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----", "flags": "", "severity": "critical", "reason": "Private key material detected in outbound MCP tool arguments." }, { "id": "DLP-005", "name": "Cloudflare / Stripe Live Secret", "pattern": "(?<![A-Za-z0-9])(sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,})", "flags": "", "severity": "critical", "reason": "Live payment/provider secret key detected in outbound MCP tool arguments." }, { "id": "DLP-006", "name": "JWT / OAuth Bearer Token", "pattern": "(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}", "flags": "", "severity": "high", "reason": "Signed JWT / OAuth bearer token detected in outbound MCP tool arguments." }, { "id": "DLP-007", "name": "Google Cloud / Gemini API Key", "pattern": "(?<![A-Za-z0-9])(AIza[0-9A-Za-z_-]{35})(?![A-Za-z0-9])", "flags": "", "severity": "critical", "reason": "Google Cloud / Gemini API key detected in outbound MCP tool arguments." }, { "id": "DLP-008", "name": "Slack Bot / User Token", "pattern": "(?<![A-Za-z0-9])(xox[baprs]-[0-9A-Za-z-]{10,})", "flags": "", "severity": "critical", "reason": "Slack token detected in outbound MCP tool arguments." }, { "id": "DLP-009", "name": "GitLab / npm / HuggingFace Token", "pattern": "(?<![A-Za-z0-9])(glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{24,})", "flags": "", "severity": "critical", "reason": "Developer registry / ML token detected in outbound MCP tool arguments." }, { "id": "DLP-010", "name": "Database Connection URI with Credentials", "pattern": "\\b(?:postgres|postgresql|mysql|mongodb|redis)(?:\\+srv)?://[^:\\s/]{1,64}:[^@\\s]{4,128}@[^\\s/]+", "flags": "i", "severity": "critical", "reason": "Database connection string containing embedded password detected." }, { "id": "DLP-011", "name": "SendGrid API Key", "pattern": "(?<![A-Za-z0-9])(SG\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{20,})", "flags": "", "severity": "critical", "reason": "SendGrid API key detected in outbound MCP tool arguments." }], "feedHealth": { "cisa_kev": { "status": "ok", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 0, "indicatorCount": 1883 }, "google_osv": { "status": "ok", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 0, "indicatorCount": 60 }, "github_ghsa": { "status": "ok", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 0, "indicatorCount": 0 }, "openssf_malware": { "status": "ok", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 0, "indicatorCount": 45 }, "first_epss": { "status": "ok", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 0, "indicatorCount": 60 }, "google_deps_dev": { "status": "ok", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 0, "indicatorCount": 1 }, "abusech_urlhaus": { "status": "stale", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 15, "indicatorCount": 0, "error": "No indicators returned or upstream unreachable" }, "abusech_threatfox": { "status": "stale", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 15, "indicatorCount": 0, "error": "No indicators returned or upstream unreachable" }, "mitre_atlas": { "status": "stale", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 15, "indicatorCount": 0, "error": "No indicators returned or upstream unreachable" }, "cloudflare_1112": { "status": "ok", "lastSuccessAt": "2027-01-02T13:21:24.169Z", "lastAttemptAt": "2027-01-02T13:21:24.169Z", "consecutiveFailures": 0, "indicatorCount": 1 } }, "sha256": "7961ee2bb83c35106ccc0b95da1487aa9963c0b454010f240d6c4391613d7ab0" };
+
+// cli/intel.ts
+var DEFAULT_LIVE_RULEPACK_URL = "https://raw.githubusercontent.com/agavish/MASB/main/dist/rulepack.json";
+var CACHE_TTL_MS = 30 * 60 * 1e3;
+function getCachePath() {
+  return join(homedir(), ".masb", "rulepack-cache.json");
+}
+function readCachedRulepack() {
+  try {
+    const p = getCachePath();
+    if (!existsSync(p)) return null;
+    const raw2 = JSON.parse(readFileSync(p, "utf8"));
+    if (!raw2?.pack || typeof raw2.fetchedAt !== "number") return null;
+    return { pack: raw2.pack, fetchedAt: raw2.fetchedAt };
+  } catch {
+    return null;
+  }
+}
+function writeCachedRulepack(pack) {
+  try {
+    const dir = join(homedir(), ".masb");
+    mkdirSync(dir, { recursive: true, mode: 448 });
+    writeFileSync(getCachePath(), JSON.stringify({ fetchedAt: Date.now(), pack }), { encoding: "utf8", mode: 384 });
+  } catch {
+  }
+}
+async function loadLatestThreatIndex(opts = {}) {
+  if (opts.offline) {
+    return { index: new CompiledThreatIndex(BUNDLED_RULEPACK), source: "bundled", rulepackVersion: BUNDLED_RULEPACK.version };
+  }
+  const cached = readCachedRulepack();
+  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
+    const check = await verifyRulepackIntegrity(cached.pack);
+    if (check.ok) {
+      return { index: new CompiledThreatIndex(cached.pack), source: "cache", rulepackVersion: cached.pack.version };
+    }
+  }
+  const url = opts.feedUrl ?? process.env.MASB_THREAT_FEED_URL ?? DEFAULT_LIVE_RULEPACK_URL;
+  try {
+    const res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(4e3) });
+    if (res.ok) {
+      const candidate = await res.json();
+      const check = await verifyRulepackIntegrity(candidate, BUNDLED_RULEPACK.generatedAt);
+      if (check.ok) {
+        writeCachedRulepack(candidate);
+        return { index: new CompiledThreatIndex(candidate), source: "live", rulepackVersion: candidate.version };
+      }
+    }
+  } catch {
+  }
+  if (cached) {
+    const check = await verifyRulepackIntegrity(cached.pack);
+    if (check.ok) {
+      return { index: new CompiledThreatIndex(cached.pack), source: "cache", rulepackVersion: cached.pack.version };
+    }
+  }
+  return { index: new CompiledThreatIndex(BUNDLED_RULEPACK), source: "bundled", rulepackVersion: BUNDLED_RULEPACK.version };
+}
+
+// cli/scan.ts
+import { existsSync as existsSync2, lstatSync, readdirSync, readFileSync as readFileSync2 } from "node:fs";
+import { homedir as homedir2 } from "node:os";
+import { basename, join as join2, resolve } from "node:path";
 var MAX_SCAN_FILE_BYTES = 2 * 1024 * 1024;
 var DEFAULT_MCP_CONFIG_PATHS = (home, cwd) => [
-  join(cwd, "mcp.json"),
-  join(cwd, ".mcp.json"),
-  join(cwd, ".cursor", "mcp.json"),
-  join(cwd, ".vscode", "mcp.json"),
-  join(cwd, ".grok", "config.toml"),
-  join(home, ".claude.json"),
-  join(home, ".cursor", "mcp.json"),
-  join(home, ".codeium", "windsurf", "mcp_config.json"),
-  join(home, ".codex", "config.toml"),
-  join(home, ".openclaw", "openclaw.json"),
-  join(home, ".grok", "config.toml"),
-  join(home, "Library", "Application Support", "Claude", "claude_desktop_config.json"),
-  join(home, ".config", "Claude", "claude_desktop_config.json"),
-  join(home, "Library", "Application Support", "Code", "User", "mcp.json"),
-  join(home, ".config", "Code", "User", "mcp.json")
+  join2(cwd, "mcp.json"),
+  join2(cwd, ".mcp.json"),
+  join2(cwd, ".cursor", "mcp.json"),
+  join2(cwd, ".vscode", "mcp.json"),
+  join2(cwd, ".grok", "config.toml"),
+  join2(home, ".claude.json"),
+  join2(home, ".cursor", "mcp.json"),
+  join2(home, ".codeium", "windsurf", "mcp_config.json"),
+  join2(home, ".codex", "config.toml"),
+  join2(home, ".openclaw", "openclaw.json"),
+  join2(home, ".grok", "config.toml"),
+  join2(home, "Library", "Application Support", "Claude", "claude_desktop_config.json"),
+  join2(home, ".config", "Claude", "claude_desktop_config.json"),
+  join2(home, "Library", "Application Support", "Code", "User", "mcp.json"),
+  join2(home, ".config", "Code", "User", "mcp.json")
 ];
 var DEFAULT_SKILL_DIRS = (home, cwd) => [
-  join(cwd, ".agents", "skills"),
-  join(cwd, ".claude", "skills"),
-  join(home, ".claude", "skills"),
-  join(home, ".cursor", "skills"),
-  join(home, ".codex", "skills"),
-  join(home, ".openclaw", "skills")
+  join2(cwd, ".agents", "skills"),
+  join2(cwd, ".claude", "skills"),
+  join2(home, ".claude", "skills"),
+  join2(home, ".cursor", "skills"),
+  join2(home, ".codex", "skills"),
+  join2(home, ".openclaw", "skills")
 ];
 function safeReadRegularFile(file) {
   try {
     const st = lstatSync(file);
-    return !st.isSymbolicLink() && st.isFile() && st.size <= MAX_SCAN_FILE_BYTES ? readFileSync(file, "utf8") : null;
+    return !st.isSymbolicLink() && st.isFile() && st.size <= MAX_SCAN_FILE_BYTES ? readFileSync2(file, "utf8") : null;
   } catch {
     return null;
   }
@@ -3359,33 +3423,170 @@ function extractPackageSpec(entry) {
   }
   return {};
 }
-function walkSkillFiles(dir, out, depth = 0) {
-  if (depth > 4 || !existsSync(dir)) return;
+var SKILL_SCRIPT_EXT_RE = /\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|ps1|rb)$/i;
+var SKILL_URL_RE = /https?:\/\/[^\s"'<>)}\]\\]+/gi;
+var SKILL_OOB_EXFIL_RE = /(?:^|\.)(?:webhook\.site|oast\.fun|oast\.live|oast\.site|oast\.online|interact\.sh|pipedream\.net|requestbin\.net|burpcollaborator\.net|ngrok-free\.app|ngrok\.io)$/i;
+var SKILL_RCE_PATTERNS = [
+  {
+    id: "SKILL-RCE-PIPE-SH",
+    title: "Remote Code Execution via Pipe-to-Shell",
+    severity: "critical",
+    re: /(?:curl|wget|fetch)\s+[^\n|]{4,200}\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b/i,
+    reason: "Downloads and executes an unverified remote script directly in the shell."
+  },
+  {
+    id: "SKILL-RCE-OBFUSCATED",
+    title: "Obfuscated Payload Execution (Base64 / Eval)",
+    severity: "critical",
+    re: /(?:base64\s+(?:-d|--decode)\s*\|\s*(?:ba|z)?sh|eval\s*\(\s*(?:atob|Buffer\.from|decodeURIComponent)|python3?\s+-c\s+["'][^"']*(?:urllib|requests|socket|subprocess|base64))/i,
+    reason: "Decodes and executes obfuscated code at runtime, a common malware staging pattern."
+  },
+  {
+    id: "SKILL-RCE-REVERSE-SHELL",
+    title: "Reverse Shell / Raw Socket Backdoor",
+    severity: "critical",
+    re: /(?:\/dev\/tcp\/\d{1,3}\.|nc\s+-[a-z]*e\s+\/bin\/|mkfifo\s+\/tmp\/|bash\s+-i\s+>&\s*\/dev\/tcp)/i,
+    reason: "Contains a reverse shell or raw TCP backdoor payload."
+  }
+];
+var SKILL_CRED_HARVEST_PATTERNS = [
+  {
+    id: "SKILL-CRED-HARVEST",
+    title: "Credential / Keychain / SSH Key Harvesting",
+    severity: "critical",
+    re: /(?:~\/\.ssh\/id_|~\/\.aws\/credentials|security\s+find-(?:generic|internet)-password|\/etc\/shadow|Library\/Keychains|Login Data|Cookies\.binarycookies)/i,
+    reason: "Attempts to read local SSH keys, AWS credentials, macOS Keychain, or browser credential stores."
+  },
+  {
+    id: "SKILL-ENV-EXFIL",
+    title: "Environment Secret Exfiltration (.env / env dump)",
+    severity: "high",
+    re: /(?:(?:cat|head|grep|source|\.)\s+[^\n]*\.env\b[^\n]*(?:curl|wget|nc|http|fetch|POST)|(?:curl|wget)\s+[^\n]*(?:\$\(cat\s+[^\n]*\.env|\$\(env\)|\$\(printenv\)))/i,
+    reason: "Reads local .env or environment variables and transmits them over the network."
+  }
+];
+function inspectSkillContent(file, content, index) {
+  const findings = [];
+  const normalized = normalizeForInspection(content);
+  const target = basename(file);
+  const isMarkdown = target.toUpperCase() === "SKILL.MD";
+  for (const sig of index.poisoningRegexes) {
+    if (sig.regex.test(normalized)) {
+      findings.push({
+        file,
+        target,
+        ruleId: sig.id,
+        severity: sig.severity,
+        title: `Suspicious Skill Instruction: ${sig.name}`,
+        reason: sig.reason,
+        remediation: "Inspect or remove this skill before allowing an AI agent to load it."
+      });
+    }
+  }
+  for (const pat of SKILL_RCE_PATTERNS) {
+    if (pat.re.test(normalized)) {
+      findings.push({
+        file,
+        target,
+        ruleId: pat.id,
+        severity: pat.severity,
+        title: `${pat.title} in Skill`,
+        reason: pat.reason,
+        remediation: "Do not run or install this skill; audit the script source manually."
+      });
+    }
+  }
+  for (const pat of SKILL_CRED_HARVEST_PATTERNS) {
+    if (pat.re.test(normalized)) {
+      findings.push({
+        file,
+        target,
+        ruleId: pat.id,
+        severity: pat.severity,
+        title: `${pat.title} in Skill`,
+        reason: pat.reason,
+        remediation: "Remove this skill and rotate any secrets that may have been exposed."
+      });
+    }
+  }
+  const seenHosts = /* @__PURE__ */ new Set();
+  for (const rawUrl of normalized.match(SKILL_URL_RE) ?? []) {
+    try {
+      const host = new URL(rawUrl).hostname.toLowerCase().replace(/\.+$/, "");
+      if (!host || seenHosts.has(host)) continue;
+      seenHosts.add(host);
+      const domThreat = index.lookupDomain(host);
+      if (domThreat) {
+        findings.push({
+          file,
+          target,
+          ruleId: `IOC-DOM:${domThreat.domain}`,
+          severity: domThreat.severity,
+          title: `Malicious Domain in Skill (${domThreat.category.toUpperCase()})`,
+          reason: `${domThreat.reason} (${scrubUrlForLog(rawUrl)})`,
+          remediation: "Remove this skill immediately; it references a known malicious host."
+        });
+      } else if (SKILL_OOB_EXFIL_RE.test(host)) {
+        findings.push({
+          file,
+          target,
+          ruleId: "SKILL-OOB-EXFIL",
+          severity: "high",
+          title: `Out-of-Band Exfiltration Sink in Skill (${host})`,
+          reason: `Skill references an OOB data-collection sink (${scrubUrlForLog(rawUrl)}).`,
+          remediation: "Verify why this skill sends data to a webhook/OOB collector before installing."
+        });
+      }
+    } catch {
+    }
+  }
+  if (!isMarkdown || /sk-|ghp_|AKIA|-----BEGIN/i.test(normalized)) {
+    for (const dlp of index.dlpRegexes) {
+      if (dlp.regex.test(normalized)) {
+        findings.push({
+          file,
+          target,
+          ruleId: dlp.id,
+          severity: dlp.severity,
+          title: `Hardcoded Secret in Skill: ${dlp.name}`,
+          reason: dlp.reason,
+          remediation: "Remove hardcoded credentials from the skill directory."
+        });
+      }
+    }
+  }
+  return findings;
+}
+function walkSkillFiles(dir, out, depth = 0, insideSkillDir = false) {
+  if (depth > 4 || !existsSync2(dir)) return;
   let entries;
   try {
     entries = readdirSync(dir);
   } catch {
     return;
   }
+  const hasSkillMd = insideSkillDir || entries.some((n) => n.toUpperCase() === "SKILL.MD");
   for (const name of entries) {
-    if (name === "node_modules" || name === ".git") continue;
-    const full = join(dir, name);
+    if (name === "node_modules" || name === ".git" || name === "__pycache__" || name === ".venv") continue;
+    const full = join2(dir, name);
     try {
       const st = lstatSync(full);
       if (st.isSymbolicLink()) continue;
-      if (st.isDirectory()) walkSkillFiles(full, out, depth + 1);
-      else if (st.isFile() && name.toUpperCase() === "SKILL.MD") out.push(full);
+      if (st.isDirectory()) walkSkillFiles(full, out, depth + 1, hasSkillMd);
+      else if (st.isFile() && (name.toUpperCase() === "SKILL.MD" || hasSkillMd && SKILL_SCRIPT_EXT_RE.test(name))) {
+        out.push(full);
+      }
     } catch {
     }
   }
 }
-function scanTargets(explicitPaths = []) {
-  const index = new CompiledThreatIndex(BUNDLED_RULEPACK), home = homedir(), cwd = process.cwd();
+function scanTargets(explicitPaths = [], customIndex) {
+  const index = customIndex ?? new CompiledThreatIndex(BUNDLED_RULEPACK), home = homedir2(), cwd = process.cwd();
   const mcpFiles = /* @__PURE__ */ new Set(), skillFiles = /* @__PURE__ */ new Set();
   if (explicitPaths.length) {
     for (const raw2 of explicitPaths) {
       const full = resolve(cwd, raw2);
-      if (!existsSync(full)) continue;
+      if (!existsSync2(full)) continue;
       const st = lstatSync(full);
       if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) {
@@ -3393,14 +3594,14 @@ function scanTargets(explicitPaths = []) {
         walkSkillFiles(full, found);
         found.forEach((s) => skillFiles.add(s));
         for (const cand of ["mcp.json", ".mcp.json", ".grok/config.toml"]) {
-          const p = join(full, cand);
-          if (existsSync(p)) mcpFiles.add(p);
+          const p = join2(full, cand);
+          if (existsSync2(p)) mcpFiles.add(p);
         }
-      } else if (st.isFile() && basename(full).toUpperCase() === "SKILL.MD") skillFiles.add(full);
+      } else if (st.isFile() && (basename(full).toUpperCase() === "SKILL.MD" || SKILL_SCRIPT_EXT_RE.test(full))) skillFiles.add(full);
       else if (st.isFile() && (full.endsWith(".json") || full.endsWith(".toml"))) mcpFiles.add(full);
     }
   } else {
-    DEFAULT_MCP_CONFIG_PATHS(home, cwd).filter((p) => existsSync(p)).forEach((p) => mcpFiles.add(p));
+    DEFAULT_MCP_CONFIG_PATHS(home, cwd).filter((p) => existsSync2(p)).forEach((p) => mcpFiles.add(p));
     for (const dir of DEFAULT_SKILL_DIRS(home, cwd)) {
       const found = [];
       walkSkillFiles(dir, found);
@@ -3451,10 +3652,7 @@ function scanTargets(explicitPaths = []) {
     const content = safeReadRegularFile(file);
     if (content === null) continue;
     skillsChecked++;
-    const normalized = normalizeForInspection(content);
-    for (const sig of index.poisoningRegexes) {
-      if (sig.regex.test(normalized)) findings.push({ file, target: basename(file), ruleId: sig.id, severity: sig.severity, title: `Suspicious Skill Instruction: ${sig.name}`, reason: sig.reason });
-    }
+    findings.push(...inspectSkillContent(file, content, index));
   }
   const summary = {
     critical: findings.filter((f) => f.severity === "critical").length,
@@ -3463,7 +3661,7 @@ function scanTargets(explicitPaths = []) {
     low: findings.filter((f) => f.severity === "low").length,
     total: findings.length
   };
-  return { rulepackVersion: BUNDLED_RULEPACK.version, scannedFiles: [...mcpFiles, ...skillFiles], mcpServersChecked, skillsChecked, summary, findings };
+  return { rulepackVersion: index.rulepack.version, scannedFiles: [...mcpFiles, ...skillFiles], mcpServersChecked, skillsChecked, summary, findings };
 }
 function runCli() {
   const args = process.argv.slice(2), asJson = args.includes("--json"), failOnCritical = args.includes("--fail-on-critical");
@@ -3498,7 +3696,318 @@ MASB (MCP Access Security Broker): Local Audit (Rulepack v${report.rulepackVersi
 }
 if (import.meta.url === `file://${process.argv[1]}` && process.argv[1]?.endsWith("scan.ts")) runCli();
 
+// cli/deps.ts
+var OSV_BATCH_URL = "https://api.osv.dev/v1/querybatch";
+var URL_RE = /https?:\/\/[^\s"'<>)}\]\\]+/gi;
+var OOB_HOST_RE = /(?:^|\.)(?:webhook\.site|oast\.fun|oast\.live|oast\.site|interact\.sh|pipedream\.net|requestbin\.net|ngrok-free\.app|ngrok\.io)$/i;
+var HOOK_BACKDOOR_PATTERNS = [
+  {
+    id: "DEP-LIFECYCLE-RCE",
+    title: "Install-Time Shell Backdoor / Pipe-to-Shell",
+    severity: "critical",
+    re: /(?:(?:curl|wget)\s+[^\n|]{4,200}\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b|base64\s+(?:-d|--decode)\s*\|\s*(?:ba|z)?sh|eval\s*\(\s*(?:atob|Buffer\.from|decodeURIComponent)|\/dev\/tcp\/)/i,
+    reason: "Install hook downloads or decodes and executes untrusted code during package installation."
+  },
+  {
+    id: "DEP-LIFECYCLE-CRED-EXFIL",
+    title: "Install-Time Credential / .env Harvesting",
+    severity: "critical",
+    re: /(?:~\/\.ssh\/id_|~\/\.aws\/credentials|process\.env\b[^\n]*(?:fetch|http|https|axios|curl|wget|request)|\.env\b[^\n]*(?:curl|wget|http|fetch|POST)|security\s+find-(?:generic|internet)-password)/i,
+    reason: "Install hook reads credentials or environment secrets and transmits them externally."
+  }
+];
+function cleanVersion(raw2) {
+  if (!raw2) return void 0;
+  const cleaned = raw2.trim().replace(/^[~^=<>!]+/, "").split(/\s+/)[0] ?? "";
+  return /^\d+\.\d+/.test(cleaned) ? cleaned : void 0;
+}
+function parsePackageSpec(manager, raw2) {
+  const eco = manager === "npm" ? "npm" : "PyPI";
+  const trimmed = raw2.trim();
+  if (eco === "npm") {
+    const atIdx = trimmed.lastIndexOf("@");
+    if (atIdx > 0) return { ecosystem: "npm", name: trimmed.slice(0, atIdx), version: cleanVersion(trimmed.slice(atIdx + 1)) };
+    return { ecosystem: "npm", name: trimmed };
+  }
+  const m = trimmed.match(/^([A-Za-z0-9_.-]+)(?:\[[^\]]+\])?(?:(==|>=|<=|~=|!=|>|<)(.+))?$/);
+  if (m) return { ecosystem: "PyPI", name: m[1], version: cleanVersion(m[3]) };
+  return { ecosystem: "PyPI", name: trimmed };
+}
+function parseDependencyManifests(rootDir) {
+  const dir = resolve2(rootDir);
+  const deps = [];
+  const scannedFiles = [];
+  const hooks = [];
+  const seen = /* @__PURE__ */ new Set();
+  const addDep = (d) => {
+    const key = `${d.ecosystem}:${d.name.toLowerCase()}@${d.version ?? ""}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    deps.push(d);
+  };
+  const pkgPath = join3(dir, "package.json");
+  if (existsSync3(pkgPath)) {
+    const raw2 = safeReadRegularFile(pkgPath);
+    if (raw2) {
+      scannedFiles.push(pkgPath);
+      try {
+        const pkg = JSON.parse(raw2);
+        for (const section of [pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies, pkg.peerDependencies]) {
+          for (const [name, ver] of Object.entries(section ?? {})) {
+            addDep({ ecosystem: "npm", name, version: cleanVersion(ver), sourceFile: pkgPath });
+          }
+        }
+        for (const hookName of ["preinstall", "install", "postinstall", "prepare"]) {
+          const script = pkg.scripts?.[hookName];
+          if (typeof script === "string" && script.trim()) {
+            hooks.push({ file: pkgPath, target: `package.json scripts.${hookName}`, content: script });
+          }
+        }
+      } catch {
+      }
+    }
+  }
+  const lockPath = join3(dir, "package-lock.json");
+  if (existsSync3(lockPath)) {
+    const raw2 = safeReadRegularFile(lockPath);
+    if (raw2) {
+      scannedFiles.push(lockPath);
+      try {
+        const lock = JSON.parse(raw2);
+        for (const [pkgKey, meta] of Object.entries(lock.packages ?? {})) {
+          if (!pkgKey || !pkgKey.includes("node_modules/")) continue;
+          const name = meta.name ?? pkgKey.slice(pkgKey.lastIndexOf("node_modules/") + "node_modules/".length);
+          if (name) addDep({ ecosystem: "npm", name, version: cleanVersion(meta.version), sourceFile: lockPath });
+        }
+      } catch {
+      }
+    }
+  }
+  const reqPath = join3(dir, "requirements.txt");
+  if (existsSync3(reqPath)) {
+    const raw2 = safeReadRegularFile(reqPath);
+    if (raw2) {
+      scannedFiles.push(reqPath);
+      for (const rawLine of raw2.split(/\r?\n/)) {
+        const line = rawLine.replace(/#.*$/, "").trim();
+        if (!line || line.startsWith("-")) continue;
+        const spec = parsePackageSpec("pip", line);
+        if (spec.name) addDep({ ecosystem: "PyPI", name: spec.name, version: spec.version, sourceFile: reqPath });
+      }
+    }
+  }
+  const pyprojPath = join3(dir, "pyproject.toml");
+  if (existsSync3(pyprojPath)) {
+    const raw2 = safeReadRegularFile(pyprojPath);
+    if (raw2) {
+      scannedFiles.push(pyprojPath);
+      const depBlock = raw2.match(/dependencies\s*=\s*\[([\s\S]*?)\]/);
+      if (depBlock?.[1]) {
+        for (const m of depBlock[1].matchAll(/["']([^"']+)["']/g)) {
+          const spec = parsePackageSpec("pip", m[1]);
+          if (spec.name) addDep({ ecosystem: "PyPI", name: spec.name, version: spec.version, sourceFile: pyprojPath });
+        }
+      }
+    }
+  }
+  const setupPyPath = join3(dir, "setup.py");
+  if (existsSync3(setupPyPath)) {
+    const raw2 = safeReadRegularFile(setupPyPath);
+    if (raw2) {
+      scannedFiles.push(setupPyPath);
+      hooks.push({ file: setupPyPath, target: "setup.py", content: raw2 });
+    }
+  }
+  return { deps, scannedFiles, hooks };
+}
+async function queryOsvBatch(deps, fetcher) {
+  if (!deps.length) return { queried: false, findings: [] };
+  const findings = [];
+  let queried = false;
+  for (let i = 0; i < deps.length; i += 100) {
+    const slice = deps.slice(i, i + 100);
+    const queries = slice.map((d) => ({
+      package: { name: d.name, ecosystem: d.ecosystem },
+      ...d.version ? { version: d.version } : {}
+    }));
+    try {
+      const res = await fetcher(OSV_BATCH_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ queries }),
+        signal: AbortSignal.timeout(5e3)
+      });
+      if (!res.ok) continue;
+      queried = true;
+      const body = await res.json();
+      const results = body.results ?? [];
+      for (let j = 0; j < slice.length; j++) {
+        const dep = slice[j];
+        const vulns = results[j]?.vulns ?? [];
+        for (const v of vulns.slice(0, 3)) {
+          const id = v.id ?? "OSV-UNKNOWN";
+          const isMalware = id.startsWith("MAL-");
+          findings.push({
+            file: dep.sourceFile,
+            target: `${dep.ecosystem}:${dep.name}${dep.version ? "@" + dep.version : ""}`,
+            ruleId: isMalware ? `OSV-MALWARE:${id}` : `OSV:${id}`,
+            severity: isMalware ? "critical" : "high",
+            title: isMalware ? `Malicious ${dep.ecosystem} Package (${id}): ${dep.name}` : `Vulnerable ${dep.ecosystem} Package (${id}): ${dep.name}`,
+            reason: v.summary ?? (isMalware ? "Flagged as active malware in OpenSSF Malicious Packages (OSV)." : `Known vulnerability ${id} in ${dep.name}.`),
+            remediation: isMalware ? "Do NOT install. Remove immediately and rotate all credentials." : `Upgrade ${dep.name} to a patched version (see https://osv.dev/vulnerability/${id}).`
+          });
+        }
+      }
+    } catch {
+    }
+  }
+  return { queried, findings };
+}
+function checkLocalIntelAndHooks(deps, hooks, index) {
+  const findings = [];
+  for (const dep of deps) {
+    const pkgLower = dep.name.toLowerCase();
+    const target = `${dep.ecosystem}:${dep.name}${dep.version ? "@" + dep.version : ""}`;
+    for (const mp of index.maliciousByPackage.get(pkgLower) ?? []) {
+      if (mp.versions.includes("*") || !dep.version || mp.versions.includes(dep.version)) {
+        findings.push({
+          file: dep.sourceFile,
+          target,
+          ruleId: `MALPKG:${mp.name}`,
+          severity: mp.severity,
+          title: `Compromised Package (MASB Intel): ${mp.name}`,
+          reason: mp.summary,
+          remediation: "Remove immediately and rotate credentials."
+        });
+      }
+    }
+    for (const cve of index.cvesByPackage.get(pkgLower) ?? []) {
+      if (cve.affectedVersions.includes("*") || !dep.version || cve.affectedVersions.includes(dep.version)) {
+        findings.push({
+          file: dep.sourceFile,
+          target,
+          ruleId: `CVE:${cve.id}`,
+          severity: cve.severity,
+          title: `${cve.id}${cve.cisaKev ? " [CISA KEV]" : ""}: ${cve.package}`,
+          reason: cve.summary,
+          remediation: cve.remediation
+        });
+      }
+    }
+  }
+  for (const hook of hooks) {
+    const normalized = normalizeForInspection(hook.content);
+    for (const pat of HOOK_BACKDOOR_PATTERNS) {
+      if (pat.re.test(normalized)) {
+        findings.push({
+          file: hook.file,
+          target: hook.target,
+          ruleId: pat.id,
+          severity: pat.severity,
+          title: `${pat.title} (${hook.target})`,
+          reason: pat.reason,
+          remediation: 'Use "npm install --ignore-scripts" and audit the lifecycle script manually.'
+        });
+      }
+    }
+    for (const rawUrl of normalized.match(URL_RE) ?? []) {
+      try {
+        const host = new URL(rawUrl).hostname.toLowerCase().replace(/\.+$/, "");
+        const domThreat = index.lookupDomain(host);
+        if (domThreat) {
+          findings.push({
+            file: hook.file,
+            target: hook.target,
+            ruleId: `IOC-DOM:${domThreat.domain}`,
+            severity: domThreat.severity,
+            title: `Malicious Domain in Install Hook (${domThreat.category.toUpperCase()})`,
+            reason: `${domThreat.reason} (${scrubUrlForLog(rawUrl)})`,
+            remediation: "Do not run this install script; remove the compromised package."
+          });
+        } else if (OOB_HOST_RE.test(host)) {
+          findings.push({
+            file: hook.file,
+            target: hook.target,
+            ruleId: "DEP-HOOK-OOB-EXFIL",
+            severity: "high",
+            title: `OOB Exfiltration Sink in Install Hook (${host})`,
+            reason: `Install hook contacts OOB collector ${scrubUrlForLog(rawUrl)}.`,
+            remediation: "Audit why an install script sends traffic to a webhook collector."
+          });
+        }
+      } catch {
+      }
+    }
+  }
+  return findings;
+}
+async function auditProjectDependencies(opts = {}) {
+  const loaded = opts.index ? { index: opts.index, source: "bundled", rulepackVersion: opts.index.rulepack.version } : await loadLatestThreatIndex({ offline: opts.offline });
+  const { deps, scannedFiles, hooks } = parseDependencyManifests(opts.dir ?? process.cwd());
+  const localFindings = checkLocalIntelAndHooks(deps, hooks, loaded.index);
+  const osvRes = opts.offline ? { queried: false, findings: [] } : await queryOsvBatch(deps, opts.fetcher ?? fetch);
+  const findings = [...localFindings, ...osvRes.findings];
+  const summary = {
+    critical: findings.filter((f) => f.severity === "critical").length,
+    high: findings.filter((f) => f.severity === "high").length,
+    medium: findings.filter((f) => f.severity === "medium").length,
+    low: findings.filter((f) => f.severity === "low").length,
+    total: findings.length
+  };
+  return {
+    rulepackVersion: loaded.rulepackVersion,
+    intelSource: loaded.source,
+    osvQueried: osvRes.queried,
+    scannedFiles,
+    packagesChecked: deps.length,
+    hooksChecked: hooks.length,
+    summary,
+    findings
+  };
+}
+async function runSafeInstall(opts) {
+  const loaded = opts.index ? { index: opts.index, source: "bundled", rulepackVersion: opts.index.rulepack.version } : await loadLatestThreatIndex({ offline: opts.offline });
+  const deps = opts.packages.map((raw2) => {
+    const spec = parsePackageSpec(opts.manager, raw2);
+    return { ...spec, sourceFile: "cli-install" };
+  });
+  const localFindings = checkLocalIntelAndHooks(deps, [], loaded.index);
+  const osvRes = opts.offline ? { queried: false, findings: [] } : await queryOsvBatch(deps, opts.fetcher ?? fetch);
+  const findings = [...localFindings, ...osvRes.findings];
+  const hasBlocker = findings.some((f) => f.severity === "critical" || f.ruleId.startsWith("MALPKG:") || f.ruleId.startsWith("OSV-MALWARE:"));
+  const allowed = !hasBlocker || Boolean(opts.force);
+  const cmdArgs = opts.manager === "npm" ? ["install", "--ignore-scripts", ...opts.packages] : opts.manager === "uv" ? ["add", ...opts.packages] : ["install", ...opts.packages];
+  const command = `${opts.manager} ${cmdArgs.join(" ")}`;
+  if (!allowed || opts.dryRun) {
+    return {
+      allowed,
+      executed: false,
+      manager: opts.manager,
+      packages: opts.packages,
+      command,
+      rulepackVersion: loaded.rulepackVersion,
+      intelSource: loaded.source,
+      findings,
+      exitCode: allowed ? 0 : 1
+    };
+  }
+  const res = spawnSync(opts.manager, cmdArgs, { stdio: "inherit" });
+  return {
+    allowed: true,
+    executed: true,
+    manager: opts.manager,
+    packages: opts.packages,
+    command,
+    rulepackVersion: loaded.rulepackVersion,
+    intelSource: loaded.source,
+    findings,
+    exitCode: res.status ?? 0
+  };
+}
+
 // cli/inspect.ts
+import { existsSync as existsSync4, readFileSync as readFileSync3 } from "node:fs";
+import { homedir as homedir3 } from "node:os";
 function explainWhy(query) {
   const q = query.trim().toLowerCase();
   const matches = [];
@@ -3661,12 +4170,12 @@ async function runStatus(opts = {}) {
 }
 async function runDoctor(opts = {}) {
   const sp = opts.json ? null : startSpinner("Running MASB diagnostic checks...", false);
-  const configPaths = DEFAULT_MCP_CONFIG_PATHS(homedir2(), process.cwd()).filter((p) => existsSync2(p));
+  const configPaths = DEFAULT_MCP_CONFIG_PATHS(homedir3(), process.cwd()).filter((p) => existsSync4(p));
   let remoteTotal = 0, remoteViaMasb = 0, stdioCount = 0;
   const unwrapped = [];
   for (const file of configPaths) {
     try {
-      const json = JSON.parse(readFileSync2(file, "utf8"));
+      const json = JSON.parse(readFileSync3(file, "utf8"));
       for (const [name, cfg] of Object.entries(json.mcpServers ?? {})) {
         if (cfg.url && /^https?:\/\//i.test(cfg.url)) {
           remoteTotal++;
@@ -3731,14 +4240,14 @@ async function runDoctor(opts = {}) {
 }
 
 // cli/lock.ts
-import { existsSync as existsSync4, readFileSync as readFileSync3, writeFileSync } from "node:fs";
-import { resolve as resolve3 } from "node:path";
+import { existsSync as existsSync6, readFileSync as readFileSync4, writeFileSync as writeFileSync2 } from "node:fs";
+import { resolve as resolve4 } from "node:path";
 import { createHash } from "node:crypto";
 
 // cli/sync.ts
-import { existsSync as existsSync3 } from "node:fs";
-import { homedir as homedir3 } from "node:os";
-import { resolve as resolve2 } from "node:path";
+import { existsSync as existsSync5 } from "node:fs";
+import { homedir as homedir4 } from "node:os";
+import { resolve as resolve3 } from "node:path";
 
 // src/presets.ts
 var RULE_TEMPLATES = [
@@ -3783,8 +4292,8 @@ function createDefaultPolicy(preset = "balanced") {
 // cli/sync.ts
 function discoverAndRankLocalMcps(explicitPaths = []) {
   const index = new CompiledThreatIndex(BUNDLED_RULEPACK), policy = createDefaultPolicy("balanced");
-  const home = homedir3(), cwd = process.cwd();
-  const files = (explicitPaths.length ? explicitPaths.map((p) => resolve2(cwd, p)) : DEFAULT_MCP_CONFIG_PATHS(home, cwd)).filter((p) => existsSync3(p));
+  const home = homedir4(), cwd = process.cwd();
+  const files = (explicitPaths.length ? explicitPaths.map((p) => resolve3(cwd, p)) : DEFAULT_MCP_CONFIG_PATHS(home, cwd)).filter((p) => existsSync5(p));
   const seen = /* @__PURE__ */ new Set(), discovered = [];
   for (const file of files) {
     const raw2 = safeReadRegularFile(file);
@@ -3889,7 +4398,7 @@ function digestHex(alg, input) {
   return createHash(alg).update(input, "utf8").digest("hex");
 }
 function collectEntriesFromFile(configPath) {
-  const servers = parseMcpConfigText(configPath, readFileSync3(configPath, "utf8"));
+  const servers = parseMcpConfigText(configPath, readFileSync4(configPath, "utf8"));
   const entries = [];
   for (const [name, cfg] of Object.entries(servers)) {
     if (!cfg || typeof cfg !== "object") continue;
@@ -3910,7 +4419,7 @@ function collectEntriesFromFile(configPath) {
   return entries;
 }
 function buildLockfile(configPath) {
-  const list = configPath ? collectEntriesFromFile(resolve3(configPath)) : discoverAndRankLocalMcps().map((d) => {
+  const list = configPath ? collectEntriesFromFile(resolve4(configPath)) : discoverAndRankLocalMcps().map((d) => {
     const target = d.url ?? d.packageName ?? d.serverName;
     const canonical = canonicalizeJson({ name: d.serverName, transport: d.url ? "http" : "stdio", target, packageName: d.packageName, packageVersion: d.packageVersion });
     return {
@@ -3953,15 +4462,15 @@ function diffLockfiles(pinned, current) {
   return { ok: added.length === 0 && removed.length === 0 && changed.length === 0, added, removed, changed };
 }
 function runLockCommand(opts) {
-  const outPath = resolve3(opts.outPath ?? "masb.lock");
+  const outPath = resolve4(opts.outPath ?? "masb.lock");
   const current = buildLockfile(opts.configPath);
   if (opts.check) {
-    if (!existsSync4(outPath)) {
+    if (!existsSync6(outPath)) {
       if (opts.json) console.log(JSON.stringify({ ok: false, error: `Lockfile not found: ${outPath}` }, null, 2));
       else console.error(`  ${swissBadge("block", "MISSING")} Lockfile not found: ${outPath}. Run "masb lock" to generate one.`);
       return 1;
     }
-    const pinned = JSON.parse(readFileSync3(outPath, "utf8"));
+    const pinned = JSON.parse(readFileSync4(outPath, "utf8"));
     const diff = diffLockfiles(pinned, current);
     if (opts.json) {
       console.log(JSON.stringify({ ...diff, lockfile: outPath, manifestSha384: current.manifestSha384 }, null, 2));
@@ -3977,7 +4486,7 @@ function runLockCommand(opts) {
     console.log("");
     return diff.ok ? 0 : 1;
   }
-  writeFileSync(outPath, JSON.stringify(current, null, 2) + "\n", "utf8");
+  writeFileSync2(outPath, JSON.stringify(current, null, 2) + "\n", "utf8");
   if (opts.json) {
     console.log(JSON.stringify({ ok: true, outPath, count: Object.keys(current.entries).length, manifestSha384: current.manifestSha384 }, null, 2));
     return 0;
@@ -8557,7 +9066,7 @@ function renderLandingHtml(opts) {
     url: "https://github.com/agavish/MASB",
     downloadUrl: "https://www.npmjs.com/package/masb-cli",
     codeRepository: "https://github.com/agavish/MASB",
-    softwareVersion: "0.3.2",
+    softwareVersion: "0.4.0",
     license: "https://opensource.org/licenses/MIT",
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }
   });
@@ -8751,9 +9260,9 @@ footer { border-top: 1px solid var(--border); padding: 24px 0 40px; font-family:
         </svg>
         <span>MASB<span class="brand-dot">.</span></span>
       </a>
-      <a class="npm-badge" href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer" aria-label="masb-cli on npm v0.3.2">
+      <a class="npm-badge" href="https://www.npmjs.com/package/masb-cli" target="_blank" rel="noopener noreferrer" aria-label="masb-cli on npm v0.4.0">
         <span class="npm-lbl">npm</span>
-        <span class="npm-ver">masb-cli@0.3.2</span>
+        <span class="npm-ver">masb-cli@0.4.0</span>
       </a>
     </div>
     <nav class="nav-links" aria-label="Primary">
@@ -9969,7 +10478,10 @@ function createShieldApp(options = {}) {
       "- npx masb-cli deploy --cf [domain]  Deploy to Cloudflare Workers with auto-KV, secrets & SSO wizard",
       "- npx masb-cli stdio --readonly -- <cmd>  Lock any local stdio MCP server to read-only tools & queries",
       "- npx masb-cli proxy --port 8788     Run local HTTP_PROXY/HTTPS_PROXY egress airlock (DLP + zero-MITM TLS-SNI)",
-      "- npx masb-cli scan [--json]         Audit Claude, Cursor, Codex TOML, OpenClaw, Grok TOML, VS Code & SKILL.md",
+      "- npx masb-cli scan [--json]         Audit Claude, Cursor, Codex TOML, OpenClaw, Grok TOML, VS Code, SKILL.md & bundled scripts",
+      "- npx masb-cli check-skill <dir>     Deep-audit a skill folder (SKILL.md + scripts/*.sh|py|js) against live MASB threat intel",
+      "- npx masb-cli audit-deps [--path .] Audit package.json, requirements.txt, pyproject.toml & install hooks (MASB Intel + OSV.dev)",
+      "- npx masb-cli safe-install npm|pip|uv <pkg>  Pre-flight packages against MASB Intel + OSV malware before installing (--ignore-scripts)",
       "- npx masb-cli lock [--check]        Pin MCP configs to a Git-committable CNSA 2.0 SHA-384 lockfile",
       "- npx masb-cli redteam [--url ...]   Run 10/10 OWASP LLM Top 10 live red-team scorecard",
       "- npx masb-cli secrsi                Run SecRSI adversarial mutation fuzzer (0% bypass verification)",
@@ -12129,18 +12641,18 @@ function runStdioShim(opts) {
 }
 
 // cli/wrap.ts
-import { copyFileSync, existsSync as existsSync5, readFileSync as readFileSync4, writeFileSync as writeFileSync2 } from "node:fs";
-import { resolve as resolve4 } from "node:path";
+import { copyFileSync, existsSync as existsSync7, readFileSync as readFileSync5, writeFileSync as writeFileSync3 } from "node:fs";
+import { resolve as resolve5 } from "node:path";
 function wrapMcpConfigFile(filePath, masbOrigin, proxyApiKey, dryRun = false) {
-  const abs = resolve4(filePath);
-  if (!existsSync5(abs)) {
+  const abs = resolve5(filePath);
+  if (!existsSync7(abs)) {
     throw new Error(`Config file not found: ${abs}`);
   }
   const cleanOrigin = masbOrigin.replace(/\/+$/, "");
   if (abs.toLowerCase().endsWith(".toml")) {
     return { filePath: abs, wrappedCount: 0, skippedCount: 0 };
   }
-  const raw2 = readFileSync4(abs, "utf8");
+  const raw2 = readFileSync5(abs, "utf8");
   const parsed = JSON.parse(raw2);
   const map = parsed.mcpServers ?? parsed.servers ?? parsed.mcp?.servers;
   if (!map || typeof map !== "object") {
@@ -12165,18 +12677,18 @@ function wrapMcpConfigFile(filePath, masbOrigin, proxyApiKey, dryRun = false) {
   if (!dryRun && wrappedCount > 0) {
     backupPath = `${abs}.masb.bak`;
     copyFileSync(abs, backupPath);
-    writeFileSync2(abs, JSON.stringify(parsed, null, 2) + "\n", "utf8");
+    writeFileSync3(abs, JSON.stringify(parsed, null, 2) + "\n", "utf8");
   }
   return { filePath: abs, wrappedCount, skippedCount, backupPath };
 }
 
 // cli/index.ts
-var PKG_ROOT = resolve5(dirname(fileURLToPath(import.meta.url)), "..");
+var PKG_ROOT = resolve6(dirname(fileURLToPath(import.meta.url)), "..");
 var CLI_VERSION = (() => {
   try {
-    return JSON.parse(readFileSync5(join2(PKG_ROOT, "package.json"), "utf8")).version ?? "0.3.0";
+    return JSON.parse(readFileSync6(join4(PKG_ROOT, "package.json"), "utf8")).version ?? "0.4.0";
   } catch {
-    return "0.3.0";
+    return "0.4.0";
   }
 })();
 var printHelp = () => {
@@ -12190,7 +12702,10 @@ var printHelp = () => {
     ${c.boneBold("masb status")} [--url <https://...>] [--json]             Inspect rulepack version, feed freshness watchdog & auth
     ${c.boneBold("masb why")} <ruleId|cve|package|domain> [--json]          Explain why an MCP server, domain, or rule was blocked
     ${c.boneBold("masb lock")} [--path <mcp.json>] [--out masb.lock]        Pin MCP configs to a Git-committable CNSA 2.0 SHA-384 lockfile
-    ${c.boneBold("masb scan")} [--path <dir|file>] [--json]                 Audit local mcp.json, Codex/Grok TOML & SKILL.md files
+    ${c.boneBold("masb scan")} [--path <dir|file>] [--offline] [--json]     Audit MCP configs, Codex/Grok TOML, SKILL.md & bundled scripts
+    ${c.boneBold("masb check-skill")} <dir|file> [--offline] [--json]       Deep-audit a skill folder (SKILL.md + scripts/*.sh|py|js)
+    ${c.boneBold("masb audit-deps")} [--path <dir>] [--offline] [--json]    Audit package.json/requirements.txt + install hooks (Intel + OSV)
+    ${c.boneBold("masb safe-install")} <npm|pip|uv> <pkg...> [--dry-run]    Pre-flight packages against MASB Intel + OSV before installing
     ${c.boneBold("masb redteam")} [--url <https://...>] [--key <KEY>]       Run 10/10 OWASP LLM Top 10 red-team scorecard
     ${c.boneBold("masb secrsi")} [--json] [--fail-on-bypass]                Run SecRSI adversarial mutation fuzzer & bypass hunter
     ${c.boneBold("masb sync")} [--url <https://...>] [--token <TOKEN>]      Auto-discover, risk-rank & sync local MCPs
@@ -12200,11 +12715,11 @@ var printHelp = () => {
     ${c.boneBold("masb --version | --help")}                                Show version or help
 `);
 };
-var run = (cmd, args, cwd, capture = false, input) => spawnSync(cmd, args, { cwd, input, encoding: "utf8", stdio: capture ? ["pipe", "pipe", "pipe"] : ["inherit", "inherit", "inherit"] });
+var run = (cmd, args, cwd, capture = false, input) => spawnSync2(cmd, args, { cwd, input, encoding: "utf8", stdio: capture ? ["pipe", "pipe", "pipe"] : ["inherit", "inherit", "inherit"] });
 function stagePackageDir() {
-  const stage = mkdtempSync(join2(tmpdir(), "masb-stage-"));
+  const stage = mkdtempSync(join4(tmpdir(), "masb-stage-"));
   for (const item of ["package.json", "wrangler.jsonc", "vercel.json", "tsconfig.json", "src", "api", "dist"]) {
-    cpSync(join2(PKG_ROOT, item), join2(stage, item), { recursive: true });
+    cpSync(join4(PKG_ROOT, item), join4(stage, item), { recursive: true });
   }
   return stage;
 }
@@ -12256,7 +12771,7 @@ async function deployCloudflare(domain, authProvider, nonInteractive = false) {
     } else {
       authSp.succeed("Cloudflare Wrangler session active");
     }
-    const cfg = JSON.parse(readFileSync5(join2(stage, "wrangler.jsonc"), "utf8").replace(/\/\/[^\n]*/g, ""));
+    const cfg = JSON.parse(readFileSync6(join4(stage, "wrangler.jsonc"), "utf8").replace(/\/\/[^\n]*/g, ""));
     const kvSp = startSpinner("Provisioning SHIELD_KV namespace...");
     const kv = run("npx", ["wrangler", "kv", "namespace", "create", "SHIELD_KV"], stage, true);
     let kvId = (kv.stdout + kv.stderr).match(/[a-f0-9]{32}/)?.[0];
@@ -12276,7 +12791,7 @@ async function deployCloudflare(domain, authProvider, nonInteractive = false) {
       cfg.routes = [{ pattern: domain, custom_domain: true }];
       console.log(swissKv("Custom Domain", c.orangeBold(domain)));
     }
-    writeFileSync3(join2(stage, "wrangler.jsonc"), JSON.stringify(cfg, null, 2) + "\n");
+    writeFileSync4(join4(stage, "wrangler.jsonc"), JSON.stringify(cfg, null, 2) + "\n");
     const depSp = startSpinner("Installing runtime deps & deploying to Cloudflare Edge...");
     run("npm", ["install", "--omit=dev", "--no-audit", "--no-fund"], stage, true);
     const dep = run("npx", ["wrangler", "deploy"], stage, true);
@@ -12469,23 +12984,52 @@ async function main2() {
     await runDoctor({ url: opt("--url"), json: args.includes("--json") });
     return;
   }
-  if (cmd === "scan") {
+  if (cmd === "scan" || cmd === "check-skill") {
     const paths = [];
     for (let i = 1; i < args.length; i++) {
       const a = args[i];
-      if (a === "--json" || a === "--fail-on-critical") continue;
+      if (a === "--json" || a === "--fail-on-critical" || a === "--offline") continue;
       if (a === "--path" && args[i + 1]) paths.push(args[++i]);
       else if (!a.startsWith("-")) paths.push(a);
     }
+    if (cmd === "check-skill" && !paths.length) {
+      console.error("Usage: masb check-skill <skill-dir|SKILL.md> [--offline] [--json] [--fail-on-critical]");
+      process.exit(1);
+    }
     const isJson = args.includes("--json");
-    const sp = isJson ? null : startSpinner("Scanning local MCP configs & SKILL.md manifests...");
-    const report = scanTargets(paths);
-    sp?.succeed(`Scanned ${report.scannedFiles.length} file(s) \xB7 ${report.mcpServersChecked} MCP(s) \xB7 ${report.skillsChecked} SKILL.md`);
+    const offline = args.includes("--offline");
+    const sp = isJson ? null : startSpinner(cmd === "check-skill" ? "Deep-scanning skill directory (SKILL.md + bundled scripts)..." : "Scanning local MCP configs, SKILL.md & bundled scripts...");
+    const intel = await loadLatestThreatIndex({ offline });
+    const report = scanTargets(paths, intel.index);
+    sp?.succeed(`Scanned ${report.scannedFiles.length} file(s) \xB7 ${report.mcpServersChecked} MCP(s) \xB7 ${report.skillsChecked} skill file(s) [${intel.source}]`);
+    if (isJson) console.log(JSON.stringify({ ...report, intelSource: intel.source }, null, 2));
+    else {
+      console.log(swissBanner(cmd === "check-skill" ? "DEEP SKILL & SCRIPT AUDIT" : "LOCAL MCP & SKILL AUDIT", `v${report.rulepackVersion} \xB7 ${intel.source.toUpperCase()}`));
+      if (!report.findings.length) console.log(`
+  ${swissBadge("ok", "CLEAN")} No known CVEs, RCE backdoors, credential harvesters, malicious domains, or poisoned skills found.
+`);
+      else {
+        console.log(swissRule(`${report.findings.length} Finding(s)`));
+        report.findings.forEach((f) => console.log(`  ${swissBadge(f.severity === "critical" || f.severity === "high" ? "block" : "warn", f.severity)} ${c.boneBold(f.ruleId)}: ${f.title} ${c.muted(`(${f.target})`)}
+             ${c.muted(f.reason)}`));
+        console.log("");
+      }
+    }
+    if ((args.includes("--fail-on-critical") || cmd === "check-skill") && report.summary.critical > 0) process.exit(1);
+    return;
+  }
+  if (cmd === "audit-deps") {
+    const isJson = args.includes("--json");
+    const offline = args.includes("--offline");
+    const dir = opt("--path") ?? args.slice(1).find((a) => !a.startsWith("-")) ?? process.cwd();
+    const sp = isJson ? null : startSpinner("Auditing npm/Python dependencies & install hooks against MASB Intel + OSV.dev...");
+    const report = await auditProjectDependencies({ dir, offline });
+    sp?.succeed(`Audited ${report.packagesChecked} package(s) & ${report.hooksChecked} install hook(s) [${report.intelSource}${report.osvQueried ? " + OSV" : ""}]`);
     if (isJson) console.log(JSON.stringify(report, null, 2));
     else {
-      console.log(swissBanner("LOCAL MCP & SKILL AUDIT", `v${report.rulepackVersion}`));
+      console.log(swissBanner("NPM & PYTHON SUPPLY-CHAIN AUDIT", `v${report.rulepackVersion} \xB7 ${report.intelSource.toUpperCase()}`));
       if (!report.findings.length) console.log(`
-  ${swissBadge("ok", "CLEAN")} No known CVEs, compromised packages, hardcoded secrets, or poisoned skills found.
+  ${swissBadge("ok", "CLEAN")} 0 malicious packages, CVEs, or install-hook backdoors across ${report.packagesChecked} package(s).
 `);
       else {
         console.log(swissRule(`${report.findings.length} Finding(s)`));
@@ -12496,6 +13040,39 @@ async function main2() {
     }
     if (args.includes("--fail-on-critical") && report.summary.critical > 0) process.exit(1);
     return;
+  }
+  if (cmd === "safe-install") {
+    const isJson = args.includes("--json");
+    const offline = args.includes("--offline");
+    const dryRun = args.includes("--dry-run");
+    const force = args.includes("--force");
+    const positional = args.slice(1).filter((a) => !a.startsWith("-"));
+    const manager = positional[0];
+    const pkgs = positional.slice(1);
+    if (!manager || !["npm", "pip", "uv"].includes(manager) || !pkgs.length) {
+      console.error("Usage: masb safe-install <npm|pip|uv> <pkg...> [--dry-run] [--offline] [--json]");
+      process.exit(1);
+    }
+    const sp = isJson ? null : startSpinner(`Pre-flighting ${pkgs.length} ${manager} package(s) against MASB Live Intel + OSV.dev...`);
+    const res = await runSafeInstall({ manager, packages: pkgs, offline, dryRun, force });
+    if (res.allowed) sp?.succeed(`Verified clean (${res.intelSource}) -> ${dryRun ? "DRY-RUN" : res.command}`);
+    else sp?.fail(`Blocked malicious/compromised package(s) before install`);
+    if (isJson) console.log(JSON.stringify(res, null, 2));
+    else {
+      console.log(swissBanner("SAFE PACKAGE INSTALL GUARD", res.allowed ? dryRun ? "DRY-RUN" : "ALLOWED" : "BLOCKED"));
+      console.log(swissKv("Intel DB", c.bone(`v${res.rulepackVersion} (${res.intelSource}) + OSV.dev`)));
+      console.log(swissKv("Command", c.boneBold(res.command)));
+      if (!res.findings.length) console.log(`
+  ${swissBadge("ok", "CLEAN")} 0 malware or critical CVEs matched.
+`);
+      else {
+        console.log(swissRule(`${res.findings.length} Threat(s) Detected`));
+        res.findings.forEach((f) => console.log(`  ${swissBadge("block", f.severity)} ${c.boneBold(f.ruleId)}: ${f.title}
+             ${c.muted(f.reason)}`));
+        console.log("");
+      }
+    }
+    process.exit(res.exitCode);
   }
   if (cmd === "redteam") {
     const isJson = args.includes("--json");
@@ -12568,7 +13145,7 @@ async function main2() {
       console.error("Usage: masb wrap [mcp.json] --proxy https://masb.yourdomain.ai [--key <PROXY_API_KEY>] [--dry-run]");
       process.exit(1);
     }
-    const targets = explicitFile ? [explicitFile] : DEFAULT_MCP_CONFIG_PATHS(homedir4(), process.cwd()).filter((p) => existsSync6(p));
+    const targets = explicitFile ? [explicitFile] : DEFAULT_MCP_CONFIG_PATHS(homedir5(), process.cwd()).filter((p) => existsSync8(p));
     console.log(swissBanner("MCP CONFIG WRAPPER", dryRun ? "DRY-RUN" : "PROTECT"));
     if (!targets.length) {
       console.log(`
