@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="brand/cover.jpg" alt="MASB: MCP Access Security Broker" width="100%" />
+</p>
+
 <h1 align="center">MASB: A Firewall for Your AI Agents</h1>
 
 <p align="center">
